@@ -103,7 +103,7 @@ function boot(){
    profile={full_name:'viajante',id:null};
    $('app').classList.remove('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');
    if(authCallbackMessage){$('auth').classList.remove('hidden');authMsg(authCallbackMessage)}else $('auth').classList.add('hidden');
-   await loadBase();await go('community');return;
+   await loadBase();await go('home');return;
   }
   const fallbackProfile={id:user.id,full_name:user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split('@')[0]||'Usuário',username:'',avatar_url:null,bio:'',city:'',state:'',country:'BR',is_verified:false};
   try{
@@ -117,7 +117,7 @@ function boot(){
   }catch(profileError){console.warn('profile fallback',profileError);profile=fallbackProfile}
   $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
   try{await loadBase()}catch(dataError){console.error('loadBase',dataError);toast('Você entrou. Alguns dados ainda não carregaram; tente atualizar a página.')}
-  try{await go('community')}catch(pageError){console.error('community',pageError);$('main').innerHTML='<section class="card"><h2>Você está conectado!</h2><p>O feed não carregou agora. Atualize a página para tentar novamente.</p><button class="primary" onclick="location.reload()">Recarregar</button></section>'}
+  try{await go('home')}catch(pageError){console.error('home',pageError);$('main').innerHTML='<section class="card"><h2>Você está conectado!</h2><p>A página inicial não carregou agora. Atualize a página para tentar novamente.</p><button class="primary" onclick="location.reload()">Recarregar</button></section>'}
  })().catch(e=>{
   console.error('boot',e);
   if(user){
