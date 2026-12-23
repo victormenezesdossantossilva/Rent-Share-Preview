@@ -313,7 +313,7 @@ if(b.dataset.openchat){activeChat=b.dataset.openchat;await go('chatroom');return
 if(b.dataset.readnotice){await markRead(b.dataset.readnotice);return}
 if(b.dataset.readall){const r=await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).is('read_at',null);if(r.error)throw r.error;await renderNotifications();return}
 if(b.dataset.profilepost){const postId=b.dataset.profilepost;await go('community');requestAnimationFrame(()=>{const el=document.getElementById('post-'+postId);if(el)el.scrollIntoView({behavior:'smooth',block:'center'})});return}
-if(b.dataset.editprofile){editProfile();return}
+if(b.hasAttribute('data-editprofile')){editProfile();return}
 if(b.dataset.verification){await verification();return}
 if(b.dataset.reload){await go(page);return}
 if(b.hasAttribute('data-close')){closeModal();return}
