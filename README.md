@@ -5,7 +5,7 @@ Frontend estático React-free servido como HTML pela aplicação Supabase origin
 ## Publicar no Cloudflare Pages
 - Framework preset: None
 - Build command: (vazio)
-- Build output directory: /
+- Build output directory: .
 - Root directory: /
 
 O frontend usa o projeto Supabase existente:
