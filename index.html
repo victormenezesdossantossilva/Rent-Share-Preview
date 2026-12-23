@@ -64,6 +64,145 @@ body{background:#f7f6f1;color:#1b2924;font-family:Inter,ui-sans-serif,system-ui,
 .emoji-smart-suggestions{position:relative;z-index:10061}
 @media(min-width:761px){.emoji-tools{justify-content:flex-start}.emoji-panel{left:0;right:auto}.emoji-smart-suggestions{max-width:100%}}
 @media(max-width:760px){.emoji-panel{left:auto;right:0;width:min(370px,calc(100vw - 28px));max-height:58vh}.emoji-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+
+/* SwapStay visual refinement — premium, consistent and responsive */
+:root{
+ --n:#17233f;--b:#5865d9;--bg:#f6f7fb;--line:#e8eaf1;--muted:#788198;
+ --brand-ink:#17233f;--brand-accent:#6874e8;--brand-soft:#eef0ff;
+ --surface:#fff;--surface-soft:#fafbfe;--shadow-soft:0 8px 28px rgba(23,35,63,.055);
+ --shadow-card:0 14px 38px rgba(23,35,63,.075);--radius-card:20px;
+}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.012em;-webkit-font-smoothing:antialiased}
+::selection{background:#dfe3ff;color:#17233f}
+button,a,input,textarea,select{-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #7b86f077;outline-offset:2px}
+.top{min-height:70px;background:rgba(19,29,55,.97);border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 5px 24px rgba(12,22,45,.13)}
+.brand{font-size:23px;letter-spacing:-1.15px;display:flex;align-items:center;gap:2px}
+.brand-mark,.ss-mark{display:inline-grid;place-items:center;width:31px;height:31px;border-radius:10px;margin-right:6px;background:linear-gradient(145deg,#8b94ff,#5965d9);color:#fff;font-size:18px;font-weight:950;box-shadow:0 4px 12px #5965d944}
+.brand em{color:#c5caff}
+.layout{max-width:1320px;grid-template-columns:224px minmax(0,1fr);gap:28px;padding:27px 24px 110px}
+.side{top:88px;gap:6px}
+.navbtn{display:flex;align-items:center;min-height:46px;padding:11px 14px;border:1px solid transparent;color:#68738b;font-size:13px;font-weight:700;letter-spacing:0;transition:background .18s,color .18s,border-color .18s,transform .18s}
+.navbtn span{width:31px;font-size:19px}
+.navbtn:hover{background:#fff;border-color:#eaecf4;color:#4653c4;transform:translateX(2px)}
+.navbtn.active{background:linear-gradient(100deg,#eef0ff,#f7f7ff);border-color:#e1e4ff;color:#4e5bd0;box-shadow:inset 3px 0 #6470e4}
+main{min-height:65vh}
+.head{align-items:center;margin:0 0 20px}
+.head h1{font-size:clamp(25px,3vw,32px);letter-spacing:-1.1px;font-weight:820;color:#182541}
+.head p,.head .muted{font-size:13px;line-height:1.55}
+.card,.stories-panel,.composer,.post-card,.aside-card,.my-social-profile{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-card);box-shadow:var(--shadow-soft);transition:box-shadow .2s,border-color .2s}
+.card{padding:19px}
+.card:hover,.post-card:hover{border-color:#dfe3f0;box-shadow:var(--shadow-card)}
+.btn{min-height:40px;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:760;letter-spacing:-.01em;box-shadow:none;transition:transform .18s,background .18s,box-shadow .18s,filter .18s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 7px 18px rgba(38,52,110,.13)}
+.btn:active{transform:translateY(0) scale(.985)}
+.btn.blue{background:linear-gradient(135deg,#6874e8,#505dcc);color:#fff}
+.btn.light{background:#f0f2fa;color:#34415f;border:1px solid #e7e9f2}
+.btn.light:hover{background:#e8ebf8}
+.btn.green{background:#18865b}
+.btn.red{background:#b94d5b}
+.btn.sm{min-height:33px;padding:7px 11px;border-radius:10px;font-size:12px}
+.input,select,textarea{min-height:43px;border:1px solid #dfe3ed;border-radius:12px;padding:11px 13px;background:#fff;color:#1c2944;font-size:14px;transition:border-color .18s,box-shadow .18s,background .18s}
+.input::placeholder,textarea::placeholder{color:#a0a7b7}
+.input:focus,select:focus,textarea:focus{border-color:#7782e9;box-shadow:0 0 0 4px rgba(104,116,232,.10);outline:0}
+textarea{line-height:1.55;resize:vertical}
+.label{font-size:11px;letter-spacing:.045em;text-transform:uppercase;color:#66718a;margin:13px 0 6px}
+.chip{border-color:#e5e8f1;background:#fff;color:#65708a;font-size:12px;font-weight:700;padding:8px 13px;transition:.18s}
+.chip.active{background:#202d50;border-color:#202d50;color:#fff}
+.pill{padding:5px 9px;letter-spacing:.015em}
+.avatar{border:2px solid #fff;box-shadow:0 0 0 1px #e7e9f1;background:linear-gradient(145deg,#e8ebff,#dce5f5);color:#4e5bd0}
+.stats{gap:11px}
+.stat{border-radius:16px;border-color:#e8eaf1;background:linear-gradient(150deg,#fff,#fafbff);box-shadow:0 5px 18px #18234a06}
+.stat strong{font-size:25px;letter-spacing:-.8px;color:#202d50}
+.stat span{font-size:11px}
+.section{margin:26px 0 13px}
+.section h2{font-size:19px;letter-spacing:-.45px;color:#202d50}
+.hero{border-radius:24px;box-shadow:0 18px 42px #102b4b18}
+.social-intro{border-radius:26px;box-shadow:0 18px 40px #17234a18}
+.social-intro h1{letter-spacing:-1.8px}
+.showcase-resort{border-radius:19px;box-shadow:0 8px 24px #14223d18}
+.showcase-resort img{filter:saturate(.94)}
+.showcase-copy b{letter-spacing:-.35px}
+.listing{border-radius:18px;box-shadow:0 7px 22px #18234a09}
+.listing img{transition:transform .35s}
+.listing:hover img{transform:scale(1.025)}
+.content h3{letter-spacing:-.35px}
+.resort-detail-intro{padding:clamp(18px,3vw,30px);border-radius:22px}
+.resort-detail-intro h1{letter-spacing:-1.1px}
+.resort-gallery{gap:12px}
+.resort-gallery a{border-radius:15px;background:#eef0f6}
+.social-columns{gap:20px}
+.stories-panel,.composer,.post-card,.aside-card{padding:19px;margin-bottom:16px}
+.stories-panel{overflow:hidden}
+.stories-row{gap:17px;padding:16px 3px 5px;scrollbar-width:thin}
+.story-bubble{transition:transform .18s}
+.story-bubble:hover{transform:translateY(-2px)}
+.composer{background:linear-gradient(180deg,#fff,#fdfdff)}
+.post-card{padding:19px}
+.feedhead{gap:12px}
+.posttext{font-size:14px;line-height:1.7;color:#283550}
+.post-actions{border-top-color:#eef0f5}
+.post-actions button,.actions button{font-size:13px;font-weight:650;transition:color .15s}
+.post-actions button:hover,.actions button:hover{color:#5362d7}
+.comment-line{border-radius:12px;background:#f7f8fc;padding:9px 11px}
+.social-aside{position:sticky;top:92px}
+.aside-heading{font-size:14px;letter-spacing:-.2px}
+.modalback{background:rgba(12,20,40,.62);backdrop-filter:blur(5px);padding:18px}
+.modal{border:1px solid #ffffffaa;border-radius:22px;padding:22px;box-shadow:0 24px 80px rgba(9,18,40,.25)}
+.modalhead{margin-bottom:14px}
+.modalhead h2{font-size:21px;letter-spacing:-.55px;color:#1c2944}
+.close{transition:transform .18s,background .18s}
+.close:hover{transform:rotate(90deg);background:#e4e8f3}
+.authwrap{background:radial-gradient(circle at 20% 10%,#6572d955,transparent 35%),rgba(10,18,39,.88);backdrop-filter:blur(10px)}
+.authcard{border-radius:23px;padding:25px;box-shadow:0 25px 70px #06132e55}
+.authlogo{letter-spacing:-1.2px}
+.notice{border:1px solid #e5e9f6;background:#f5f7ff;color:#5d6983;border-radius:13px;line-height:1.6}
+.toast{border:1px solid #ffffff22;border-radius:14px;box-shadow:0 12px 35px #07152c33;backdrop-filter:blur(12px)}
+.global-loading-card{border:1px solid #ffffff30;border-radius:16px;box-shadow:0 18px 50px #07152c30}
+.emoji-tools{margin:7px 0 10px}
+.emoji-toggle{border-radius:10px;border-color:#e5e8f1;background:#fafbff;transition:.18s}
+.emoji-toggle:hover{background:#eef0ff;border-color:#d9ddff}
+.emoji-panel{border-radius:16px;box-shadow:0 18px 45px #101b3630}
+.emoji-tabs button[aria-selected=true]{background:#e9ebff;color:#4d59ce}
+.emoji-smart-suggestions{border-color:#e8eaf4;border-radius:12px;box-shadow:0 5px 16px #18234a0a}
+.bottom{box-shadow:0 -6px 25px #17234a0b;backdrop-filter:blur(16px);background:rgba(255,255,255,.96)}
+.bottom button{min-width:44px;min-height:45px;border-radius:11px}
+.bottom button.active{background:#f0f1ff;color:#505dcc}
+@media(min-width:761px){
+ .layout{padding-left:30px;padding-right:30px}
+ .social-columns{grid-template-columns:minmax(0,1fr) 275px}
+ .post-card,.composer,.stories-panel{padding:21px}
+}
+@media(max-width:980px){
+ .layout{grid-template-columns:190px minmax(0,1fr);gap:17px;padding-left:16px;padding-right:16px}
+ .social-columns{grid-template-columns:minmax(0,1fr)}
+ .social-aside{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .social-aside .aside-card{margin:0}
+}
+@media(max-width:760px){
+ .top{min-height:62px;padding-left:14px;padding-right:14px}
+ .brand{font-size:20px}
+ .brand-mark{width:28px;height:28px}
+ .layout{padding:15px 12px calc(100px + env(safe-area-inset-bottom))}
+ .head{margin-bottom:16px}
+ .head h1{font-size:25px}
+ .card{border-radius:17px;padding:14px}
+ .stories-panel,.composer,.post-card,.aside-card{padding:14px;border-radius:17px}
+ .social-intro{padding:22px 19px;border-radius:21px}
+ .social-orbit{width:72px;height:72px;font-size:23px}
+ .social-aside{grid-template-columns:1fr}
+ .my-social-profile{padding:15px;border-radius:18px}
+ .my-profile-head{gap:15px}
+ .my-profile-avatar{width:88px;height:88px}
+ .my-profile-initial{font-size:32px}
+ .modalback{padding:10px}
+ .modal{padding:17px;border-radius:18px;max-height:92dvh}
+ .bottom{padding-top:7px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
 </style></head><body>
 <div id="auth" class="authwrap hidden"><div class="authlogo"><span class="ss-mark">S</span> Swap<em style="color:#bd8058">Stay</em></div><p class="muted">Aluguel, troca e comunidade de multipropriedade.</p><div class="authcard"><button class="close authclose" id="closeauth" type="button" aria-label="Fechar janela de login">×</button><div class="chips"><button class="chip active" type="button" data-authmode="login">Entrar</button><button class="chip" type="button" data-authmode="signup">Criar conta</button></div><form id="authform"><div id="namewrap" class="hidden"><label class="label">Nome completo</label><input class="input" id="authname" autocomplete="name" maxlength="100"></div><div id="signupLocation" class="hidden"><div class="notice">Sua localização ajuda a encontrar viajantes e resorts próximos. É opcional.</div><label class="label">País</label><input class="input" name="country" maxlength="80" value="Brasil" placeholder="Digite para sugerir países"><label class="label">Estado</label><input class="input" name="state" maxlength="80" placeholder="UF ou nome do estado"><label class="label">Cidade</label><input class="input" name="city" maxlength="80" placeholder="Digite para sugerir municípios"></div><label class="label">E-mail</label><input class="input" id="authemail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required><label class="label">Senha</label><input class="input" id="authpass" type="password" autocomplete="current-password" required><button class="btn blue block" id="authsubmit" type="submit">Entrar</button></form><button class="btn light block" id="forgot" type="button">Esqueci minha senha</button><div id="recoverywrap" class="hidden"><label class="label">Nova senha</label><input class="input" id="newpassword" type="password" minlength="10" autocomplete="new-password" placeholder="10+ caracteres, com letras, número e símbolo"><button class="btn green block" id="savepassword" type="button">Salvar nova senha</button></div><div class="notice">Entre diretamente com seu e-mail e senha. A confirmação de e-mail precisa estar desativada nas configurações de autenticação do projeto para liberar o cadastro sem link.</div><div class="formgrid"><button class="btn light" type="button" disabled>Google — conectar depois</button><button class="btn light" type="button" disabled>Apple — conectar depois</button></div><div class="divider"></div><label class="label">Cadastro por telefone</label><div class="notice">A autenticação por telefone já está preparada, mas depende de ativar um provedor SMS/WhatsApp no Supabase. O cadastro e o login por e-mail ficam disponíveis agora.</div><input class="input" id="phone" type="tel" placeholder="+5585999999999" autocomplete="tel" disabled><select id="phonechannel" class="input" disabled><option value="sms">Receber por SMS</option><option value="whatsapp">Receber por WhatsApp</option></select><button class="btn light block" id="sendotp" type="button" disabled>Telefone — ativação pendente</button><div id="otpwrap" class="hidden"><input class="input" id="otp" placeholder="Código recebido" inputmode="numeric" autocomplete="one-time-code"><button class="btn green block" id="verifyotp">Verificar código</button></div><div id="authmsg" class="auth-feedback" role="alert" aria-live="assertive"></div></div></div>
 <div id="app" class="hidden"><header class="top"><div><div class="brand"><span class="brand-mark">S</span> Swap<em>Stay</em></div><div class="sub">Multipropriedade. Trocas. Aluguéis. Experiências.</div></div><div class="row"><button class="btn light sm" data-page="notifications">🔔</button><button class="btn blue sm" id="accountbtn">Entrar / Criar conta</button><button class="btn light sm hidden" id="signout">Sair</button></div></header><div class="layout"><aside class="side" id="side"></aside><main id="main" aria-live="polite"></main></div><nav class="bottom" id="bottom"></nav></div>
