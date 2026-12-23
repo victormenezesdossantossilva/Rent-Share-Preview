@@ -313,6 +313,59 @@ textarea{line-height:1.55;resize:vertical}
 .chat-compose{display:flex;align-items:center;gap:9px;padding:12px;border-top:1px solid #edf0f5;background:#fff}.chat-compose .input{flex:1;min-width:0}.chat-compose .btn{min-height:43px}
 @media(max-width:760px){.chat-list-panel{padding:13px}.chat-room{min-height:70vh;border-radius:16px}.chat-message-list{padding:13px;max-height:calc(70vh - 135px)}.chat-compose{padding:9px}.chat-compose .btn{padding:9px 12px;font-size:11px}}
 
+
+/* Shared finish for profile, notifications and forms */
+#main .head{display:flex;flex-wrap:wrap;gap:12px}
+#main .head .row{flex-wrap:wrap}
+#main .card.empty{padding:28px;border-style:dashed;border-color:#dfe3ef;background:#fafbfe;color:#778299}
+#main .section{padding-top:4px}
+#main .section h2{font-weight:800}
+#main .my-social-profile{padding:clamp(16px,3vw,28px)}
+#main .my-profile-title h1{font-size:clamp(22px,3vw,29px);letter-spacing:-.8px}
+#main .my-profile-stats{gap:20px}
+#main .my-profile-stats span{font-size:11px;color:#778198}
+#main .my-profile-stats b{color:#253352}
+#main .my-profile-highlights{padding:17px 0;border-bottom:1px solid #edf0f5}
+#main .my-profile-grid{gap:5px}
+#main .my-profile-post-wrap{border-radius:12px;overflow:hidden;background:#f0f2f7}
+#main .my-profile-post{transition:filter .2s}
+#main .my-profile-post:hover{filter:brightness(.94)}
+#main .my-story-manage{margin:17px 0;padding:15px;border:1px solid #e8eaf1;border-radius:15px;background:#fafbfe}
+#main .my-story-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #edf0f5;font-size:11px;color:#68748c}
+#main .my-profile-tabs{padding:15px 0}
+#main .my-profile-tabs b{font-size:12px;letter-spacing:.08em;color:#5965d5}
+#main .social-topline h1{font-size:clamp(25px,3vw,34px);letter-spacing:-1px}
+#main .social-topline p{font-size:12px;color:#7c869a}
+#main .travel-hero{border-radius:23px;box-shadow:0 16px 38px #17234a18}
+#main .stories-panel{border-radius:18px}
+#main .post-card{border-radius:18px}
+#main .post-card .feedhead b{font-size:13px}
+#main .post-card .feedhead small{font-size:10px}
+#main .post-card .posttext{font-size:13px;line-height:1.7}
+#main .post-card .post-media{border-radius:13px;overflow:hidden}
+#main .post-card .post-actions{padding-top:11px;margin-top:10px}
+#main .suggestion-person{padding:9px 0;border-bottom:1px solid #f0f1f6}
+#main .aside-card h3{font-size:14px;letter-spacing:-.3px}
+#main .my-profile-delete{border-radius:9px;background:#ffffffdf;backdrop-filter:blur(8px)}
+#main .resort-info-section{padding:22px 0;border-bottom:1px solid #edf0f5}
+#main .resort-info-section h2{font-size:19px;letter-spacing:-.5px}
+#main .resort-gallery img{transition:transform .35s,filter .2s}
+#main .resort-gallery a:hover img{transform:scale(1.035);filter:saturate(1.08)}
+#main .resort-tags{display:flex;flex-wrap:wrap;gap:8px}
+#main .resort-tag{padding:8px 11px;border:1px solid #e7eaf2;border-radius:999px;background:#fafbfe;color:#5f6b84;font-size:11px}
+#main .resort-map-frame{overflow:hidden;border:1px solid #e5e8f0;border-radius:16px}
+#main .resort-map-frame iframe{display:block;width:100%;min-height:300px;border:0}
+#main .verification-card{border-radius:17px}
+#main .notification-card{padding:16px;border:1px solid #e8eaf1;border-radius:15px;background:#fff;margin:9px 0}
+#main .notification-card.unread{border-left:3px solid #6874e8;background:#fbfbff}
+@media(max-width:760px){
+ #main .my-profile-stats{gap:11px}
+ #main .my-profile-stats span{font-size:9px}
+ #main .resort-map-frame iframe{min-height:230px}
+ #main .my-story-manage{padding:11px}
+ #main .my-story-row{font-size:9px}
+}
+
 </style></head><body>
 <div id="auth" class="authwrap hidden"><div class="authlogo"><span class="ss-mark">S</span> Swap<em style="color:#bd8058">Stay</em></div><p class="muted">Aluguel, troca e comunidade de multipropriedade.</p><div class="authcard"><button class="close authclose" id="closeauth" type="button" aria-label="Fechar janela de login">×</button><div class="chips"><button class="chip active" type="button" data-authmode="login">Entrar</button><button class="chip" type="button" data-authmode="signup">Criar conta</button></div><form id="authform"><div id="namewrap" class="hidden"><label class="label">Nome completo</label><input class="input" id="authname" autocomplete="name" maxlength="100"></div><div id="signupLocation" class="hidden"><div class="notice">Sua localização ajuda a encontrar viajantes e resorts próximos. É opcional.</div><label class="label">País</label><input class="input" name="country" maxlength="80" value="Brasil" placeholder="Digite para sugerir países"><label class="label">Estado</label><input class="input" name="state" maxlength="80" placeholder="UF ou nome do estado"><label class="label">Cidade</label><input class="input" name="city" maxlength="80" placeholder="Digite para sugerir municípios"></div><label class="label">E-mail</label><input class="input" id="authemail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required><label class="label">Senha</label><input class="input" id="authpass" type="password" autocomplete="current-password" required><button class="btn blue block" id="authsubmit" type="submit">Entrar</button></form><button class="btn light block" id="forgot" type="button">Esqueci minha senha</button><div id="recoverywrap" class="hidden"><label class="label">Nova senha</label><input class="input" id="newpassword" type="password" minlength="10" autocomplete="new-password" placeholder="10+ caracteres, com letras, número e símbolo"><button class="btn green block" id="savepassword" type="button">Salvar nova senha</button></div><div class="notice">Entre diretamente com seu e-mail e senha. A confirmação de e-mail precisa estar desativada nas configurações de autenticação do projeto para liberar o cadastro sem link.</div><div class="formgrid"><button class="btn light" type="button" disabled>Google — conectar depois</button><button class="btn light" type="button" disabled>Apple — conectar depois</button></div><div class="divider"></div><label class="label">Cadastro por telefone</label><div class="notice">A autenticação por telefone já está preparada, mas depende de ativar um provedor SMS/WhatsApp no Supabase. O cadastro e o login por e-mail ficam disponíveis agora.</div><input class="input" id="phone" type="tel" placeholder="+5585999999999" autocomplete="tel" disabled><select id="phonechannel" class="input" disabled><option value="sms">Receber por SMS</option><option value="whatsapp">Receber por WhatsApp</option></select><button class="btn light block" id="sendotp" type="button" disabled>Telefone — ativação pendente</button><div id="otpwrap" class="hidden"><input class="input" id="otp" placeholder="Código recebido" inputmode="numeric" autocomplete="one-time-code"><button class="btn green block" id="verifyotp">Verificar código</button></div><div id="authmsg" class="auth-feedback" role="alert" aria-live="assertive"></div></div></div>
 <div id="app" class="hidden"><header class="top"><div><div class="brand"><span class="brand-mark">S</span> Swap<em>Stay</em></div><div class="sub">Multipropriedade. Trocas. Aluguéis. Experiências.</div></div><div class="row"><button class="btn light sm" data-page="notifications">🔔</button><button class="btn blue sm" id="accountbtn">Entrar / Criar conta</button><button class="btn light sm hidden" id="signout">Sair</button></div></header><div class="layout"><aside class="side" id="side"></aside><main id="main" aria-live="polite"></main></div><nav class="bottom" id="bottom"></nav></div>
@@ -510,6 +563,7 @@ async function home(){
 }
 function resortCard(r){const photo=r.cover_url||'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80';return '<article class="card listing resort-card"><button class="resort-open" data-resort="'+r.id+'" style="border:0;background:transparent;padding:0;text-align:left;width:100%;color:inherit"><img loading="lazy" src="'+esc(photo)+'" alt="Foto de '+esc(r.name)+'" style="width:100%;height:175px;object-fit:cover;border-radius:12px"><div class="content"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h3>'+esc(r.name)+'</h3><div class="muted small">📍 '+esc([r.city,r.state].filter(Boolean).join(', '))+'</div><div class="muted small">'+esc(r.operational_status||'Situação não verificada')+'</div><div class="muted small">'+(Array.isArray(r.gallery_urls)&&r.gallery_urls.length?'📷 '+r.gallery_urls.length+' fotos na galeria':'📷 Foto de capa')+'</div><span class="btn blue block" style="margin-top:12px">Ver estrutura, fotos e semanas →</span></div></button></article>'}
 async function explore(){
+ const restoreExploreFocus=document.activeElement?.id==='exploresearch';const restoreExploreCursor=restoreExploreFocus?document.activeElement.selectionStart:null;
  if(user)await refreshMarket();
  const q=searchText.trim().toLowerCase();
  const list=market.filter(l=>(filterType==='Todos'||l.listing_type===filterType.toLowerCase())&&([l.title,l.resort_name,l.city,l.state,l.description].join(' ').toLowerCase().includes(q)));
@@ -523,6 +577,7 @@ async function explore(){
  (user?'<div class="grid explore-offer-grid">'+(list.map(listingCard).join('')||'<div class="card empty explore-empty"><span>⌕</span><h3>Nenhuma oferta encontrada</h3><p>Tente outro destino ou altere o filtro. Você também pode explorar os empreendimentos abaixo.</p><button class="btn light" id="exploreclear2">Limpar busca</button></div>')+'</div>':'<div class="explore-locked"><div class="explore-lock-icon">✦</div><div><b>Oportunidades da comunidade</b><p>Entre na sua conta para ver semanas anunciadas, consultar valores e conversar com proprietários.</p></div><button class="btn blue" data-authopen>Entrar para consultar</button></div>')+'</section>'+
  '<section class="explore-block"><div class="explore-heading"><div><span class="home-overline">CATÁLOGO DE DESTINOS</span><h2>Hotéis e resorts no Brasil</h2><p>Conheça empreendimentos, veja fotos, estrutura e semanas anunciadas.</p></div><div class="explore-count">'+catalog.length+' <small>no catálogo</small></div></div><div class="grid explore-resort-grid">'+(catalog.map(resortCard).join('')||'<div class="card empty">Nenhum empreendimento encontrado para esta busca.</div>')+'</div><p class="explore-disclaimer">O catálogo reúne empreendimentos identificados em fontes públicas e comerciais. Situação operacional, disponibilidade e modalidades devem ser confirmadas diretamente com cada empreendimento.</p></section>';
  const inp=$('exploresearch');let debounce;
+ if(restoreExploreFocus&&inp){inp.focus();try{inp.setSelectionRange(restoreExploreCursor,restoreExploreCursor)}catch(e){}}
  inp.addEventListener('input',()=>{searchText=inp.value;clearTimeout(debounce);debounce=setTimeout(()=>explore(),260)});
  $('exploreclear')?.addEventListener('click',()=>{searchText='';explore()});
  $('exploreclear2')?.addEventListener('click',()=>{searchText='';filterType='Todos';explore()});
@@ -649,7 +704,7 @@ async function chatroom(){
  if(chatChannel)sb.removeChannel(chatChannel);
  chatChannel=sb.channel('chat-'+activeChat).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+activeChat},payload=>{const m=payload.new;if(m.sender_id===user.id)return;const el=$('msglist');if(el){el.insertAdjacentHTML('beforeend','<div class="message-row received"><div class="message">'+esc(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>');el.scrollTop=el.scrollHeight}}).subscribe();
  attachEmojiPicker($('messageinput'));
- $('sendform').addEventListener('submit',async e=>{e.preventDefault();const input=$('messageinput'),content=input.value.trim();if(!content)return;const button=e.submitter;if(button){button.disabled=true;button.textContent='Enviando…'}try{const ins=await sb.from('messages').insert({conversation_id:activeChat,sender_id:user.id,content}).select('id,created_at').single();if(ins.error)throw ins.error;input.value='';const list=$('msglist');list.insertAdjacentHTML('beforeend','<div class="message-row sent"><div class="message mine">'+esc(content)+'<small>'+new Date(ins.data.created_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>');list.scrollTop=list.scrollHeight}catch(e){err(e)}finally{if(button){button.disabled=false;button.textContent='Enviar ↑'}}})
+ $('sendform').addEventListener('submit',async e=>{e.preventDefault();const input=$('messageinput'),content=input.value.trim();if(!content)return;const button=e.submitter;if(button){button.disabled=true;button.textContent='Enviando…'}try{const ins=await sb.from('messages').insert({conversation_id:activeChat,sender_id:user.id,content});if(ins.error)throw ins.error;input.value='';const list=$('msglist');list.insertAdjacentHTML('beforeend','<div class="message-row sent"><div class="message mine">'+esc(content)+'<small>'+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>');list.scrollTop=list.scrollHeight}catch(e){err(e)}finally{if(button){button.disabled=false;button.textContent='Enviar ↑'}}})
 }
 async function renderNotifications(){const r=await sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;notifications=r.data||[];$('main').innerHTML=head('Notificações','Avisos de atividades da sua conta.','<button class="btn light sm" data-readall>Marcar lidas</button>')+(notifications.map(n=>'<div class="card"><div class="row"><b>'+esc(n.type||'Aviso')+'</b><span class="pill '+(n.read_at?'':'yellow')+'">'+(n.read_at?'Lida':'Nova')+'</span></div><p>'+esc(n.message||'Você tem uma atualização.')+'</p><div class="muted small">'+new Date(n.created_at).toLocaleString('pt-BR')+'</div>'+(n.read_at?'':'<button class="btn light sm" style="margin-top:8px" data-readnotice="'+n.id+'">Marcar como lida</button>')+'</div>').join('')||'<div class="card empty">Você não tem notificações.</div>')}
 async function markRead(id){const r=await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id);if(r.error)throw r.error;await renderNotifications()}
