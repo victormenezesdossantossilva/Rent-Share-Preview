@@ -59,7 +59,7 @@ const SUPA_KEY='sb_publishable_dcCHrPRnjKNHjkN4HdGcag_g1OWSVjq';
 const sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 let user=null,profile=null,page='home',authMode='login',searchText='',filterType='Todos',selectedResortId=null,market=[],resorts=[],weeks=[],posts=[],notifications=[],bookings=[],exchanges=[],conversations=[],activeChat=null,chatChannel=null,socialChannel=null,storyTimer=null,storyQueue=[],storyIndex=0,selectedPostFiles=[],savedListingIds=[],authCallbackMessage='';
-const navs=[['community','◎','Feed'],['home','⌂','Início'],['profile','●','Meu perfil'],['explore','⌕','Explorar'],['saved','♡','Salvos'],['weeks','▤','Semanas'],['trips','▣','Viagens'],['chat','✉','Chat'],['notifications','♧','Avisos']];
+const navs=[['home','⌂','Início'],['profile','●','Meu perfil'],['community','◎','Feed'],['explore','⌕','Explorar'],['saved','♡','Salvos'],['weeks','▤','Semanas'],['trips','▣','Viagens'],['chat','✉','Chat'],['notifications','♧','Avisos']];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function money(n){return Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0})}
 function date(s){if(!s)return 'Data a combinar';let d=new Date(s+'T12:00:00');return isNaN(d)?esc(s):d.toLocaleDateString('pt-BR',{day:'2-digit',month:'short'})}
