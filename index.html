@@ -62,9 +62,6 @@ function closeModal(){$('modalroot').innerHTML=''}
 async function callApi(op,body){const s=await sb.auth.getSession();const token=s.data.session&&s.data.session.access_token;if(!token)throw new Error('Sua sessão expirou. Entre novamente.');const r=await fetch(SUPA_URL+'/functions/v1/rent-share-api?op='+encodeURIComponent(op),{method:'POST',headers:{Authorization:'Bearer '+token,apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'Não foi possível concluir a operação.');return data}
 function authMsg(s){$('authmsg').textContent=s}
 function authRedirect(){return 'https://rent-share-preview2.pages.dev/'}
-let resendTimer=null;
-function startResendCooldown(seconds=60){const b=$('resendconfirm');if(resendTimer)clearInterval(resendTimer);let left=Math.max(1,seconds);b.disabled=true;b.textContent='Aguarde '+left+'s para reenviar';resendTimer=setInterval(()=>{left--;if(left<=0){clearInterval(resendTimer);resendTimer=null;b.disabled=false;b.textContent='Reenviar confirmação de e-mail'}else b.textContent='Aguarde '+left+'s para reenviar'},1000)}
-function showResend(show){$('resendconfirm').classList.toggle('hidden',!show);if(show&&!resendTimer){$('resendconfirm').disabled=false;$('resendconfirm').textContent='Reenviar confirmação de e-mail'}}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authmsg').textContent=''}
 function strongPass(p){return p.length>=10&&/[A-Z]/.test(p)&&/[a-z]/.test(p)&&/[0-9]/.test(p)&&/[^A-Za-z0-9]/.test(p)}
 async function authSubmit(e){e.preventDefault();const email=$('authemail').value.trim().toLowerCase(),password=$('authpass').value;if(!email){authMsg('Informe seu e-mail.');return}if(!password){authMsg('Informe sua senha.');return}authMsg('Conectando...');$('authsubmit').disabled=true;try{if(authMode==='signup'){if(!strongPass(password))throw new Error('Use uma senha com 10+ caracteres, maiúscula, minúscula, número e símbolo.');const r=await sb.auth.signUp({email,password,options:{data:{full_name:$('authname').value.trim()}}});if(r.error)throw r.error;if(!r.data.session){throw new Error('O Supabase ainda está exigindo confirmação por e-mail. Para o cadastro entrar direto, desative Confirm email em Authentication > Providers > Email no painel do Supabase.');}authMsg('Conta criada. Entrando...');}else{const r=await sb.auth.signInWithPassword({email,password});if(r.error){const message=r.error.message?.toLowerCase()||'';if(message.includes('email not confirmed'))throw new Error('Esta conta ainda está marcada como não confirmada no Supabase. É necessário confirmar esse usuário no painel Auth > Users ou ajustar a configuração de confirmação.');if(message.includes('invalid login credentials'))throw new Error('E-mail ou senha incorretos. Use “Esqueci minha senha” se precisar redefinir.');throw r.error}}await boot()}catch(e){authMsg(e.message||'Falha de autenticação.')}finally{$('authsubmit').disabled=false}}
@@ -85,7 +82,7 @@ function boot(){
   if(!user){
    profile={full_name:'viajante',id:null};
    $('app').classList.remove('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');
-   if(authCallbackMessage){$('auth').classList.remove('hidden');authMsg(authCallbackMessage);showResend(true)}else $('auth').classList.add('hidden');
+   if(authCallbackMessage){$('auth').classList.remove('hidden');authMsg(authCallbackMessage)}else $('auth').classList.add('hidden');
    await loadBase();await go('community');return;
   }
   const fallbackProfile={id:user.id,full_name:user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split('@')[0]||'Usuário',username:'',avatar_url:null,bio:'',city:'',state:'',country:'BR',is_verified:false};
@@ -212,7 +209,7 @@ if(b.dataset.reload){await go(page);return}
 if(b.hasAttribute('data-close')){closeModal();return}
 }catch(ex){err(ex)}});
 document.addEventListener('click',e=>{const x=e.target.closest('[data-backdrop]');if(x&&e.target===x)closeModal()});
-$('authform').addEventListener('submit',authSubmit);$('forgot').addEventListener('click',forgot);$('emaillink').addEventListener('click',emailLinkLogin);
+$('authform').addEventListener('submit',authSubmit);$('forgot').addEventListener('click',forgot);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeAuth()}if(e.target.id==='homesearch'&&e.key==='Enter'){searchText=e.target.value.trim();go('explore')}});$('closeauth').addEventListener('click',closeAuth);
 $('sendotp').addEventListener('click',sendOtp);$('verifyotp').addEventListener('click',verifyOtp);
 window.addEventListener('online',()=>toast('Conexão restabelecida.'));
@@ -222,7 +219,7 @@ const callbackParams=new URLSearchParams(location.hash.slice(1));
 const callbackQuery=new URLSearchParams(location.search);
 const callbackError=callbackParams.get('error_description')||callbackQuery.get('error_description');
 const callbackCode=callbackParams.get('error_code')||callbackQuery.get('error_code')||'';
-if(callbackError){const decoded=(()=>{try{return decodeURIComponent(callbackError.replace(/\\+/g,' '))}catch{return callbackError}})();authCallbackMessage=(/otp_expired|invalid|expired|token/i.test(callbackCode+' '+decoded))?'Este link de confirmação já foi utilizado ou expirou. Se você acabou de confirmar, entre com sua senha. Se ainda não confirmou, informe seu e-mail e solicite um novo link.':'Não foi possível concluir a confirmação: '+decoded;authMsg(authCallbackMessage);$('auth').classList.remove('hidden');showResend(true);history.replaceState({},document.title,location.pathname)}
+if(callbackError){const decoded=(()=>{try{return decodeURIComponent(callbackError.replace(/\\+/g,' '))}catch{return callbackError}})();authCallbackMessage=(/otp_expired|invalid|expired|token/i.test(callbackCode+' '+decoded))?'Este link de confirmação já foi utilizado ou expirou. Se você acabou de confirmar, entre com sua senha. Se ainda não confirmou, entre em contato com o suporte.':'Não foi possível concluir a confirmação: '+decoded;authMsg(authCallbackMessage);$('auth').classList.remove('hidden');history.replaceState({},document.title,location.pathname)}
 else if(callbackParams.get('access_token')||callbackParams.get('type')==='signup'){authCallbackMessage='';toast('E-mail confirmado! Carregando sua conta...')}
 $('savepassword').addEventListener('click',savePassword);
 sb.auth.getSession().then(r=>{if(r.error){authMsg(r.error.message);boot().catch(err);return}boot().catch(err)}).catch(err);
