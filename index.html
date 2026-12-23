@@ -74,7 +74,42 @@ async function forgot(){const email=$('authemail').value.trim().toLowerCase();if
 async function oauth(provider){authMsg('Abrindo login '+provider+'...');try{const r=await sb.auth.signInWithOAuth({provider,options:{redirectTo:location.href.split('#')[0]}});if(r.error)throw r.error}catch(e){authMsg(e.message||'Não foi possível iniciar o login social. Confira a configuração do provedor no Supabase.')}}
 async function sendOtp(){const phone=$('phone').value.trim();if(!/^\+\d{10,15}$/.test(phone)){authMsg('Informe o telefone no formato internacional, exemplo +5585999999999.');return}try{const r=await sb.auth.signInWithOtp({phone,options:{channel:$('phonechannel').value}});if(r.error)throw r.error;$('otpwrap').classList.remove('hidden');authMsg('Código solicitado. Confira o SMS/WhatsApp.')}catch(e){authMsg(e.message||'Configure um provedor SMS/WhatsApp no Supabase para enviar códigos.')}}
 async function verifyOtp(){const phone=$('phone').value.trim(),token=$('otp').value.trim();if(!token){authMsg('Digite o código recebido.');return}try{const r=await sb.auth.verifyOtp({phone,token,type:'sms'});if(r.error)throw r.error;authMsg('Telefone confirmado. Entrando...');await boot()}catch(e){authMsg(e.message||'Código inválido ou expirado.')}}
-async function boot(){const ss=await sb.auth.getSession();user=ss.data.session&&ss.data.session.user;if(!user){profile={full_name:'viajante',id:null};$('app').classList.remove('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');if(authCallbackMessage){$('auth').classList.remove('hidden');authMsg(authCallbackMessage);showResend(true)}else $('auth').classList.add('hidden');await loadBase();await go('community');return}try{const p=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').eq('id',user.id).maybeSingle();if(p.error)throw p.error;profile=p.data;if(!profile){const up=await sb.from('profiles').upsert({id:user.id,full_name:user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split('@')[0]||'Usuário'}).select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').maybeSingle();if(up.error)throw up.error;profile=up.data}if(!profile)profile={id:user.id,full_name:user.email||'Usuário',username:'',bio:'',city:'',state:'',country:'BR',is_verified:false};$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');await loadBase();await go('community')}catch(e){err(e);$('auth').classList.add('hidden');$('app').classList.remove('hidden');profile={full_name:'viajante',id:null};await loadBase();await go('community')}}
+let bootPromise=null;
+function boot(){
+ if(bootPromise)return bootPromise;
+ bootPromise=(async()=>{
+  const ss=await sb.auth.getSession();
+  if(ss.error)throw ss.error;
+  user=ss.data.session&&ss.data.session.user;
+  if(!user){
+   profile={full_name:'viajante',id:null};
+   $('app').classList.remove('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');
+   if(authCallbackMessage){$('auth').classList.remove('hidden');authMsg(authCallbackMessage);showResend(true)}else $('auth').classList.add('hidden');
+   await loadBase();await go('community');return;
+  }
+  const fallbackProfile={id:user.id,full_name:user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split('@')[0]||'Usuário',username:'',avatar_url:null,bio:'',city:'',state:'',country:'BR',is_verified:false};
+  try{
+   const p=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').eq('id',user.id).maybeSingle();
+   if(p.error){console.warn('profile load',p.error);profile=fallbackProfile}
+   else profile=p.data||null;
+   if(!profile){
+    const up=await sb.from('profiles').upsert({id:user.id,full_name:fallbackProfile.full_name}).select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').maybeSingle();
+    if(up.error){console.warn('profile create',up.error);profile=fallbackProfile}else profile=up.data||fallbackProfile;
+   }
+  }catch(profileError){console.warn('profile fallback',profileError);profile=fallbackProfile}
+  $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
+  try{await loadBase()}catch(dataError){console.error('loadBase',dataError);toast('Você entrou. Alguns dados ainda não carregaram; tente atualizar a página.')}
+  try{await go('community')}catch(pageError){console.error('community',pageError);$('main').innerHTML='<section class="card"><h2>Você está conectado!</h2><p>O feed não carregou agora. Atualize a página para tentar novamente.</p><button class="primary" onclick="location.reload()">Recarregar</button></section>'}
+ })().catch(e=>{
+  console.error('boot',e);
+  if(user){
+   profile=profile||{id:user.id,full_name:user.email||'Usuário',username:'',bio:'',city:'',state:'',country:'BR',is_verified:false};
+   $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
+   $('main').innerHTML='<section class="card"><h2>Sua conta está autenticada</h2><p>Ocorreu uma falha ao carregar parte do Rent & Share: '+esc(e.message||'erro inesperado')+'</p><button class="primary" onclick="location.reload()">Tentar novamente</button></section>';
+  }else{err(e);$('auth').classList.remove('hidden')}
+ }).finally(()=>{bootPromise=null});
+ return bootPromise;
+}
 async function loadBase(){const r=await sb.from('resorts').select('*').order('name');if(!r.error)resorts=r.data||[];weeks=[];market=[];notifications=[];savedListingIds=[];if(user){const [w,m,n,s]=await Promise.all([sb.from('weeks').select('id,ownership_id,start_date,end_date,status,ownerships(id,resort_id,resorts(id,name,city,state,cover_url))').order('start_date'),sb.rpc('marketplace_listings'),sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(100),sb.from('saved_listings').select('listing_id').eq('user_id',user.id)]);if(!w.error)weeks=w.data||[];if(m.error)console.warn('marketplace_listings',m.error);market=m.data||[];if(!n.error)notifications=n.data||[];if(s.error)console.warn('saved_listings',s.error);savedListingIds=(s.data||[]).map(x=>x.listing_id)}}async function refreshMarket(){const r=await sb.rpc('marketplace_listings');if(r.error)throw r.error;market=r.data||[]}async function toggleSavedListing(id){const exists=savedListingIds.includes(id);const r=exists?await sb.from('saved_listings').delete().eq('user_id',user.id).eq('listing_id',id):await sb.from('saved_listings').insert({user_id:user.id,listing_id:id});if(r.error)throw r.error;savedListingIds=exists?savedListingIds.filter(x=>x!==id):[...savedListingIds,id];toast(exists?'Oferta removida dos salvos.':'Oferta salva.');if(page==='saved')await savedPage();else if(page==='explore')await explore();else if(page==='home')await home();else if(page==='details')await details()}async function savedPage(){await refreshMarket();const list=market.filter(l=>savedListingIds.includes(l.listing_id));$('main').innerHTML=head('Ofertas salvas','Suas estadias favoritas ficam guardadas na sua conta.')+'<div class="grid">'+(list.map(listingCard).join('')||'<div class="card empty">Você ainda não salvou ofertas. Explore o catálogo e toque em ♡ Salvar.</div>')+'</div>'}
 async function track(type,destination,resortId){try{await sb.from('user_events').insert({user_id:user.id,event_type:type,destination:destination||null,resort_id:resortId||null,metadata:{source:'mobile_web'}})}catch(e){console.warn(e)}}
 async function go(p){if(!user&&!['home','explore','community'].includes(p)){openAuth('Entre ou crie uma conta para acessar esta área.');return}page=p;drawNav();$('main').innerHTML='<div class="card empty">Carregando...</div>';try{if(p==='home')await home();else if(p==='explore')await explore();else if(p==='saved')await savedPage();else if(p==='weeks')await renderWeeks();else if(p==='community')await community();else if(p==='trips')await trips();else if(p==='chat')await chats();else if(p==='chatroom')await chatroom();else if(p==='profile')await profilePage();else if(p==='notifications')await renderNotifications();else if(p==='details')await details();}catch(e){$('main').innerHTML='<div class="card"><b>Não foi possível carregar esta tela.</b><p class="muted">'+esc(e.message||'Erro inesperado')+'</p><button class="btn blue" data-reload>Recarregar</button></div>';console.error(e)}window.scrollTo({top:0,behavior:'smooth'})}
