@@ -1155,7 +1155,8 @@ function translateSwapStay(lang,save=true){
  const escapeRegExp=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  const reverse=Object.create(null);
  const preferred=Object.entries(translations[appLanguage]||{});
- const others=Object.entries(translations[appLanguage==='en'?'es':'en']||{});
+ const otherLanguage=appLanguage==='en'?'es':'en';
+ const others=appLanguage==='pt'?[...Object.entries(translations.en||{}),...Object.entries(translations.es||{})]:Object.entries(translations[otherLanguage]||{});
  for(const [key,value] of [...preferred,...others])if(value&&!reverse[value])reverse[value]=key;
  const reverseEntries=Object.entries(reverse).sort((a,b)=>b[0].length-a[0].length);
  const sourceEntries=Object.entries(translations[appLanguage]||{}).sort((a,b)=>b[0].length-a[0].length);
