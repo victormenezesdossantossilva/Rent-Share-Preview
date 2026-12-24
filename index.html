@@ -2303,12 +2303,12 @@ function chatMessageMarkup(m){
 async function syncChatMessages(){
  if(!user||page!=='chatroom'||!activeChat)return;
  const list=$('msglist');if(!list)return;
- const result=await sb.from('messages').select('id,sender_id,content,created_at,read_at').eq('conversation_id',activeChat).order('created_at',{ascending:true}).limit(100);
+ const result=await sb.from('messages').select('id,sender_id,content,created_at,read_at').eq('conversation_id',activeChat).order('created_at',{ascending:false}).limit(100);
  if(result.error)throw result.error;
  const known=new Set(Array.from(list.querySelectorAll('[data-message-id]')).map(node=>node.getAttribute('data-message-id')));
  const wasAtBottom=list.scrollHeight-list.scrollTop-list.clientHeight<90;
  let added=0,received=false;
- (result.data||[]).forEach(m=>{
+ (result.data||[]).slice().reverse().forEach(m=>{
   if(!m.id||known.has(m.id))return;
   list.insertAdjacentHTML('beforeend',chatMessageMarkup(m));known.add(m.id);added++;
   if(m.sender_id!==user.id)received=true;
