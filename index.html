@@ -732,24 +732,13 @@ async function resortReviewSection(resortId){
  const rows=rr.data||[],mine=user?rows.find(x=>x.reviewer_id===user.id):null;
  eligibleReviewListingId=null;
  if(user&&!mine){
-  const [rental,exchange]=await Promise.all([
-   sb.from('rental_bookings').select('listing_id').eq('renter_id',user.id).eq('status','completed'),
-   sb.from('exchange_requests').select('listing_id').eq('requester_id',user.id).eq('status','accepted')
-  ]);
-  if(rental.error)throw rental.error;if(exchange.error)throw exchange.error;
-  const ids=[...new Set([...(rental.data||[]),...(exchange.data||[])].map(x=>x.listing_id))];
+  const rental=await sb.from('rental_bookings').select('listing_id').eq('renter_id',user.id).eq('status','completed');
+  if(rental.error)throw rental.error;
+  const ids=[...new Set((rental.data||[]).map(x=>x.listing_id))];
   if(ids.length){
-   const lr=await sb.from('listings').select('id,week_id,owner_id').in('id',ids).neq('owner_id',user.id);if(lr.error)throw lr.error;
-   const weekIds=(lr.data||[]).map(x=>x.week_id);
-   if(weekIds.length){
-    const wr=await sb.from('weeks').select('id,ownership_id').in('id',weekIds).eq('status','completed');if(wr.error)throw wr.error;
-    const ownIds=(wr.data||[]).map(x=>x.ownership_id);
-    if(ownIds.length){
-     const or=await sb.from('ownerships').select('id,resort_id').in('id',ownIds).eq('resort_id',resortId);if(or.error)throw or.error;
-     const eligibleOwnershipIds=(or.data||[]).map(x=>x.id);
-     if(eligibleOwnershipIds.length)eligibleReviewListingId=(lr.data||[]).find(l=>{const w=(wr.data||[]).find(x=>x.id===l.week_id);return !!w&&eligibleOwnershipIds.includes(w.ownership_id)})?.id||null;
-    }
-   }
+   const lr=await sb.from('listings').select('id,resort_id,owner_id').in('id',ids).eq('resort_id',resortId).neq('owner_id',user.id).limit(1);
+   if(lr.error)throw lr.error;
+   eligibleReviewListingId=lr.data?.[0]?.id||null;
   }
  }
  const avg=rows.length?(rows.reduce((a,x)=>a+Number(x.rating||0),0)/rows.length).toFixed(1):'—';
