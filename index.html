@@ -1005,12 +1005,7 @@ async function chats(){
  requestChannel=sb.channel('exchange-requests-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'exchange_requests'},async payload=>{
  if(page!=='chat')return;
  const row=payload.new||{};
- if(payload.eventType==='INSERT'){
-  const offer=await sb.from('listings').select('owner_id').eq('id',row.listing_id).maybeSingle();
-  if(!offer.error&&offer.data?.owner_id===user.id)toast('Você recebeu um novo pedido de troca.');
-  else if(row.requester_id===user.id)toast('Sua solicitação de troca foi registrada.');
-  await chats();return;
- }
+ if(payload.eventType==='INSERT'){return;}
  if(payload.eventType==='UPDATE'&&row.requester_id===user.id){
   if(row.status==='accepted'){
    toast('Seu pedido foi aceito! Abrindo conversa…');
