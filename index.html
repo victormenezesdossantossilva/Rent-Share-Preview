@@ -1931,9 +1931,6 @@ async function sendListingInterest(id,interestType){
   const inserted=await sb.rpc('send_message',{p_conversation_id:started.data,p_content:message});
   if(inserted.error)throw inserted.error;
   activeChat=started.data;
-  const refreshed=await sb.rpc('my_conversations');
-  if(refreshed.error)throw refreshed.error;
-  conversations=refreshed.data||[];
   await track(interestType==='rent'?'listing_rental_interest':'listing_exchange_interest',l.city,l.resort_id,{listing_id:id,owner_id:l.owner_id});
   toast('Mensagem enviada! O anfitrião recebeu seu interesse.');
   await go('chatroom');
@@ -2033,27 +2030,14 @@ async function respondRental(id,decision){if(!confirm(decision==='confirmed'?'Co
 async function respondExchange(id,decision,requesterId){
  if(!confirm(decision==='accepted'?'Aceitar este pedido e liberar a conversa no Chat?':'Recusar este pedido de troca?'))return;
  try{
-  const response=await sb.rpc('respond_exchange_request',{p_request_id:id,p_decision:decision});if(response.error)throw response.error;
+  const response=await sb.rpc('respond_exchange_request',{p_request_id:id,p_decision:decision});
+  if(response.error)throw response.error;
   toast(decision==='accepted'?'Pedido aceito! A conversa foi liberada.':'Solicitação recusada.');
   if(decision==='accepted'&&requesterId){
-   let nextChatId=null;
-   let cr=await sb.rpc('my_conversations');
-   if(cr.error)throw cr.error;
-   conversations=cr.data||[];
-   let match=conversations.find(c=>c.other_user_id===requesterId);
-   if(match)nextChatId=match.conversation_id;
-   if(!nextChatId){
-    const started=await sb.rpc('start_conversation',{p_other_user_id:requesterId});
-    if(started.error)throw started.error;
-    nextChatId=started.data||null;
-    cr=await sb.rpc('my_conversations');
-    if(cr.error)throw cr.error;
-    conversations=cr.data||[];
-    match=conversations.find(c=>c.other_user_id===requesterId);
-    if(match)nextChatId=match.conversation_id;
-   }
-   if(!nextChatId)throw new Error('O pedido foi aceito, mas a conversa não foi criada. Atualize as Mensagens e tente novamente.');
-   activeChat=nextChatId;
+   const started=await sb.rpc('start_conversation',{p_other_user_id:requesterId});
+   if(started.error)throw started.error;
+   if(!started.data)throw new Error('A proposta foi aceita, mas não foi possível abrir a conversa. Tente novamente em Mensagens.');
+   activeChat=started.data;
    await go('chatroom');return;
   }
   chatTab='requests';requestTab='received';await go(page==='trips'?'trips':'chat');
@@ -2066,12 +2050,21 @@ async function chats(){
   sb.rpc('my_conversations'),
   sb.from('exchange_requests').select('id,listing_id,requester_id,offered_week_id,message,status,created_at').eq('status','pending').order('created_at',{ascending:false}).limit(100)
  ]);
- if(cr.error)throw cr.error;if(rr.error)throw rr.error;conversations=cr.data||[];const convIds=conversations.map(c=>c.conversation_id);if(convIds.length){const ur=await sb.from('messages').select('conversation_id').in('conversation_id',convIds).neq('sender_id',user.id).is('read_at',null);if(ur.error)throw ur.error;const counts={};(ur.data||[]).forEach(m=>counts[m.conversation_id]=(counts[m.conversation_id]||0)+1);conversations=conversations.map(c=>({...c,unread_count:counts[c.conversation_id]||0}));unreadMessageCount=Object.values(counts).reduce((a,b)=>a+b,0)}else unreadMessageCount=0;drawNav();
- const rows=rr.data||[],listingIds=[...new Set(rows.map(x=>x.listing_id))];
+ if(cr.error)throw cr.error;
+ conversations=cr.data||[];
+ let requestLoadError=rr.error||null;
+ const convIds=conversations.map(c=>c.conversation_id);
+ if(convIds.length){
+  const ur=await sb.from('messages').select('conversation_id').in('conversation_id',convIds).neq('sender_id',user.id).is('read_at',null);
+  if(ur.error){console.warn('Unread messages count',ur.error);unreadMessageCount=0}
+  else{const counts={};(ur.data||[]).forEach(m=>counts[m.conversation_id]=(counts[m.conversation_id]||0)+1);conversations=conversations.map(c=>({...c,unread_count:counts[c.conversation_id]||0}));unreadMessageCount=Object.values(counts).reduce((a,b)=>a+b,0)}
+ }else unreadMessageCount=0;
+ drawNav();
+ const rows=rr.error?[]:(rr.data||[]),listingIds=[...new Set(rows.map(x=>x.listing_id))];
  let listingMap={},profileMap={};
- if(listingIds.length){const x=await sb.from('listings').select('id,title,owner_id,week_id').in('id',listingIds);if(x.error)throw x.error;listingMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
+ if(listingIds.length){const x=await sb.from('listings').select('id,title,owner_id,week_id').in('id',listingIds);if(x.error){requestLoadError=x.error;console.warn('Exchange request listings',x.error)}else listingMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
  const participantIds=[...new Set([...rows.map(x=>x.requester_id),...Object.values(listingMap).map(x=>x.owner_id)].filter(Boolean))];
- if(participantIds.length){const x=await sb.from('profiles').select('id,full_name,username,avatar_url,is_verified').in('id',participantIds);if(x.error)throw x.error;profileMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
+ if(participantIds.length){const x=await sb.from('profiles').select('id,full_name,username,avatar_url,is_verified').in('id',participantIds);if(x.error){requestLoadError=requestLoadError||x.error;console.warn('Exchange request profiles',x.error)}else profileMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
  const incoming=rows.filter(x=>listingMap[x.listing_id]?.owner_id===user.id).map(x=>({...x,listing:listingMap[x.listing_id],requester:profileMap[x.requester_id],counterpart_id:x.requester_id}));
  const outgoing=rows.filter(x=>x.requester_id===user.id).map(x=>({...x,listing:listingMap[x.listing_id],requester:profileMap[listingMap[x.listing_id]?.owner_id],counterpart_id:listingMap[x.listing_id]?.owner_id}));
  const pendingCount=incoming.length;
@@ -2082,7 +2075,7 @@ async function chats(){
   return '<article class="message-request-card"><div class="message-request-person"><span class="message-request-avatar">'+avatar+'</span><div><b>'+esc(name)+'</b><small>'+(person.is_verified?'✓ Perfil verificado · ':'')+new Date(x.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small></div><button class="btn light sm" data-publicprofile="'+(x.counterpart_id||x.requester_id)+'">Ver perfil</button><span class="message-request-tag">PEDIDO DE TROCA</span></div><div class="message-request-body"><b>'+esc(x.listing?.title||'Oferta de troca')+'</b><p>'+(x.message?esc(x.message):requestTab==='received'?'Enviou uma solicitação para conversar sobre sua semana.':'Você enviou uma solicitação para esta oferta.')+'</p><button class="btn light sm" data-listing="'+x.listing_id+'">Ver proposta e detalhes da semana</button></div>'+(requestTab==='received'?'<div class="message-request-actions"><button class="btn red sm" data-msgrequestdecline="'+x.id+'" data-requester="'+x.requester_id+'">Recusar</button><button class="btn blue sm" data-msgrequestaccept="'+x.id+'" data-requester="'+x.requester_id+'">Aceitar e conversar</button></div>':'<div class="message-request-foot"><span class="request-status waiting">Aguardando resposta</span><span>O chat será liberado quando o proprietário aceitar.</span></div>')+'</article>';
  }).join('');
  $('main').innerHTML='<section class="account-page-hero"><div><span class="home-overline">CONEXÕES SWAPSTAY</span><h1>Mensagens</h1><p>Converse com viajantes e gerencie solicitações de troca.</p></div><div class="account-hero-stat"><b>'+conversations.length+'</b><small>conversas</small></div></section>'+
- '<div class="chat-main-tabs"><button class="'+(chatTab==='messages'?'active':'')+'" data-chatmain="messages">Conversas</button><button class="'+(chatTab==='requests'?'active':'')+'" data-chatmain="requests">Solicitações '+(pendingCount?'<i>'+pendingCount+'</i>':'')+'</button></div>'+
+ '<div class="chat-main-tabs"><button class="'+(chatTab==='messages'?'active':'')+'" data-chatmain="messages">Conversas</button><button class="'+(chatTab==='requests'?'active':'')+'" data-chatmain="requests">Solicitações '+(pendingCount?'<i>'+pendingCount+'</i>':'')+'</button></div>'+(requestLoadError&&chatTab==='requests'?'<div class="notice">Não foi possível carregar todos os detalhes das solicitações. Suas conversas continuam disponíveis. Atualize a tela para tentar novamente.</div>':'')+
  (chatTab==='messages'?'<section class="chat-list-panel"><div class="chat-list-heading"><div><h2>Suas conversas</h2><p>As conversas liberadas ficam aqui.</p></div></div>'+(conversations.map(c=>'<button class="chat-list-item '+(c.unread_count?'chat-unread':'')+'" data-openchat="'+c.conversation_id+'"><span class="chat-list-avatar">'+esc((c.other_user_name||'U')[0])+'</span><span class="chat-list-copy"><b>'+esc(c.other_user_name||'Usuário')+'</b><small>'+(c.unread_count?'<strong>'+c.unread_count+' não lida(s) · </strong>':'')+esc(c.last_message||'Inicie uma conversa')+'</small></span>'+(c.unread_count?'<i class="chat-unread-badge">'+c.unread_count+'</i>':'')+'<span class="chat-list-arrow">›</span></button>').join('')||'<div class="account-empty"><h3>Suas conversas começam aqui</h3><p>Quando uma solicitação de troca for aceita, o chat ficará disponível aqui.</p><button class="btn blue" data-page="explore">Explorar oportunidades</button></div>')+'</section>':
  '<section class="chat-list-panel"><div class="chat-request-tabs"><button class="'+(requestTab==='received'?'active':'')+'" data-chatrequesttab="received">Recebidas '+(incoming.length?'<i>'+incoming.length+'</i>':'')+'</button><button class="'+(requestTab==='sent'?'active':'')+'" data-chatrequesttab="sent">Enviadas</button></div><div class="message-request-intro"><span>◎</span><div><b>Solicitações de mensagem</b><p>Como no Instagram, você decide quais pedidos podem iniciar uma conversa.</p></div></div>'+(requestCards||'<div class="account-empty"><h3>'+(requestTab==='received'?'Nenhum pedido por enquanto':'Nenhuma solicitação enviada')+'</h3><p>'+(requestTab==='received'?'Quando alguém solicitar uma troca, o pedido aparecerá aqui sem abrir sua conversa automaticamente.':'Os pedidos que você enviar ficarão aguardando a aprovação do proprietário.')+'</p></div>')+'</section>');
  requestChannel=sb.channel('exchange-requests-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'exchange_requests'},async payload=>{if(page!=='chat')return;const row=payload.new||{};if(payload.eventType==='INSERT'){toast('Você recebeu um novo pedido de troca.');await chats();return}if(payload.eventType==='UPDATE'&&row.requester_id===user.id){if(row.status==='accepted'){toast('Seu pedido foi aceito! Abrindo conversa…');const fresh=await sb.rpc('my_conversations');const offer=await sb.from('listings').select('owner_id').eq('id',row.listing_id).maybeSingle();if(!fresh.error&&!offer.error){conversations=fresh.data||[];const c=conversations.find(x=>x.other_user_id===offer.data?.owner_id);if(c){activeChat=c.conversation_id;await go('chatroom');return}}}await chats()}}).subscribe();
@@ -2111,9 +2104,10 @@ async function chatroom(){
  const r=await sb.from('messages').select('id,sender_id,content,created_at,read_at').eq('conversation_id',activeChat).order('created_at');
  if(r.error)throw r.error;
  const marked=await sb.rpc('mark_conversation_read',{p_conversation_id:activeChat});
- if(marked.error)throw marked.error;
- await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).eq('conversation_id',activeChat).eq('type','message').is('read_at',null);
- await refreshUnreadMessageCount();
+ if(marked.error)console.warn('Could not mark chat as read',marked.error);
+ const noticeRead=await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).eq('conversation_id',activeChat).eq('type','message').is('read_at',null);
+ if(noticeRead.error)console.warn('Could not mark message notifications as read',noticeRead.error);
+ await refreshUnreadMessageCount().catch(e=>console.warn('Unread count',e));
  $('main').innerHTML='<section class="chat-room"><header class="chat-room-header"><button class="btn light sm" data-page="chat">←</button><span class="chat-list-avatar">'+esc((title||'V')[0])+'</span><div><b>'+esc(title)+'</b><small>Conversa SwapStay</small></div><button class="btn light sm" data-publicprofile="'+c.other_user_id+'">Ver perfil</button></header><div id="msglist" class="chat-message-list">'+(r.data||[]).map(m=>'<div class="message-row '+(m.sender_id===user.id?'sent':'received')+'"><div class="message '+(m.sender_id===user.id?'mine':'')+'">'+esc(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>').join('')+'</div><form id="sendform" class="chat-compose"><input class="input" id="messageinput" maxlength="4000" required placeholder="Escreva uma mensagem…"><button class="btn blue" type="submit">Enviar ↑</button></form></section>';
  const msglist=$('msglist');if(msglist)msglist.scrollTop=msglist.scrollHeight;
  if(chatChannel)await sb.removeChannel(chatChannel);
