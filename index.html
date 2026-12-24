@@ -2767,12 +2767,24 @@ lumaMotionCss.textContent=`
 @media(prefers-reduced-motion:reduce){#swapAiPanel.open #swapAiStage .luma-orbit,#swapAiPanel.thinking #swapAiStage .luma-orbit,#swapAiPanel.speaking #swapAiStage .luma-orbit,#swapAiPanel.idle #swapAiStage .luma-orbit{animation:none!important}#swapAiPanel.luma-word #swapAiStage .luma-orbit>img{transform:none;filter:none}}
 `;
 document.head.appendChild(lumaMotionCss);
+// LUMA PORTRAIT FIX: preserve the complete pose artwork on every viewport.
+const lumaPortraitFitCss=document.createElement('style');
+lumaPortraitFitCss.textContent=`
+#swapAiStage .luma-orbit{overflow:visible!important;border-radius:0!important}
+#swapAiStage .luma-orbit>img{object-fit:contain!important;object-position:center bottom!important;width:100%!important;height:100%!important;border-radius:0!important;border:0!important;box-shadow:none!important}
+@media(max-width:760px){
+ #swapAiStage .luma-orbit{width:148px!important;height:214px!important;min-width:148px!important;overflow:visible!important;border-radius:0!important}
+ #swapAiStage .luma-orbit>img{object-fit:contain!important;object-position:center bottom!important;border-radius:0!important;border:0!important;box-shadow:none!important}
+ #swapAiLauncher img,#swapAiPanel #swapAiHeader .mark img,.swap-ai-hero img{object-fit:contain!important;object-position:center!important}
+}
+`;
+document.head.appendChild(lumaPortraitFitCss);
 
 const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';aiLaunch.innerHTML='<img src="assets/luma/luma-wave.webp" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
 const aiPanel=document.createElement('section');aiPanel.id='swapAiPanel';aiPanel.innerHTML='<aside id="swapAiStage" aria-label="Luma, sua concierge de viagens"><div class="luma-orbit"><div class="luma-glow"></div><img src="assets/luma/luma-blowkiss.webp" alt="Luma, concierge virtual da SwapStay"><div class="luma-suitcase" aria-hidden="true"><svg viewBox="0 0 48 58" fill="none"><path d="M16 13V9a5 5 0 0 1 5-5h7a5 5 0 0 1 5 5v4" stroke="#e8c98c" stroke-width="3.5"/><rect x="5" y="13" width="38" height="41" rx="7" fill="#b9854e" stroke="#f0d4a5" stroke-width="2"/><path d="M15 15v37M33 15v37" stroke="#f1d7ae" stroke-opacity=".7" stroke-width="2"/><path d="M20 31h8" stroke="#694522" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="55" r="2" fill="#e8c98c"/><circle cx="36" cy="55" r="2" fill="#e8c98c"/></svg></div></div><div class="luma-caption"><strong>Luma</strong><span>Sua concierge inteligente de viagens</span><div class="luma-status">Online para ajudar</div></div></aside><div class="swap-ai-chat"><header id="swapAiHeader"><div class="mark"><img src="assets/luma/luma-offer.webp" alt="Luma"></div><div class="copy"><strong>Luma</strong><small></small></div><button type="button" id="swapAiClose" aria-label="Close">×</button></header><div id="swapAiTools"><span class="small muted">✦ Luma · SwapStay</span><div class="ai-tool-actions"><button type="button" id="swapAiNew"></button><button type="button" id="swapAiEnd">Finalizar</button></div></div><div id="swapAiMessages" aria-live="polite"></div><form id="swapAiComposer"><textarea id="swapAiInput" rows="1" maxlength="2000"></textarea><div class="compose"><small>Não compartilhe senhas ou dados de pagamento.</small><button type="button" id="swapAiVoice" title="Ouvir respostas" aria-pressed="false">🔊</button><button type="button" id="swapAiMic" class="swap-ai-record" title="Toque para falar com a Luma" aria-label="Gravar mensagem de voz" aria-pressed="false"><span class="swap-ai-record-icon" aria-hidden="true">🎙</span><span class="swap-ai-record-label">Falar</span></button><button id="swapAiSend" type="submit"></button></div></form></div>';document.body.appendChild(aiPanel);
 // Estados visuais reais da Luma: poses individuais recortadas do pacote aprovado.
 const lumaPortrait=aiPanel.querySelector('#swapAiStage .luma-orbit img');
-const lumaDefaultPortrait=lumaPortrait?.getAttribute('src')||'assets/luma/luma-blowkiss.webp';
+const lumaDefaultPortrait='assets/luma/luma-wave.webp';
 // Cada estado usa uma expressão/gesto próprio do pacote visual aprovado da Luma.
 const lumaPoseAssets={
  wave:'assets/luma/luma-wave.webp',
@@ -2804,16 +2816,16 @@ function aiSpeechLang(){return ({pt:'pt-BR',en:'en-US',es:'es-ES'})[appLanguage]
 function aiFemaleVoice(){const lang=aiSpeechLang().toLowerCase(),prefix=lang.split('-')[0],voices=window.speechSynthesis.getVoices();const names={pt:/female|feminina|mulher|francisca|luciana|joana|maria|helena|monica/i,en:/female|woman|samantha|victoria|zira|ava|jenny|aria/i,es:/female|mujer|monica|paulina|helena|laura|elvira/i};return voices.find(v=>v.lang.toLowerCase()===lang&&names[prefix]?.test(v.name))||voices.find(v=>v.lang.toLowerCase().startsWith(prefix)&&names[prefix]?.test(v.name))||voices.find(v=>v.lang.toLowerCase()===lang)||voices.find(v=>v.lang.toLowerCase().startsWith(prefix))||null}
 let lumaMouthTimer=null,lumaIdleTimer=null,lumaYawnTimer=null;
 function lumaClearMoodTimers(){clearTimeout(lumaIdleTimer);clearTimeout(lumaYawnTimer);lumaIdleTimer=null;lumaYawnTimer=null}
-let lumaIdlePoseTimer=null,lumaIdlePoseIndex=0;
+let lumaIdlePoseTimer=null,lumaIdlePoseIndex=1;
 const lumaIdlePoses=['wave','curious','offer','surprised','blowkiss'];
 function lumaCycleIdlePose(){
  clearTimeout(lumaIdlePoseTimer);
  if(!aiPanel.classList.contains('open')||aiPanel.classList.contains('thinking')||aiPanel.classList.contains('speaking'))return;
- lumaSetPose(lumaIdlePoses[lumaIdlePoseIndex%lumaIdlePoses.length],4600);
+ lumaSetPose(lumaIdlePoses[lumaIdlePoseIndex%lumaIdlePoses.length],3200);
  lumaIdlePoseIndex++;
- lumaIdlePoseTimer=setTimeout(lumaCycleIdlePose,4800);
+ lumaIdlePoseTimer=setTimeout(lumaCycleIdlePose,3600);
 }
-function lumaResetIdle(){lumaClearMoodTimers();clearTimeout(lumaIdlePoseTimer);aiPanel.classList.remove('idle','yawning');if(!aiPanel.classList.contains('open')||aiPanel.classList.contains('thinking')||aiPanel.classList.contains('speaking'))return;lumaIdleTimer=setTimeout(()=>{if(!aiPanel.classList.contains('thinking')&&!aiPanel.classList.contains('speaking')){aiPanel.classList.add('idle');lumaCycleIdlePose()}},5200)}
+function lumaResetIdle(){lumaClearMoodTimers();clearTimeout(lumaIdlePoseTimer);aiPanel.classList.remove('idle','yawning');if(!aiPanel.classList.contains('open')||aiPanel.classList.contains('thinking')||aiPanel.classList.contains('speaking'))return;lumaIdleTimer=setTimeout(()=>{if(!aiPanel.classList.contains('thinking')&&!aiPanel.classList.contains('speaking')){aiPanel.classList.add('idle');lumaCycleIdlePose()}},1700)}
 function lumaStopSpeaking(){clearTimeout(lumaMouthTimer);aiPanel.classList.remove('speaking','luma-word');lumaSetPose('neutral')}
 function aiSpeak(text){if(!('speechSynthesis'in window)){toast('Este navegador não oferece voz.');return}const voice=aiFemaleVoice();if(!voice){toast(appLanguage==='en'?'No feminine voice is available on this device.':appLanguage==='es'?'Este dispositivo no tiene una voz femenina disponible.':'Não encontrei uma voz feminina neste dispositivo. Tente outra voz nas configurações do sistema.');return}window.speechSynthesis.cancel();lumaClearMoodTimers();aiPanel.classList.remove('idle','yawning');const utterance=new SpeechSynthesisUtterance(text);utterance.lang=aiSpeechLang();utterance.voice=voice;utterance.rate=.96;utterance.pitch=1.12;utterance.volume=1;utterance.onstart=()=>{aiPanel.classList.add('speaking');lumaSetPose('speaking')};utterance.onboundary=()=>{aiPanel.classList.add('speaking','luma-word');lumaSetPose('speaking',360);clearTimeout(lumaMouthTimer);lumaMouthTimer=setTimeout(()=>aiPanel.classList.remove('luma-word'),360)};utterance.onend=()=>{lumaStopSpeaking();lumaResetIdle()};utterance.onerror=()=>{lumaStopSpeaking();lumaResetIdle()};window.speechSynthesis.speak(utterance)}
 function lumaReactToAnswer(text){const t=String(text||'').toLowerCase();const pose=/oferta|semana|resort|op[cç][aã]o|encontrei|dispon[ií]vel|apresento|sugest[aã]o|reserva|hospedagem/.test(t)?'offer':/surpreend|uau|incr[ií]vel|maravilh|adorei|perfeito|que demais|fant[aá]stic/.test(t)?'blowkiss':/n[aã]o acredito|s[eé]rio\?|nossa!|caramba|impressionante/.test(t)?'surprised':/\?|qual|me conta|prefere|gostaria|posso te ajudar/.test(t)?'curious':'wave';lumaSetPose(pose,3200)}
