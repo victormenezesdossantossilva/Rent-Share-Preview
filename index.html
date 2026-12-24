@@ -1076,11 +1076,13 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
 </script><script>
 (function(){
  const intro=document.getElementById('brandIntro');if(!intro)return;
- let closed=false,chimePlayed=false,audioContext=null;
+ let closed=false,chimePlayed=false,audioContext=null,closeTimer=null;
  const close=()=>{if(closed)return;closed=true;intro.classList.add('is-leaving');setTimeout(()=>intro.remove(),750)};
  const scheduleChime=()=>{
   if(chimePlayed||closed||!audioContext||audioContext.state!=='running')return;
   chimePlayed=true;
+  clearTimeout(closeTimer);
+  closeTimer=setTimeout(close,8500);
   const now=audioContext.currentTime;
   // Decolagem mais presente em alto-falantes de notebook e celular.
   const duration=3.35;
@@ -1128,8 +1130,7 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
    else scheduleChime();
   }catch(e){/* O navegador pode exigir outra interação para liberar o áudio. */}
  };
- window.addEventListener('load',()=>{setTimeout(tryPlay,500);setTimeout(close,8500);},{once:true});
+ window.addEventListener('load',()=>{setTimeout(tryPlay,500);setTimeout(()=>{if(!chimePlayed)close()},16000);},{once:true});
  ['pointerdown','keydown','touchstart'].forEach(type=>window.addEventListener(type,tryPlay,{once:true,capture:true,passive:true}));
- setTimeout(close,11000);
 })();</script></body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
