@@ -605,6 +605,80 @@ textarea{line-height:1.55;resize:vertical}
   .bottom button{flex-basis:60px;min-width:60px;max-width:60px}
 }
 
+
+/* Refined public traveller profile */
+.public-profile-back{margin:0 0 12px}
+.public-profile-hero{position:relative;overflow:hidden;background:#fff;border:1px solid #e6ebf2;border-radius:22px;box-shadow:0 14px 38px rgba(7,23,53,.07);margin-bottom:18px}
+.public-profile-cover{height:156px;position:relative;overflow:hidden;background:linear-gradient(115deg,#071735 0%,#102d55 58%,#23466a 100%);display:flex;align-items:flex-start;justify-content:flex-end;padding:20px 24px;color:rgba(255,255,255,.68);font-size:10px;font-weight:800;letter-spacing:2px}
+.public-profile-cover:before{content:"";position:absolute;width:340px;height:180px;border:1px solid rgba(255,255,255,.18);border-radius:50%;right:5%;top:28px;transform:rotate(-18deg)}
+.public-profile-cover:after{content:"";position:absolute;width:260px;height:130px;border:1px solid rgba(191,200,213,.22);border-radius:50%;right:13%;top:52px;transform:rotate(-18deg)}
+.public-profile-cover-orbit{position:absolute;width:9px;height:9px;border-radius:50%;background:#d9e3ef;right:27%;top:48px;box-shadow:0 0 0 7px rgba(217,227,239,.1)}
+.public-profile-identity{position:relative;display:flex;align-items:flex-end;gap:17px;padding:0 26px;margin-top:-48px}
+.public-profile-avatar{width:112px;height:112px;flex:none;object-fit:cover;border-radius:50%;border:5px solid #fff;background:#e8edf5;box-shadow:0 5px 18px rgba(7,23,53,.16)}
+.public-profile-initial{display:grid;place-items:center;color:#173354;font-size:38px;font-weight:800}
+.public-profile-maininfo{min-width:0;flex:1;padding:0 0 7px}
+.public-profile-eyebrow{font-size:9px;font-weight:800;letter-spacing:1.6px;color:#8b98aa}
+.public-profile-maininfo h1{margin:3px 0;font-size:clamp(22px,3vw,30px);line-height:1.15;color:#10233f;overflow-wrap:anywhere}
+.public-profile-verified{display:inline-grid;place-items:center;width:19px;height:19px;margin-left:7px;border-radius:50%;background:#e8f2ff;color:#2463a6;font-size:12px;vertical-align:middle}
+.public-profile-handle{font-size:13px;color:#68778c}
+.public-profile-location{font-size:12px;color:#8490a1;margin-top:5px}
+.public-profile-actions{padding-bottom:8px}
+.public-profile-actions .btn{white-space:nowrap}
+.public-profile-bio{padding:15px 27px 8px;color:#43536a;font-size:14px;line-height:1.65;max-width:780px;overflow-wrap:anywhere}
+.public-profile-stats{display:flex;align-items:stretch;gap:0;margin:12px 26px 0;padding:14px 0;border-top:1px solid #edf1f6;border-bottom:1px solid #edf1f6}
+.public-profile-stats>div{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:125px;padding:0 23px;border-right:1px solid #edf1f6}
+.public-profile-stats>div:first-child{padding-left:0}
+.public-profile-stats>div:last-child{border:0}
+.public-profile-stats b{font-size:20px;color:#10233f;line-height:1.1}
+.public-profile-stats span{font-size:11px;color:#8290a2}
+.public-profile-stats .public-profile-rating strong{font-size:17px;color:#a77928}
+.public-profile-stats .public-profile-rating span{font-size:10px}
+.public-profile-member{padding:12px 26px 17px;color:#8a96a7;font-size:11px}
+.public-profile-reviews{padding:22px 25px;background:#fff;border:1px solid #e6ebf2;border-radius:20px;box-shadow:0 8px 25px rgba(7,23,53,.045)}
+.public-profile-section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.public-profile-section-head h2{margin:3px 0;font-size:21px;color:#10233f}
+.public-profile-section-head p{margin:0;color:#8390a1;font-size:12px}
+.public-profile-rating-large{font-size:25px;font-weight:800;color:#a77928;white-space:nowrap}
+.public-profile-review{padding:17px 0;border-top:1px solid #edf1f6}
+.public-profile-review-top{display:flex;align-items:center;gap:10px}
+.public-profile-review-top img,.public-profile-review-top>span{width:39px;height:39px;flex:none;border-radius:50%;object-fit:cover;background:#eaf0f7;display:grid;place-items:center;font-weight:800;color:#173354}
+.public-profile-review-top>div{flex:1;min-width:0}
+.public-profile-review-top b,.public-profile-review-top small{display:block;overflow-wrap:anywhere}
+.public-profile-review-top b{font-size:13px;color:#233650}
+.public-profile-review-top small{font-size:10px;color:#8b96a6;margin-top:2px}
+.public-profile-review-top strong{font-size:12px;color:#a77928;white-space:nowrap}
+.public-profile-review h3{font-size:14px;margin:11px 0 4px;color:#253650}
+.public-profile-review p{font-size:13px;line-height:1.65;color:#59677b;margin:7px 0 0;overflow-wrap:anywhere}
+.public-profile-empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:34px 15px;color:#7d8b9e}
+.public-profile-empty>span{font-size:30px;color:#b4c2d3;margin-bottom:7px}
+.public-profile-empty b{font-size:14px;color:#31445e}
+.public-profile-empty p{font-size:12px;margin:5px 0 0}
+@media(max-width:640px){
+ .public-profile-cover{height:122px;padding:14px;font-size:8px}
+ .public-profile-identity{align-items:flex-start;flex-wrap:wrap;gap:10px;padding:0 16px;margin-top:-42px}
+ .public-profile-avatar{width:86px;height:86px;border-width:4px}
+ .public-profile-initial{font-size:30px}
+ .public-profile-maininfo{padding:0 0 4px;flex-basis:calc(100% - 100px);margin-top:43px}
+ .public-profile-maininfo h1{font-size:22px}
+ .public-profile-actions{width:100%;padding:0}
+ .public-profile-actions .btn{width:100%;min-height:43px}
+ .public-profile-bio{padding:12px 17px 7px;font-size:13px}
+ .public-profile-stats{margin:10px 17px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+ .public-profile-stats>div{min-width:0;padding:0 8px;align-items:center;text-align:center}
+ .public-profile-stats>div:first-child{padding-left:0}
+ .public-profile-stats b{font-size:18px}
+ .public-profile-stats span{font-size:9px;text-align:center}
+ .public-profile-member{padding:11px 17px 15px}
+ .public-profile-reviews{padding:17px 15px;border-radius:16px}
+ .public-profile-section-head h2{font-size:18px}
+ .public-profile-section-head p{font-size:11px}
+ .public-profile-rating-large{font-size:21px}
+ .public-profile-review-top{gap:8px}
+ .public-profile-review-top img,.public-profile-review-top>span{width:34px;height:34px}
+ .public-profile-review-top small{font-size:9px}
+ .public-profile-review-top strong{font-size:11px}
+}
+
 </style></head><body>
 <div id="brandIntro" class="brand-intro" aria-label="SwapStay — Compartilhe a liberdade. Sinta-se em casa."><div class="brand-intro-inner"><div class="intro-lockup"><svg class="swapstay-symbol intro-brand-symbol" viewBox="0 0 88 64" role="img" aria-label="Símbolo SwapStay com rota e avião" xmlns="http://www.w3.org/2000/svg"><path d="M8 49C20 57 34 53 37 43C40 34 25 31 28 21C30 12 43 9 53 14" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/><path d="M48 12L75 3L65 29L59 19L48 12Z" fill="#BFC8D5"/><path d="M59 19L39 36" fill="none" stroke="#BFC8D5" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 4"/></svg><div class="intro-wordmark">Swap<span>Stay</span></div></div><div class="intro-rule"></div><p>Compartilhe a liberdade.<br><span>Sinta-se em casa.</span></p><button id="enterBrandIntro" class="intro-enter" type="button">Clique para entrar</button><div class="intro-language" role="group" aria-label="Selecionar idioma"><button type="button" data-language="pt" aria-label="Português"><svg class="flag-icon" viewBox="0 0 48 48" role="img" aria-label="Bandeira do Brasil"><defs><clipPath id="flag-br"><circle cx="24" cy="24" r="22"/></clipPath><linearGradient id="flag-br-shine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".45"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#001b12" stop-opacity=".3"/></linearGradient></defs><g clip-path="url(#flag-br)"><rect width="48" height="48" fill="#159447"/><path d="M24 7L44 24 24 41 4 24Z" fill="#ffdf00"/><circle cx="24" cy="24" r="10.5" fill="#2454a4"/><path d="M14 21.5Q24 17 34 22" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M0 0H48V48H0Z" fill="url(#flag-br-shine)"/></g></svg></button><button type="button" data-language="en" aria-label="English"><svg class="flag-icon" viewBox="0 0 48 48" role="img" aria-label="Bandeira dos Estados Unidos"><defs><clipPath id="flag-us"><circle cx="24" cy="24" r="22"/></clipPath><linearGradient id="flag-us-shine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".45"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#001b12" stop-opacity=".3"/></linearGradient></defs><g clip-path="url(#flag-us)"><rect width="48" height="48" fill="#fff"/><path d="M0 0H48V4H0M0 8H48V12H0M0 16H48V20H0M0 24H48V28H0M0 32H48V36H0M0 40H48V44H0" fill="#c9233b"/><path d="M0 0H25V25H0Z" fill="#244477"/><g fill="#fff"><circle cx="4" cy="4" r="1"/><circle cx="10" cy="4" r="1"/><circle cx="16" cy="4" r="1"/><circle cx="22" cy="4" r="1"/><circle cx="7" cy="10" r="1"/><circle cx="13" cy="10" r="1"/><circle cx="19" cy="10" r="1"/><circle cx="4" cy="16" r="1"/><circle cx="10" cy="16" r="1"/><circle cx="16" cy="16" r="1"/><circle cx="22" cy="16" r="1"/><circle cx="7" cy="22" r="1"/><circle cx="13" cy="22" r="1"/><circle cx="19" cy="22" r="1"/></g><rect width="48" height="48" fill="url(#flag-us-shine)"/></g></svg></button><button type="button" data-language="es" aria-label="Español"><svg class="flag-icon" viewBox="0 0 48 48" role="img" aria-label="Bandeira da Espanha"><defs><clipPath id="flag-es"><circle cx="24" cy="24" r="22"/></clipPath><linearGradient id="flag-es-shine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".45"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#001b12" stop-opacity=".3"/></linearGradient></defs><g clip-path="url(#flag-es)"><rect width="48" height="48" fill="#c92332"/><rect y="13" width="48" height="22" fill="#ffc928"/><path d="M15 18h4v11h-4z" fill="#b5262e"/><path d="M14 20h6v2h-6zM14 26h6v2h-6z" fill="#b5262e"/><rect width="48" height="48" fill="url(#flag-es-shine)"/></g></svg></button></div></div><div class="intro-bottom">TROQUE&nbsp; · &nbsp;ALUGUE&nbsp; · &nbsp;DESCANSE</div></div>
 <div id="auth" class="authwrap hidden" role="dialog" aria-modal="true" aria-labelledby="authheading"><div class="auth-brandline"><div class="authlogo"><svg class="swapstay-symbol" viewBox="0 0 88 64" role="img" aria-label="Símbolo SwapStay com rota e avião" xmlns="http://www.w3.org/2000/svg"><path d="M8 49C20 57 34 53 37 43C40 34 25 31 28 21C30 12 43 9 53 14" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/><path d="M48 12L75 3L65 29L59 19L48 12Z" fill="#BFC8D5"/><path d="M59 19L39 36" fill="none" stroke="#BFC8D5" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 4"/></svg> <span>Swap<em>Stay</em></span></div><span class="auth-trust"><span>✦</span> SUA PRÓXIMA EXPERIÊNCIA COMEÇA AQUI</span></div><p class="auth-tagline">Compartilhe a liberdade. Sinta-se em casa. Conecte-se a novas experiências, destinos e oportunidades.</p><div class="authcard"><button class="close authclose" id="closeauth" type="button" aria-label="Fechar janela de login">×</button><div class="auth-card-intro"><span class="auth-eyebrow">BEM-VINDO AO SWAPSTAY</span><h2 id="authheading">Viaje mais. Compartilhe experiências.</h2><p>Acesse sua conta ou crie seu perfil gratuitamente.</p></div><div class="chips"><button class="chip active" type="button" data-authmode="login">Entrar</button><button class="chip" type="button" data-authmode="signup">Criar conta</button></div><form id="authform"><div id="namewrap" class="hidden"><label class="label" for="authname">Nome completo</label><input class="input" id="authname" name="full_name" autocomplete="name" maxlength="100"></div><div id="signupLocation" class="hidden"><div class="notice">Sua localização ajuda a encontrar viajantes e resorts próximos. É opcional.</div><label class="label">País</label><input class="input" name="country" maxlength="80" value="Brasil" placeholder="Digite para sugerir países"><label class="label">Estado</label><input class="input" name="state" maxlength="80" placeholder="UF ou nome do estado"><label class="label">Cidade</label><input class="input" name="city" maxlength="80" placeholder="Digite para sugerir municípios"></div><label class="label" for="authemail">E-mail</label><input class="input" id="authemail" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" required><label class="label" for="authpass">Senha</label><input class="input" id="authpass" name="password" type="password" autocomplete="current-password" required><button class="btn blue block" id="authsubmit" type="submit">Entrar</button></form><button class="auth-forgot" id="forgot" type="button">Esqueci minha senha?</button><div id="recoverywrap" class="hidden"><label class="label">Nova senha</label><input class="input" id="newpassword" type="password" minlength="10" autocomplete="new-password" placeholder="10+ caracteres, com letras, número e símbolo"><button class="btn green block" id="savepassword" type="button">Salvar nova senha</button></div><div class="notice">Entre diretamente com seu e-mail e senha. A confirmação de e-mail precisa estar desativada nas configurações de autenticação do projeto para liberar o cadastro sem link.</div><div class="formgrid"><button class="btn light" type="button" disabled>Google — conectar depois</button><button class="btn light" type="button" disabled>Apple — conectar depois</button></div><div class="divider"></div><label class="label">Cadastro por telefone</label><div class="notice">A autenticação por telefone já está preparada, mas depende de ativar um provedor SMS/WhatsApp no Supabase. O cadastro e o login por e-mail ficam disponíveis agora.</div><input class="input" id="phone" type="tel" placeholder="+5585999999999" autocomplete="tel" disabled><select id="phonechannel" class="input" disabled><option value="sms">Receber por SMS</option><option value="whatsapp">Receber por WhatsApp</option></select><button class="btn light block" id="sendotp" type="button" disabled>Telefone — ativação pendente</button><div id="otpwrap" class="hidden"><input class="input" id="otp" placeholder="Código recebido" inputmode="numeric" autocomplete="one-time-code"><button class="btn green block" id="verifyotp">Verificar código</button></div><div id="authmsg" class="auth-feedback" role="alert" aria-live="assertive"></div></div></div>
@@ -1751,7 +1825,28 @@ async function publicProfileModal(id){
   if(ids.length){const ar=await sb.from('profiles').select('id,full_name,username,avatar_url,is_verified').in('id',ids);if(ar.error)throw ar.error;authors=Object.fromEntries((ar.data||[]).map(x=>[x.id,x]))}
   const avg=reviews.length?(reviews.reduce((sum,x)=>sum+Number(x.rating||0),0)/reviews.length).toFixed(1):'—';
   page='publicprofile';drawNav();
-  $('main').innerHTML='<button class="btn light" data-page="explore">← Voltar às oportunidades</button><section class="account-page-hero public-host-page"><div class="public-host-head">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="">':'<span>'+esc((p.full_name||'V')[0])+'</span>')+'<div><span class="home-overline">PERFIL DO ANFITRIÃO</span><h1>'+esc(p.full_name||'Viajante')+(p.is_verified?' ✓':'')+'</h1><b>@'+esc(p.username||'viajante')+'</b><small>'+esc([p.city,p.state,p.country].filter(Boolean).join(' · '))+'</small></div></div><p>'+esc(p.bio||'Este viajante ainda não adicionou uma apresentação.')+'</p><div class="public-host-stats"><span><b>'+(fc.count||0)+'</b> seguidores</span><span><b>'+(fg.count||0)+'</b> seguindo</span><span><b>★ '+avg+'</b> '+reviews.length+' avaliações</span></div>'+(user&&user.id!==id?'<button class="btn blue" data-contact="'+id+'">Enviar mensagem ao anfitrião</button>':'')+'</section><section class="card public-host-profile"><h2>Avaliações recebidas</h2>'+(reviews.map(rv=>{const a=authors[rv.reviewer_id]||{};return '<article class="host-review-row"><div class="host-review-author">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" alt="">':'<span>'+esc((a.full_name||'V')[0])+'</span>')+'<div><b>'+esc(a.full_name||'Viajante')+'</b><small>'+new Date(rv.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small></div><strong>★ '+Number(rv.rating||0)+'/5</strong></div><h4>'+esc(rv.title)+'</h4><p>'+esc(rv.review)+'</p></article>'}).join('')||'<p class="muted small">Ainda não há avaliações publicadas.</p>')+'</section>';
+  const joined=p.created_at?new Date(p.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{month:'long',year:'numeric'}):'';
+  const location=[p.city,p.state,p.country].filter(Boolean).join(' · ');
+  const avatar=p.avatar_url?'<img class="public-profile-avatar" src="'+esc(p.avatar_url)+'" alt="Foto de '+esc(p.full_name||'viajante')+'">':'<div class="public-profile-avatar public-profile-initial">'+esc((p.full_name||'V')[0].toUpperCase())+'</div>';
+  const reviewSummary=reviews.length?'<strong>★ '+avg+'</strong><span>'+reviews.length+' avaliação(ões)</span>':'<strong>—</strong><span>Ainda sem avaliações</span>';
+  $('main').innerHTML=
+   '<div class="public-profile-back"><button class="btn light" data-page="explore">← Voltar às oportunidades</button></div>'+
+   '<section class="public-profile-hero">'+
+    '<div class="public-profile-cover"><span>SWAPSTAY · TRAVEL COMMUNITY</span><div class="public-profile-cover-orbit"></div></div>'+
+    '<div class="public-profile-identity">'+avatar+
+     '<div class="public-profile-maininfo"><span class="public-profile-eyebrow">PERFIL DO VIAJANTE</span><h1>'+esc(p.full_name||'Viajante')+(p.is_verified?'<span class="public-profile-verified" title="Perfil verificado">✓</span>':'')+'</h1>'+
+      '<div class="public-profile-handle">@'+esc(p.username||'viajante')+'</div>'+
+      (location?'<div class="public-profile-location">⌖ '+esc(location)+'</div>':'')+
+     '</div>'+
+     '<div class="public-profile-actions">'+(user&&user.id!==id?'<button class="btn blue" data-contact="'+id+'">✉ Enviar mensagem</button>':'')+'</div>'+
+    '</div>'+
+    '<div class="public-profile-bio">'+esc(p.bio||'Este viajante ainda não adicionou uma apresentação.')+'</div>'+
+    '<div class="public-profile-stats"><div><b>'+(fc.count||0)+'</b><span>Seguidores</span></div><div><b>'+(fg.count||0)+'</b><span>Seguindo</span></div><div class="public-profile-rating">'+reviewSummary+'</div></div>'+
+    (joined?'<div class="public-profile-member">✦ Membro SwapStay desde '+esc(joined)+'</div>':'')+
+   '</section>'+
+   '<section class="public-profile-reviews"><div class="public-profile-section-head"><div><span class="home-overline">CONFIANÇA E REPUTAÇÃO</span><h2>Avaliações da comunidade</h2><p>Experiências compartilhadas por outros viajantes.</p></div><div class="public-profile-rating-large">'+(reviews.length?'★ '+avg:'—')+'</div></div>'+
+    (reviews.map(rv=>{const a=authors[rv.reviewer_id]||{};return '<article class="public-profile-review"><div class="public-profile-review-top">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" alt="">':'<span>'+esc((a.full_name||'V')[0].toUpperCase())+'</span>')+'<div><b>'+esc(a.full_name||'Viajante')+(a.is_verified?' ✓':'')+'</b><small>@'+esc(a.username||'viajante')+' · '+new Date(rv.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small></div><strong>★ '+Number(rv.rating||0)+'/5</strong></div>'+(rv.title?'<h3>'+esc(rv.title)+'</h3>':'')+'<p>'+esc(rv.review||'')+'</p></article>'}).join('')||'<div class="public-profile-empty"><span>✧</span><b>As primeiras experiências começam aqui.</b><p>Este viajante ainda não recebeu avaliações publicadas.</p></div>')+
+   '</section>';
   window.scrollTo({top:0,behavior:'smooth'});
  }catch(e){err(e)}finally{finishLoading()}
 }
