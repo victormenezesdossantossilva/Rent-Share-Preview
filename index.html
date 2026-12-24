@@ -450,12 +450,6 @@ textarea{line-height:1.55;resize:vertical}
  const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2'];
  const start=()=>{try{if(!window.supabase?.createClient)throw new Error('Biblioteca de conexão indisponível');window.__swapStayStarted=true;if(fallback)fallback.style.display='none';(function(){
 
-})();}catch(e){window.__swapStayStarted=false;showFailure(e.message)}};
- const load=(index)=>{if(index>=sources.length){showFailure('Não foi possível carregar o serviço de conexão. Confira sua internet e tente novamente.');return}const script=document.createElement('script');script.src=sources[index];script.async=true;script.onload=()=>{if(window.supabase?.createClient)start();else load(index+1)};script.onerror=()=>load(index+1);document.head.appendChild(script)};
- if(window.supabase?.createClient)start();else load(0);
-})();
-</script></body></html>
-<!-- SwapStay robust startup loader: dual CDN fallback and visible recovery -->
 'use strict';
 const SUPA_URL='https://zefkspyjhpdcsqtyobck.supabase.co';
 const SUPA_KEY='sb_publishable_dcCHrPRnjKNHjkN4HdGcag_g1OWSVjq';
@@ -1145,6 +1139,9 @@ else if(callbackParams.get('access_token')||callbackParams.get('type')==='signup
 
 sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const sharedPost=new URLSearchParams(location.search).get('post');if(sharedPost){await go('community');setTimeout(()=>document.getElementById('post-'+sharedPost)?.scrollIntoView({behavior:'smooth',block:'center'}),180)}}).catch(err);if(r.error){authMsg(r.error.message);start();return}start()}).catch(err);
 
+})();}catch(e){window.__swapStayStarted=false;showFailure(e.message)}};
+ const load=(index)=>{if(index>=sources.length){showFailure('Não foi possível carregar o serviço de conexão. Confira sua internet e tente novamente.');return}const script=document.createElement('script');script.src=sources[index];script.async=true;script.onload=()=>{if(window.supabase?.createClient)start();else load(index+1)};script.onerror=()=>load(index+1);document.head.appendChild(script)};
+ if(window.supabase?.createClient)start();else load(0);
 })();
 </script></body></html>
-<!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
+<!-- SwapStay robust startup loader: dual CDN fallback and visible recovery -->
