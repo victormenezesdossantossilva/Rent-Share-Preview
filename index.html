@@ -2077,22 +2077,36 @@ function pushKeyBytes(base64String){
 }
 async function enablePushNotifications(){
  if(!user){toast('Entre na sua conta para ativar as notificações.');return}
- if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){toast('Este navegador não oferece suporte a notificações push.');return}
- const permission=await Notification.requestPermission();
- if(permission!=='granted'){toast('Permita as notificações do SwapStay nas configurações do navegador.');return}
- const reg=await navigator.serviceWorker.register('/sw.js');
- const keyResponse=await fetch(SUPA_URL+'/functions/v1/push-dispatch?action=public-key',{headers:{apikey:SUPA_KEY}});
- if(!keyResponse.ok)throw new Error('Não foi possível preparar as notificações push.');
+ if(!window.isSecureContext){throw new Error('As notificações push exigem uma conexão segura HTTPS. Abra o SwapStay pelo endereço oficial.')}
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){throw new Error('Este navegador não oferece suporte a notificações push. No iPhone, abra o SwapStay pela tela inicial; no computador, use Chrome ou Edge atualizado.')}
+ let permission=Notification.permission;
+ if(permission==='default')permission=await Notification.requestPermission();
+ if(permission!=='granted'){
+  if(permission==='denied')throw new Error('A permissão foi bloqueada pelo navegador. Clique no cadeado ao lado do endereço, abra as permissões do site e permita Notificações; depois tente novamente.');
+  throw new Error('Não foi possível obter a permissão de notificações. Verifique as configurações do navegador.');
+ }
+ toast('Preparando este dispositivo para receber alertas…');
+ const registration=await navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});
+ const readyRegistration=await Promise.race([
+  navigator.serviceWorker.ready,
+  new Promise((_,reject)=>setTimeout(()=>reject(new Error('O serviço de notificações ainda não iniciou. Atualize a página e tente novamente.')),15000))
+ ]);
+ const reg=readyRegistration||registration;
+ if(!reg.active)throw new Error('O serviço de notificações não ficou ativo. Recarregue a página e tente novamente.');
+ const keyResponse=await fetch(SUPA_URL+'/functions/v1/push-dispatch?action=public-key',{method:'GET',headers:{apikey:SUPA_KEY},cache:'no-store'});
+ if(!keyResponse.ok){let detail='';try{detail=(await keyResponse.json()).error||''}catch(_){}throw new Error(detail||'O servidor de notificações não respondeu (HTTP '+keyResponse.status+').')}
  const keyData=await keyResponse.json();
- if(!keyData.publicKey)throw new Error('A chave de notificações não foi gerada.');
+ if(!keyData.publicKey)throw new Error('O servidor não disponibilizou a chave pública de notificações.');
  let sub=await reg.pushManager.getSubscription();
  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(keyData.publicKey)});
  const raw=sub.toJSON(),keys=raw.keys||{};
+ if(!raw.endpoint||!keys.p256dh||!keys.auth)throw new Error('O navegador criou uma assinatura incompleta. Tente novamente.');
  const saved=await sb.from('push_subscriptions').upsert({user_id:user.id,endpoint:raw.endpoint,p256dh:keys.p256dh,auth:keys.auth,user_agent:navigator.userAgent,updated_at:new Date().toISOString()},{onConflict:'endpoint'});
- if(saved.error)throw saved.error;
+ if(saved.error)throw new Error('O navegador autorizou, mas não foi possível registrar o dispositivo: '+saved.error.message);
  toast('Notificações push ativadas neste dispositivo!');
  await renderNotifications();
 }
+
 async function disablePushNotifications(){
  if(!user)return;
  const reg=await navigator.serviceWorker.getRegistration('/');
