@@ -1928,7 +1928,7 @@ async function sendListingInterest(id,interestType){
   const started=await sb.rpc('start_conversation',{p_other_user_id:l.owner_id});
   if(started.error)throw started.error;
   if(!started.data)throw new Error('Não foi possível iniciar a conversa com o anfitrião.');
-  const inserted=await sb.from('messages').insert({conversation_id:started.data,sender_id:user.id,content:message});
+  const inserted=await sb.rpc('send_message',{p_conversation_id:started.data,p_content:message});
   if(inserted.error)throw inserted.error;
   activeChat=started.data;
   const refreshed=await sb.rpc('my_conversations');
@@ -2133,7 +2133,7 @@ async function chatroom(){
   e.preventDefault();const input=$('messageinput'),content=input.value.trim();if(!content)return;
   const button=e.submitter;if(button){button.disabled=true;button.textContent='Enviando…'}
   try{
-   const ins=await sb.from('messages').insert({conversation_id:activeChat,sender_id:user.id,content});
+   const ins=await sb.rpc('send_message',{p_conversation_id:activeChat,p_content:content});
    if(ins.error)throw ins.error;
    input.value='';
    const list=$('msglist');if(list){list.insertAdjacentHTML('beforeend','<div class="message-row sent"><div class="message mine">'+esc(content)+'<small>'+new Date().toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>');list.scrollTop=list.scrollHeight}
