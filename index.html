@@ -1325,6 +1325,7 @@ function translateSwapStay(lang,save=true){
  const sourceEntries=Object.entries(translations[appLanguage]||{}).sort((a,b)=>b[0].length-a[0].length);
  const replacePhrase=(input,from,to)=>{
   if(!from||from===to)return input;
+  if(/^\\s|\\s$/u.test(from))return input.replace(new RegExp(escapeRegExp(from),'giu'),to);
   const pattern=new RegExp('(^|[^\\p{L}\\p{N}])('+escapeRegExp(from)+')(?=$|[^\\p{L}\\p{N}])','giu');
   return input.replace(pattern,(match,prefix)=>prefix+to);
  };
