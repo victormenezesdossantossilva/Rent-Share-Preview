@@ -2717,6 +2717,8 @@ const aiCss=document.createElement('style');aiCss.textContent=`
 `;document.head.appendChild(aiCss);
 
 /* LUMA LIVE PRESENCE — visual status follows the actual conversation state */
+const lumaPresenceCss=document.createElement('style');
+lumaPresenceCss.textContent=`
 #swapAiStage .luma-status{font-size:0!important;min-width:92px;justify-content:center;transition:background .2s ease,border-color .2s ease}
 #swapAiStage .luma-status:after{content:"Online para ajudar";font-size:10px;white-space:nowrap}
 #swapAiPanel.thinking #swapAiStage .luma-status{background:#ffffff12;border-color:#9bbcff66}
@@ -2727,6 +2729,8 @@ const aiCss=document.createElement('style');aiCss.textContent=`
 #swapAiPanel[data-luma-pose="curious"] #swapAiStage .luma-status:after{content:"Quero saber mais…"}
 #swapAiPanel[data-luma-pose="offer"] #swapAiStage .luma-status:after{content:"Achei possibilidades!"}
 #swapAiPanel.departing #swapAiStage .luma-status:after{content:"Até a próxima!"}
+`;
+document.head.appendChild(lumaPresenceCss);
 /* LUMA HYBRID MOTION V1 — state-driven, lightweight and mobile-safe */
 const lumaMotionCss=document.createElement('style');
 lumaMotionCss.textContent=`
