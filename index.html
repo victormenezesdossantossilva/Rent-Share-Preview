@@ -1050,7 +1050,7 @@ async function initNotificationRealtime(){
  }catch(e){console.warn('notifications realtime',e)}
 }
 function notificationTypeLabel(type){
- const labels={message:'Nova mensagem',like:'Curtida',comment:'Comentário',follow:'Novo seguidor',booking:'Reserva',rental_request:'Pedido de aluguel',rental_status:'Atualização de aluguel',exchange_request:'Pedido de troca',exchange_status:'Atualização de troca',review:'Nova avaliação',review_reply:'Resposta à avaliação',verification:'Verificação',verification_status:'Status da verificação',new_post:'Nova publicação'};
+ const labels={message:'Nova mensagem',like:'Curtida',comment:'Comentário',follow:'Novo seguidor',booking:'Reserva',rental_request:'Pedido de aluguel',rental_status:'Atualização de aluguel',exchange_request:'Pedido de troca',exchange_request_sent:'Solicitação enviada',exchange_status:'Atualização de troca',review:'Nova avaliação',review_reply:'Resposta à avaliação',verification:'Verificação',verification_status:'Status da verificação',new_post:'Nova publicação'};
  return labels[type]||'Atualização do SwapStay';
 }
 function notificationTypeIcon(type){
