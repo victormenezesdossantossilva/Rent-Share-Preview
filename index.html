@@ -1738,7 +1738,7 @@ function initLanguage(){
  });
 }
 
-let user=null,profile=null,page='home',authMode='login',searchText='',filterType='Todos',selectedResortId=null,selectedListing=null,market=[],resorts=[],weeks=[],posts=[],notifications=[],unreadNotificationCount=0,unreadMessageCount=0,notificationChannel=null,messageChannel=null,socialRefreshTimer=null,bookings=[],exchanges=[],conversations=[],activeChat=null,chatChannel=null,socialChannel=null,storyTimer=null,storyQueue=[],storyIndex=0,selectedPostFiles=[],savedListingIds=[],authCallbackMessage='',chatTab='messages',requestTab='received',requestChannel=null;
+let user=null,profile=null,page='home',authMode='login',searchText='',filterType='Todos',selectedResortId=null,selectedListing=null,market=[],resorts=[],weeks=[],posts=[],notifications=[],unreadNotificationCount=0,unreadMessageCount=0,notificationChannel=null,messageChannel=null,socialRefreshTimer=null,bookings=[],exchanges=[],conversations=[],activeChat=null,chatChannel=null,chatSyncTimer=null,socialChannel=null,storyTimer=null,storyQueue=[],storyIndex=0,selectedPostFiles=[],savedListingIds=[],authCallbackMessage='',chatTab='messages',requestTab='received',requestChannel=null;
 const navs=[['home','⌂','Início'],['dashboard','▥','Painel'],['profile','●','Meu perfil'],['community','◎','Feed'],['socialsearch','⌕','Pesquisar'],['explore','⌖','Explorar destinos'],['saved','♡','Salvos'],['weeks','▤','Semanas'],['trips','▣','Viagens'],['chat','✉','Chat'],['notifications','♧','Avisos']];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function money(n){const locale=appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR';return Number(n||0).toLocaleString(locale,{style:'currency',currency:'BRL',maximumFractionDigits:0})}
@@ -1901,7 +1901,7 @@ function wireLocationFields(form){if(!form)return;const city=form.querySelector(
 async function loadBase(){const r=await sb.from('resorts').select('*').order('name');if(r.error)throw new Error('Falha ao carregar resorts: '+r.error.message);resorts=r.data||[];weeks=[];market=[];notifications=[];savedListingIds=[];if(user){const [w,m,n,s]=await Promise.all([sb.from('weeks').select('id,ownership_id,start_date,end_date,status,ownerships(id,resort_id,resorts(id,name,city,state,cover_url))').order('start_date'),sb.rpc('marketplace_listings'),sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(100),sb.from('saved_listings').select('listing_id').eq('user_id',user.id)]);if(w.error)throw new Error('Falha ao carregar suas semanas: '+w.error.message);if(m.error)throw new Error('Falha ao carregar o marketplace: '+m.error.message);if(n.error)throw new Error('Falha ao carregar notificações: '+n.error.message);if(s.error)throw new Error('Falha ao carregar seus favoritos: '+s.error.message);weeks=w.data||[];market=(m.data||[]).filter(l=>l.owner_id!==user.id);notifications=n.data||[];savedListingIds=(s.data||[]).map(x=>x.listing_id)}}async function refreshMarket(){const r=await sb.rpc('marketplace_listings');if(r.error)throw r.error;market=(r.data||[]).filter(l=>!user||l.owner_id!==user.id)}async function toggleSavedListing(id){const exists=savedListingIds.includes(id);const r=exists?await sb.from('saved_listings').delete().eq('user_id',user.id).eq('listing_id',id):await sb.from('saved_listings').insert({user_id:user.id,listing_id:id});if(r.error)throw r.error;savedListingIds=exists?savedListingIds.filter(x=>x!==id):[...savedListingIds,id];toast(exists?'Oferta removida dos salvos.':'Oferta salva.');if(page==='saved')await savedPage();else if(page==='explore')await explore();else if(page==='home')await home();else if(page==='details')await details()}async function savedPage(){await refreshMarket();const list=market.filter(l=>savedListingIds.includes(l.listing_id));$('main').innerHTML=head('Ofertas salvas','Suas estadias favoritas ficam guardadas na sua conta.')+'<div class="grid">'+(list.map(listingCard).join('')||'<div class="card empty">Você ainda não salvou ofertas. Explore o catálogo e toque em ♡ Salvar.</div>')+'</div>'}
 async function track(type,destination,resortId,metadata={}){if(!user)return;try{await sb.from('user_events').insert({user_id:user.id,event_type:type,destination:destination||null,resort_id:resortId||null,metadata:{source:'mobile_web',...metadata}})}catch(e){console.warn('Falha ao registrar atividade:',e)}}
 async function saveFeedPreferences(){if(!user)return;const split=id=>($(id)?.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,30);const preferences={destinations:split('feedprefdest'),interests:split('feedprefinterest'),resorts:split('feedprefresort')};const r=await sb.from('user_preferences').upsert({user_id:user.id,preferences,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;await track('feed_preferences_updated');toast('Preferências salvas. Seu feed será recalculado.');await go('community')}
-async function go(p){if(!user&&!['home','explore','community','resort'].includes(p)){openAuth('Entre ou crie uma conta para acessar esta área.');return}if(p!=='chat'&&requestChannel){sb.removeChannel(requestChannel);requestChannel=null}page=p;try{sessionStorage.setItem('swapstay-current-page',p);if(p!=='publicprofile')sessionStorage.removeItem('swapstay-public-profile');if(p==='details'&&selectedListing)sessionStorage.setItem('swapstay-selected-listing',selectedListing);if(p==='resort'&&selectedResortId)sessionStorage.setItem('swapstay-selected-resort',selectedResortId);if(p==='chatroom'&&activeChat)sessionStorage.setItem('swapstay-active-chat',activeChat);if(searchText)sessionStorage.setItem('swapstay-search-text',searchText)}catch(e){}/* Navegação sem bloqueio visual: mantém a tela atual até a próxima estar pronta. */page=p;drawNav();try{if(p==='home')await home();else if(p==='dashboard')await customerDashboard();else if(p==='explore')await explore();else if(p==='socialsearch')await socialSearch();else if(p==='saved')await savedPage();else if(p==='weeks')await renderWeeks();else if(p==='community')await community();else if(p==='trips')await trips();else if(p==='chat')await chats();else if(p==='chatroom')await chatroom();else if(p==='profile')await profilePage();else if(p==='notifications')await renderNotifications();else if(p==='details')await details();else if(p==='resort')await resortDetails();}catch(e){$('main').innerHTML='<div class="card"><b>Não foi possível carregar esta tela.</b><p class="muted">'+esc(e.message||'Erro inesperado')+'</p><button class="btn blue" data-reload>Recarregar</button></div>';console.error(e)}window.scrollTo({top:0,behavior:'smooth'})}
+async function go(p){if(!user&&!['home','explore','community','resort'].includes(p)){openAuth('Entre ou crie uma conta para acessar esta área.');return}if(p!=='chatroom'){if(chatSyncTimer){clearInterval(chatSyncTimer);chatSyncTimer=null}if(chatChannel){await sb.removeChannel(chatChannel);chatChannel=null}}if(p!=='chat'&&requestChannel){sb.removeChannel(requestChannel);requestChannel=null}page=p;try{sessionStorage.setItem('swapstay-current-page',p);if(p!=='publicprofile')sessionStorage.removeItem('swapstay-public-profile');if(p==='details'&&selectedListing)sessionStorage.setItem('swapstay-selected-listing',selectedListing);if(p==='resort'&&selectedResortId)sessionStorage.setItem('swapstay-selected-resort',selectedResortId);if(p==='chatroom'&&activeChat)sessionStorage.setItem('swapstay-active-chat',activeChat);if(searchText)sessionStorage.setItem('swapstay-search-text',searchText)}catch(e){}/* Navegação sem bloqueio visual: mantém a tela atual até a próxima estar pronta. */page=p;drawNav();try{if(p==='home')await home();else if(p==='dashboard')await customerDashboard();else if(p==='explore')await explore();else if(p==='socialsearch')await socialSearch();else if(p==='saved')await savedPage();else if(p==='weeks')await renderWeeks();else if(p==='community')await community();else if(p==='trips')await trips();else if(p==='chat')await chats();else if(p==='chatroom')await chatroom();else if(p==='profile')await profilePage();else if(p==='notifications')await renderNotifications();else if(p==='details')await details();else if(p==='resort')await resortDetails();}catch(e){$('main').innerHTML='<div class="card"><b>Não foi possível carregar esta tela.</b><p class="muted">'+esc(e.message||'Erro inesperado')+'</p><button class="btn blue" data-reload>Recarregar</button></div>';console.error(e)}window.scrollTo({top:0,behavior:'smooth'})}
 function listingCard(l){
  const img=l.cover_url||'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80';
  const saved=savedListingIds.includes(l.listing_id);
@@ -2294,6 +2294,32 @@ async function openChat(otherId){
   await go('chatroom');
  }catch(e){err(e)}
 }
+function chatMessageMarkup(m){
+ const mine=m.sender_id===user.id;
+ const locale=appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR';
+ const time=new Date(m.created_at||Date.now()).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'});
+ return '<div class="message-row '+(mine?'sent':'received')+'" data-message-id="'+esc(m.id||'')+'"><div class="message '+(mine?'mine':'')+'">'+esc(m.content)+'<small>'+time+'</small></div></div>';
+}
+async function syncChatMessages(){
+ if(!user||page!=='chatroom'||!activeChat)return;
+ const list=$('msglist');if(!list)return;
+ const result=await sb.from('messages').select('id,sender_id,content,created_at,read_at').eq('conversation_id',activeChat).order('created_at',{ascending:true}).limit(100);
+ if(result.error)throw result.error;
+ const known=new Set(Array.from(list.querySelectorAll('[data-message-id]')).map(node=>node.getAttribute('data-message-id')));
+ const wasAtBottom=list.scrollHeight-list.scrollTop-list.clientHeight<90;
+ let added=0,received=false;
+ (result.data||[]).forEach(m=>{
+  if(!m.id||known.has(m.id))return;
+  list.insertAdjacentHTML('beforeend',chatMessageMarkup(m));known.add(m.id);added++;
+  if(m.sender_id!==user.id)received=true;
+ });
+ if(added&&wasAtBottom)list.scrollTop=list.scrollHeight;
+ if(received){
+  const read=await sb.rpc('mark_conversation_read',{p_conversation_id:activeChat});
+  if(read.error)console.warn('Could not mark chat as read',read.error);
+  await refreshUnreadMessageCount().catch(err);
+ }
+}
 async function chatroom(){
  if(!activeChat){await go('chat');return}
  const refreshed=await sb.rpc('my_conversations');
@@ -2309,29 +2335,46 @@ async function chatroom(){
  const noticeRead=await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).eq('conversation_id',activeChat).eq('type','message').is('read_at',null);
  if(noticeRead.error)console.warn('Could not mark message notifications as read',noticeRead.error);
  await refreshUnreadMessageCount().catch(e=>console.warn('Unread count',e));
- $('main').innerHTML='<section class="chat-room"><header class="chat-room-header"><button class="btn light sm" data-page="chat">←</button><span class="chat-list-avatar">'+esc((title||'V')[0])+'</span><div><b>'+esc(title)+'</b><small>Conversa SwapStay</small></div><button class="btn light sm" data-publicprofile="'+c.other_user_id+'">Ver perfil</button></header><div id="msglist" class="chat-message-list">'+(r.data||[]).map(m=>'<div class="message-row '+(m.sender_id===user.id?'sent':'received')+'"><div class="message '+(m.sender_id===user.id?'mine':'')+'">'+esc(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>').join('')+'</div><form id="sendform" class="chat-compose"><input class="input" id="messageinput" maxlength="4000" required placeholder="Escreva uma mensagem…"><button class="btn blue" type="submit">Enviar ↑</button></form></section>';
+ $('main').innerHTML='<section class="chat-room"><header class="chat-room-header"><button class="btn light sm" data-page="chat">←</button><span class="chat-list-avatar">'+esc((title||'V')[0])+'</span><div><b>'+esc(title)+'</b><small>Conversa SwapStay</small></div><button class="btn light sm" data-publicprofile="'+c.other_user_id+'">Ver perfil</button></header><div id="msglist" class="chat-message-list">'+(r.data||[]).map(chatMessageMarkup).join('')+'</div><form id="sendform" class="chat-compose"><input class="input" id="messageinput" maxlength="4000" required placeholder="Escreva uma mensagem…"><button class="btn blue" type="submit">Enviar ↑</button></form></section>';
  const msglist=$('msglist');if(msglist)msglist.scrollTop=msglist.scrollHeight;
+ if(chatSyncTimer){clearInterval(chatSyncTimer);chatSyncTimer=null}
  if(chatChannel)await sb.removeChannel(chatChannel);
- chatChannel=sb.channel('chat-'+activeChat).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+activeChat},async payload=>{
-  const m=payload.new;if(m.sender_id===user.id)return;
+ const currentConversation=activeChat;
+ chatChannel=sb.channel('chat-'+currentConversation).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+currentConversation},async payload=>{
+  const m=payload.new;if(!m||m.sender_id===user.id)return;
   const el=$('msglist');
   if(el&&page==='chatroom'&&activeChat===m.conversation_id){
-   el.insertAdjacentHTML('beforeend','<div class="message-row received"><div class="message">'+esc(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>');
-   el.scrollTop=el.scrollHeight;
-   const read=await sb.rpc('mark_conversation_read',{p_conversation_id:activeChat});
-   if(read.error)console.warn(read.error);
-   await refreshUnreadMessageCount();
+   if(!el.querySelector('[data-message-id="'+m.id+'"]')){
+    const wasAtBottom=el.scrollHeight-el.scrollTop-el.clientHeight<90;
+    el.insertAdjacentHTML('beforeend',chatMessageMarkup(m));
+    if(wasAtBottom)el.scrollTop=el.scrollHeight;
+   }
+   const read=await sb.rpc('mark_conversation_read',{p_conversation_id:currentConversation});
+   if(read.error)console.warn('Could not mark chat as read',read.error);
+   await refreshUnreadMessageCount().catch(err);
   }
- }).subscribe();
+ }).subscribe(status=>{
+  if(status==='SUBSCRIBED'){
+   if(chatSyncTimer){clearInterval(chatSyncTimer);chatSyncTimer=null}
+  }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
+   if(!chatSyncTimer)chatSyncTimer=setInterval(()=>syncChatMessages().catch(error=>console.warn('Chat sync fallback',error)),5000);
+  }
+ });
  attachEmojiPicker($('messageinput'));
  $('sendform').addEventListener('submit',async e=>{
   e.preventDefault();const input=$('messageinput'),content=input.value.trim();if(!content)return;
   const button=e.submitter;if(button){button.disabled=true;button.textContent='Enviando…'}
   try{
-   const ins=await sb.rpc('send_message',{p_conversation_id:activeChat,p_content:content});
+   const ins=await sb.rpc('send_message',{p_conversation_id:currentConversation,p_content:content});
    if(ins.error)throw ins.error;
    input.value='';
-   const list=$('msglist');if(list){list.insertAdjacentHTML('beforeend','<div class="message-row sent"><div class="message mine">'+esc(content)+'<small>'+new Date().toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>');list.scrollTop=list.scrollHeight}
+   const list=$('msglist');if(list){
+    const messageId=typeof ins.data==='string'?ins.data:'';
+    if(!messageId||!list.querySelector('[data-message-id="'+messageId+'"]')){
+     list.insertAdjacentHTML('beforeend',chatMessageMarkup({id:messageId,sender_id:user.id,content,created_at:new Date().toISOString()}));
+    }
+    list.scrollTop=list.scrollHeight;
+   }
   }catch(e){err(e)}
   finally{if(button){button.disabled=false;button.textContent='Enviar ↑'}}
  });
