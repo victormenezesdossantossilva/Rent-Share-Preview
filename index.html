@@ -1076,17 +1076,11 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
 </script><script>
 (function(){
  let intro=document.getElementById('brandIntro');if(!intro)return;
- let closed=false,chimePlayed=false,audioStarted=false,audioContext=null,closeTimer=null;
+ let closed=false,chimePlayed=false,audioStarted=false,audioContext=null;
  const close=()=>{if(closed)return;closed=true;intro.classList.add('is-leaving');setTimeout(()=>intro.remove(),750)};
- const restartIntro=()=>{
-  const fresh=intro.cloneNode(true);
-  fresh.classList.remove('is-leaving');
-  intro.replaceWith(fresh);intro=fresh;
- };
- const scheduleChime=(fromGesture=false)=>{
+ const scheduleChime=()=>{
   if(chimePlayed||closed||!audioContext||audioContext.state!=='running')return;
-  if(fromGesture&&!audioStarted)restartIntro();
-  audioStarted=true;chimePlayed=true;clearTimeout(closeTimer);closeTimer=setTimeout(close,6400);
+  audioStarted=true;chimePlayed=true;
   const now=audioContext.currentTime,duration=3.9;
   const buffer=audioContext.createBuffer(1,Math.ceil(audioContext.sampleRate*duration),audioContext.sampleRate),data=buffer.getChannelData(0);
   for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(.72+Math.random()*.28);
@@ -1105,12 +1099,12 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
   master.connect(filter);filter.connect(audioContext.destination);filter.connect(delay);delay.connect(echo);echo.connect(audioContext.destination);
   [[659.25,0],[523.25,.38]].forEach(([frequency,offset])=>{[1,2,3].forEach((harmonic,index)=>{const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type=index===0?'sine':'triangle';osc.frequency.setValueAtTime(frequency*harmonic,chimeAt+offset);gain.gain.setValueAtTime(.0001,chimeAt+offset);gain.gain.exponentialRampToValueAtTime(index===0?.88:.14,chimeAt+offset+.03);gain.gain.exponentialRampToValueAtTime(.0001,chimeAt+offset+.72);osc.connect(gain);gain.connect(master);osc.start(chimeAt+offset);osc.stop(chimeAt+offset+.76);});});
  };
- const tryPlay=(fromGesture=false)=>{
+ const tryPlay=()=>{
   if(chimePlayed||closed)return;
   const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;
   try{
    audioContext=audioContext||new AudioCtx();
-   if(audioContext.state==='running'){scheduleChime(fromGesture);return;}
+   if(audioContext.state==='running'){scheduleChime();return;}
    const resumed=audioContext.resume();
    if(resumed&&typeof resumed.then==='function')resumed.then(()=>scheduleChime(fromGesture)).catch(()=>{});
    else scheduleChime(fromGesture);
@@ -1118,7 +1112,8 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
  };
  // Tenta iniciar no primeiro instante possível; navegadores podem bloquear autoplay.
  tryPlay(false);
- ['pointerdown','keydown','touchstart'].forEach(type=>window.addEventListener(type,()=>tryPlay(true),{capture:true,passive:true}));
- setTimeout(()=>{if(!chimePlayed)close()},12000);
+ ['pointerdown','keydown','touchstart'].forEach(type=>window.addEventListener(type,tryPlay,{capture:true,passive:true}));
+ // A abertura visual sempre começa sozinha e termina sozinha, mesmo se o áudio for bloqueado.
+ setTimeout(close,7200);
 })();</script></body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
