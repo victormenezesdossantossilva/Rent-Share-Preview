@@ -2360,6 +2360,7 @@ async function chatroom(){
    if(!chatSyncTimer)chatSyncTimer=setInterval(()=>syncChatMessages().catch(error=>console.warn('Chat sync fallback',error)),5000);
   }
  });
+ syncChatMessages().catch(error=>console.warn('Initial chat sync',error));
  attachEmojiPicker($('messageinput'));
  $('sendform').addEventListener('submit',async e=>{
   e.preventDefault();const input=$('messageinput'),content=input.value.trim();if(!content)return;
