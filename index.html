@@ -1654,7 +1654,7 @@ Object.assign(translations.es,{"COMPARTILHE A LIBERDADE · SINTA-SE EM CASA":"CO
 /* Public profile labels */
 Object.assign(translations.en,{"PERFIL DO VIAJANTE":"TRAVELLER PROFILE","CONFIANÇA E REPUTAÇÃO":"TRUST AND REPUTATION","Avaliações da comunidade":"Community reviews","Experiências compartilhadas por outros viajantes.":"Experiences shared by other travellers.","Ainda sem avaliações":"No reviews yet","As primeiras experiências começam aqui.":"Your first experiences start here.","Este viajante ainda não recebeu avaliações publicadas.":"This traveller has not received any published reviews yet.","Membro SwapStay desde":"SwapStay member since","Seguidores":"Followers","Seguindo":"Following","Enviar mensagem":"Send a message","Enviar mensagem ao anfitrião":"Message host","PERFIL DO ANFITRIÃO":"HOST PROFILE","Viajante":"Traveller"});
 Object.assign(translations.es,{"PERFIL DO VIAJANTE":"PERFIL DEL VIAJERO","CONFIANÇA E REPUTAÇÃO":"CONFIANZA Y REPUTACIÓN","Avaliações da comunidade":"Opiniones de la comunidad","Experiências compartilhadas por outros viajantes.":"Experiencias compartidas por otros viajeros.","Ainda sem avaliações":"Aún sin reseñas","As primeiras experiências começam aqui.":"Las primeras experiencias comienzan aquí.","Este viajante ainda não recebeu avaliações publicadas.":"Este viajero todavía no ha recibido reseñas publicadas.","Membro SwapStay desde":"Miembro de SwapStay desde","Seguidores":"Seguidores","Seguindo":"Siguiendo","Enviar mensagem":"Enviar mensaje","Enviar mensagem ao anfitrião":"Enviar mensaje al anfitrión","PERFIL DO ANFITRIÃO":"PERFIL DEL ANFITRIÓN","Viajante":"Viajero"});
-function translateSwapStay(lang,save=true){
+function translateSwapStay(lang,save=true,root=document.body){
  appLanguage=['pt','en','es'].includes(lang)?lang:'pt';
  if(save)try{localStorage.setItem('swapstay-language',appLanguage)}catch(e){}
  document.documentElement.lang=appLanguage==='pt'?'pt-BR':appLanguage==='en'?'en':'es';
@@ -1681,14 +1681,14 @@ function translateSwapStay(lang,save=true){
   return result;
  };
  const translateNode=node=>{if(node&&node.nodeValue){const next=translateValue(node.nodeValue);if(next!==node.nodeValue)node.nodeValue=next}};
- const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  let node;
  while((node=walker.nextNode())){
   const parent=node.parentElement;
   if(!parent||parent.closest('script,style,noscript,textarea,input,select,option,code,pre,[contenteditable="true"]'))continue;
   translateNode(node);
  }
- document.querySelectorAll('[placeholder],[aria-label],[title],[alt],option,input[type="button"],input[type="submit"],input[type="reset"]').forEach(el=>{
+ root.querySelectorAll('[placeholder],[aria-label],[title],[alt],option,input[type="button"],input[type="submit"],input[type="reset"]').forEach(el=>{
   for(const attr of ['placeholder','aria-label','title','alt']){
    if(el.hasAttribute(attr)){const raw=el.getAttribute(attr),next=translateValue(raw);if(next!==raw)el.setAttribute(attr,next)}
   }
@@ -1697,9 +1697,9 @@ function translateSwapStay(lang,save=true){
   }
   if(el.tagName==='OPTION'){const next=translateValue(el.textContent);if(next!==el.textContent)el.textContent=next}
  });
- const pageTitle=translateValue(document.title);if(pageTitle!==document.title)document.title=pageTitle;
+ if(root===document.body){const pageTitle=translateValue(document.title);if(pageTitle!==document.title)document.title=pageTitle;
  const description=document.querySelector('meta[name="description"]');
- if(description){const next=translateValue(description.content);if(next!==description.content)description.content=next}
+ if(description){const next=translateValue(description.content);if(next!==description.content)description.content=next}}
  document.querySelectorAll('[data-language]').forEach(button=>button.classList.toggle('active',button.dataset.language===appLanguage));
 }
 function initLanguage(){
@@ -1708,14 +1708,16 @@ function initLanguage(){
  if(languageInitialized)return;
  languageInitialized=true;
  document.querySelectorAll('[data-language]').forEach(b=>b.addEventListener('click',()=>translateSwapStay(b.dataset.language)));
- const target=document.body;
- if(target){
+ // Tradução incremental: observar apenas as áreas que recebem telas e modais.
+ // Evita percorrer todo o documento a cada contador, animação ou alteração de atributo.
+ ['main','modalroot'].forEach(id=>{
+  const target=document.getElementById(id);if(!target)return;
   let queued=false;
   new MutationObserver(()=>{
    if(queued)return;queued=true;
-   requestAnimationFrame(()=>{queued=false;translateSwapStay(appLanguage,false)});
-  }).observe(target,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title','alt','value']});
- }
+   requestAnimationFrame(()=>{queued=false;translateSwapStay(appLanguage,false,target)});
+  }).observe(target,{childList:true,subtree:true,characterData:true});
+ });
 }
 
 let user=null,profile=null,page='home',authMode='login',searchText='',filterType='Todos',selectedResortId=null,selectedListing=null,market=[],resorts=[],weeks=[],posts=[],notifications=[],unreadNotificationCount=0,unreadMessageCount=0,notificationChannel=null,messageChannel=null,socialRefreshTimer=null,bookings=[],exchanges=[],conversations=[],activeChat=null,chatChannel=null,socialChannel=null,storyTimer=null,storyQueue=[],storyIndex=0,selectedPostFiles=[],savedListingIds=[],authCallbackMessage='',chatTab='messages',requestTab='received',requestChannel=null;
