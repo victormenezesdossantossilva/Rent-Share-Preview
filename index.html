@@ -595,7 +595,177 @@ Object.assign(translations.es,{
 'Conta conectada à plataforma SwapStay. Dados reais aparecem conforme permissões e conteúdo cadastrado.':'Cuenta conectada a SwapStay. Los datos se muestran según los permisos y el contenido publicado.','A conexão com o serviço de login demorou mais de 15 segundos. Verifique sua internet e tente novamente.':'El servicio de inicio de sesión tardó más de 15 segundos. Comprueba tu conexión e inténtalo de nuevo.','Fotos oficiais do parque aquático Kawana Park. O residencial Kawana Residence é um empreendimento separado e está em construção.':'Fotos oficiales del parque acuático Kawana Park. Kawana Residence es un proyecto residencial independiente que está en construcción.','Imagens de páginas oficiais e fontes editoriais identificadas.':'Imágenes de sitios oficiales y fuentes editoriales identificadas.','Conheça o resort':'Conoce el resort','Localização não informada':'Ubicación no indicada','Não foi possível carregar ':'No se pudo cargar ','Configurações da conta':'Configuración de la cuenta','Verificação e documentos da sua conta.':'Verificación y documentos de tu cuenta.','O arquivo precisa ter até 10 MB.':'El archivo debe pesar hasta 10 MB.'
 });
 
-function translateSwapStay(lang,save=true){appLanguage=['pt','en','es'].includes(lang)?lang:'pt';if(save)try{localStorage.setItem('swapstay-language',appLanguage)}catch(e){}document.documentElement.lang=appLanguage==='pt'?'pt-BR':appLanguage;const reverse={};Object.values(translations).forEach(dict=>Object.entries(dict).forEach(([k,v])=>{reverse[v]=k}));const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=walk.nextNode()){if(!n.nodeValue.trim())continue;const raw=n.nodeValue.trim(),key=reverse[raw]||raw,val=translations[appLanguage]?.[key]||key;if(val!==raw)n.nodeValue=n.nodeValue.replace(raw,val)}document.querySelectorAll('input[placeholder],textarea[placeholder],button[aria-label],button[title]').forEach(el=>['placeholder','aria-label','title'].forEach(a=>{if(el.hasAttribute(a)){const raw=el.getAttribute(a),key=reverse[raw]||raw;el.setAttribute(a,translations[appLanguage]?.[key]||key)}}));document.querySelectorAll('[data-language]').forEach(b=>b.classList.toggle('active',b.dataset.language===appLanguage))}
+
+Object.assign(translations.en,{
+'SwapStay — Compartilhe a liberdade. Sinta-se em casa. Alugue, troque e compartilhe semanas de hospedagem.':'SwapStay — Share the freedom. Feel at home. Rent, exchange and share holiday weeks.',
+'Símbolo SwapStay com rota e avião':'SwapStay symbol with a travel route and airplane',
+'Entre na sua conta para acessar seu painel.':'Log in to access your dashboard.',
+'Entre na sua conta para publicar stories.':'Log in to publish stories.',
+'Entre ou crie uma conta para publicar na comunidade.':'Log in or create an account to post in the community.',
+'Entre ou crie sua conta para participar da comunidade.':'Log in or create an account to join the community.',
+'Entre ou crie uma conta para publicar.':'Log in or create an account to publish.',
+'Crie sua conta para participar da comunidade.':'Create an account to join the community.',
+'Entre para consultar oportunidades e falar com proprietários':'Log in to browse opportunities and contact owners.',
+'Entre na sua conta para acessar seu painel.':'Log in to access your dashboard.',
+'Informe seu e-mail.':'Enter your email address.',
+'Informe sua senha.':'Enter your password.',
+'Use uma senha com 10+ caracteres, maiúscula, minúscula, número e símbolo.':'Use a password with 10+ characters, including uppercase and lowercase letters, a number and a symbol.',
+'Use 10+ caracteres, com maiúscula, minúscula, número e símbolo.':'Use 10+ characters, including uppercase and lowercase letters, a number and a symbol.',
+'Digite seu e-mail no campo acima e depois clique em “Esqueci minha senha”.':'Enter your email above, then click “Forgot password?”.',
+'Solicitação aceita pelo Supabase. O link de recuperação foi enviado; confira Entrada, Spam e Promoções.':'Supabase accepted the request. The recovery link was sent; check your Inbox, Spam and Promotions folders.',
+'Buscar emoji…':'Search emojis…','Buscar emoji':'Search emojis','Nenhum emoji encontrado':'No emojis found',
+'Suas estadias favoritas ficam guardadas na sua conta.':'Your favourite stays are saved to your account.',
+'Carregando SwapStay':'Loading SwapStay','Transferindo arquivo…':'Transferring file…','O upload demorou demais. Tente um arquivo menor.':'The upload took too long. Try a smaller file.',
+'Informe seu e-mail.':'Enter your email address.','Informe sua senha.':'Enter your password.',
+'Salvar oferta':'Save listing','Atualização':'Update','Buscar destino, cidade ou resort':'Search destination, city or resort',
+'Hotel / resort':'Hotel / resort','Selecione uma oportunidade para ver os detalhes.':'Select a listing to see its details.',
+'Avaliação':'Review','Cadastrar resort':'Add a resort','Nome oficial do resort':'Official resort name',
+'Use uma foto JPG, PNG ou WEBP.':'Use a JPG, PNG or WEBP image.',
+'Digite pelo menos 3 letras do resort':'Type at least 3 letters of the resort name',
+'Novidade para descobrir':'Something new to discover','Para você':'For you',
+'O arquivo excede o limite permitido.':'The file exceeds the allowed size.',
+'Excluir story':'Delete story','Concluída':'Completed','Oferta de troca':'Exchange listing',
+'Recusar este pedido de aluguel?':'Decline this rental request?','Recusar este pedido de troca?':'Decline this exchange request?',
+'Inicie uma conversa':'Start a conversation','Escreva uma mensagem…':'Write a message…','Enviar ↑':'Send ↑',
+'Usuário':'User','Adicione uma descrição sobre você.':'Add a short bio about yourself.',
+'Status da semana atualizado.':'Week status updated.','Link validado. Defina sua nova senha abaixo.':'Link verified. Set your new password below.',
+'Carregando ':'Loading ','Não foi possível carregar ':'Could not load ','Foto de ':'Photo of ',
+'Buscar viajantes...':'Search travellers...','Pesquisar':'Search','Detalhes':'Details','Fechar':'Close',
+'Nenhuma semana cadastrada.':'No weeks registered.','Nenhum resultado encontrado.':'No results found.',
+'Nenhuma avaliação ainda.':'No reviews yet.','Sem avaliações por enquanto.':'No reviews yet.',
+'Compartilhe suas experiências de viagem.':'Share your travel experiences.',
+'Você ainda não tem semanas cadastradas.':'You have not registered any weeks yet.',
+'Você ainda não salvou ofertas.':'You have not saved any listings yet.',
+'Selecione uma cidade':'Select a city','Selecione um país':'Select a country',
+'Escolha uma opção':'Choose an option','Selecione uma opção':'Select an option',
+'Todos os destinos':'All destinations','Todos os resorts':'All resorts',
+'Nenhuma conversa encontrada.':'No conversations found.',
+'Não há notificações por enquanto.':'There are no notifications yet.',
+'Você não tem solicitações pendentes.':'You have no pending requests.',
+'Não foi possível concluir a confirmação: ':'Could not complete confirmation: ',
+'Não foi possível carregar avaliações do anfitrião: ':'Could not load host reviews: ',
+'Não foi possível buscar agora. Você pode informar o local manualmente.':'Could not search right now. You can enter the location manually.',
+'Nenhum local encontrado. Tente incluir cidade ou estado.':'No places found. Try adding a city or region.',
+'Buscar lugares…':'Searching places…','País':'Country','Cidade':'City','Estado':'State / Region',
+'Adicionar foto':'Add photo','Adicionar imagem':'Add image','Remover foto':'Remove photo',
+'Prévia da foto de perfil':'Profile photo preview','A foto de perfil precisa ter até 8 MB.':'The profile photo must be no larger than 8 MB.',
+'Formato não permitido. Envie PDF, JPG, PNG ou WEBP.':'Unsupported format. Upload PDF, JPG, PNG or WEBP.',
+'Você já tem uma solicitação aguardando análise.':'You already have a request pending review.',
+'Solicitação enviada pelo aplicativo.':'Request submitted through the app.',
+'Você saiu da conta.':'You have signed out.','Conexão restabelecida.':'Connection restored.',
+'Abra a Comunidade para fazer uma publicação.':'Open the Community to create a post.',
+'Fotos oficiais do parque aquático Kawana Park. O residencial Kawana Residence é um empreendimento separado e está em construção.':'Official photos of Kawana Park water park. Kawana Residence is a separate residential development under construction.',
+'Imagens de páginas oficiais e fontes editoriais identificadas.':'Images from identified official websites and editorial sources.',
+'Configurações da conta':'Account settings','Verificação e documentos da sua conta.':'Account verification and documents.',
+'O arquivo precisa ter até 10 MB.':'The file must be no larger than 10 MB.',
+'Localização não informada':'Location not provided','Conheça o resort':'Discover the resort',
+'Conta conectada à plataforma SwapStay. Dados reais aparecem conforme permissões e conteúdo cadastrado.':'Account connected to SwapStay. Live data appears according to permissions and published content.'
+});
+Object.assign(translations.es,{
+'SwapStay — Compartilhe a liberdade. Sinta-se em casa. Alugue, troque e compartilhe semanas de hospedagem.':'SwapStay — Comparte la libertad. Siéntete como en casa. Alquila, intercambia y comparte semanas de alojamiento.',
+'Símbolo SwapStay com rota e avião':'Símbolo de SwapStay con ruta y avión',
+'Entre na sua conta para acessar seu painel.':'Inicia sesión para acceder a tu panel.',
+'Entre na sua conta para publicar stories.':'Inicia sesión para publicar historias.',
+'Entre ou crie uma conta para publicar na comunidade.':'Inicia sesión o crea una cuenta para publicar en la comunidad.',
+'Entre ou crie sua conta para participar da comunidade.':'Inicia sesión o crea una cuenta para participar en la comunidad.',
+'Entre ou crie uma conta para publicar.':'Inicia sesión o crea una cuenta para publicar.',
+'Crie sua conta para participar da comunidade.':'Crea una cuenta para participar en la comunidad.',
+'Entre para consultar oportunidades e falar com proprietários':'Inicia sesión para consultar oportunidades y contactar con propietarios.',
+'Informe seu e-mail.':'Introduce tu correo electrónico.',
+'Informe sua senha.':'Introduce tu contraseña.',
+'Use uma senha com 10+ caracteres, maiúscula, minúscula, número e símbolo.':'Usa una contraseña de 10+ caracteres, con mayúsculas, minúsculas, números y símbolos.',
+'Use 10+ caracteres, com maiúscula, minúscula, número e símbolo.':'Usa 10+ caracteres, con mayúsculas, minúsculas, números y símbolos.',
+'Digite seu e-mail no campo acima e depois clique em “Esqueci minha senha”.':'Introduce tu correo arriba y después pulsa “Olvidé mi contraseña”.',
+'Solicitação aceita pelo Supabase. O link de recuperação foi enviado; confira Entrada, Spam e Promoções.':'Supabase aceptó la solicitud. Se envió el enlace de recuperación; revisa Recibidos, Spam y Promociones.',
+'Buscar emoji…':'Buscar emojis…','Buscar emoji':'Buscar emojis','Nenhum emoji encontrado':'No se encontraron emojis',
+'Suas estadias favoritas ficam guardadas na sua conta.':'Tus estancias favoritas se guardan en tu cuenta.',
+'Carregando SwapStay':'Cargando SwapStay','Transferindo arquivo…':'Transfiriendo archivo…','O upload demorou demais. Tente um arquivo menor.':'La carga tardó demasiado. Prueba con un archivo más pequeño.',
+'Salvar oferta':'Guardar anuncio','Atualização':'Actualización','Buscar destino, cidade ou resort':'Buscar destino, ciudad o resort',
+'Hotel / resort':'Hotel / resort','Selecione uma oportunidade para ver os detalhes.':'Selecciona una oportunidad para ver los detalles.',
+'Avaliação':'Reseña','Cadastrar resort':'Añadir resort','Nome oficial do resort':'Nombre oficial del resort',
+'Use uma foto JPG, PNG ou WEBP.':'Usa una imagen JPG, PNG o WEBP.',
+'Digite pelo menos 3 letras do resort':'Escribe al menos 3 letras del nombre del resort',
+'Novidade para descobrir':'Novedad por descubrir','Para você':'Para ti',
+'O arquivo excede o limite permitido.':'El archivo supera el tamaño permitido.',
+'Excluir story':'Eliminar historia','Concluída':'Completada','Oferta de troca':'Anuncio de intercambio',
+'Recusar este pedido de aluguel?':'¿Rechazar esta solicitud de alquiler?','Recusar este pedido de troca?':'¿Rechazar esta solicitud de intercambio?',
+'Inicie uma conversa':'Iniciar una conversación','Escreva uma mensagem…':'Escribe un mensaje…','Enviar ↑':'Enviar ↑',
+'Usuário':'Usuario','Adicione uma descrição sobre você.':'Añade una breve descripción sobre ti.',
+'Status da semana atualizado.':'Estado de la semana actualizado.','Link validado. Defina sua nova senha abaixo.':'Enlace verificado. Define tu nueva contraseña abajo.',
+'Carregando ':'Cargando ','Não foi possível carregar ':'No se pudo cargar ','Foto de ':'Foto de ',
+'Pesquisar':'Buscar','Detalhes':'Detalles','Fechar':'Cerrar',
+'Nenhuma semana cadastrada.':'No hay semanas registradas.','Nenhum resultado encontrado.':'No se encontraron resultados.',
+'Nenhuma avaliação ainda.':'Todavía no hay reseñas.','Sem avaliações por enquanto.':'Todavía no hay reseñas.',
+'Compartilhe suas experiências de viagem.':'Comparte tus experiencias de viaje.',
+'Você ainda não tem semanas cadastradas.':'Todavía no has registrado semanas.',
+'Você ainda não salvou ofertas.':'Todavía no has guardado anuncios.',
+'Selecione uma cidade':'Selecciona una ciudad','Selecione um país':'Selecciona un país',
+'Escolha uma opção':'Elige una opción','Selecione uma opção':'Selecciona una opción',
+'Todos os destinos':'Todos los destinos','Todos os resorts':'Todos los resorts',
+'Nenhuma conversa encontrada.':'No se encontraron conversaciones.',
+'Não há notificações por enquanto.':'Todavía no hay notificaciones.',
+'Você não tem solicitações pendentes.':'No tienes solicitudes pendientes.',
+'Não foi possível concluir a confirmação: ':'No se pudo completar la confirmación: ',
+'Não foi possível carregar avaliações do anfitrião: ':'No se pudieron cargar las reseñas del anfitrión: ',
+'Não foi possível buscar agora. Você pode informar o local manualmente.':'No se pudo buscar ahora. Puedes introducir el lugar manualmente.',
+'Nenhum local encontrado. Tente incluir cidade ou estado.':'No se encontraron lugares. Prueba añadiendo ciudad o región.',
+'Buscar lugares…':'Buscando lugares…','País':'País','Cidade':'Ciudad','Estado':'Estado / Región',
+'Adicionar foto':'Añadir foto','Adicionar imagem':'Añadir imagen','Remover foto':'Eliminar foto',
+'Prévia da foto de perfil':'Vista previa de la foto de perfil','A foto de perfil precisa ter até 8 MB.':'La foto de perfil debe pesar hasta 8 MB.',
+'Formato não permitido. Envie PDF, JPG, PNG ou WEBP.':'Formato no permitido. Envía PDF, JPG, PNG o WEBP.',
+'Você já tem uma solicitação aguardando análise.':'Ya tienes una solicitud pendiente de revisión.',
+'Solicitação enviada pelo aplicativo.':'Solicitud enviada desde la aplicación.',
+'Você saiu da conta.':'Has cerrado sesión.','Conexão restabelecida.':'Conexión restablecida.',
+'Abra a Comunidade para fazer uma publicação.':'Abre la Comunidad para crear una publicación.',
+'Fotos oficiais do parque aquático Kawana Park. O residencial Kawana Residence é um empreendimento separado e está em construção.':'Fotos oficiales del parque acuático Kawana Park. Kawana Residence es un proyecto residencial independiente en construcción.',
+'Imagens de páginas oficiais e fontes editoriais identificadas.':'Imágenes de sitios web oficiales y fuentes editoriales identificadas.',
+'Configurações da conta':'Configuración de la cuenta','Verificação e documentos da sua conta.':'Verificación y documentos de tu cuenta.',
+'O arquivo precisa ter até 10 MB.':'El archivo debe pesar hasta 10 MB.',
+'Localização não informada':'Ubicación no indicada','Conheça o resort':'Conoce el resort',
+'Conta conectada à plataforma SwapStay. Dados reais aparecem conforme permissões e conteúdo cadastrado.':'Cuenta conectada a SwapStay. Los datos aparecen según los permisos y el contenido publicado.'
+});
+
+function translateSwapStay(lang,save=true){
+ appLanguage=['pt','en','es'].includes(lang)?lang:'pt';
+ if(save)try{localStorage.setItem('swapstay-language',appLanguage)}catch(e){}
+ document.documentElement.lang=appLanguage==='pt'?'pt-BR':appLanguage==='en'?'en':'es';
+ const reverse=Object.create(null);
+ for(const [key,value] of Object.entries(translations.en||{}))reverse[value]=key;
+ for(const [key,value] of Object.entries(translations.es||{}))reverse[value]=key;
+ const translateValue=raw=>{
+  if(!raw)return raw;
+  const trimmed=raw.trim();
+  if(!trimmed)return raw;
+  const key=reverse[trimmed]||trimmed;
+  const translated=translations[appLanguage]?.[key];
+  return translated?raw.replace(trimmed,translated):raw;
+ };
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ let node;
+ while((node=walker.nextNode())){
+  const parent=node.parentElement;
+  if(!parent||parent.closest('script,style,noscript,textarea,input,select,option,code,pre,[contenteditable="true"]'))continue;
+  const next=translateValue(node.nodeValue);
+  if(next!==node.nodeValue)node.nodeValue=next;
+ }
+ document.querySelectorAll('[placeholder],[aria-label],[title],[alt],option').forEach(el=>{
+  for(const attr of ['placeholder','aria-label','title','alt']){
+   if(el.hasAttribute(attr)){
+    const raw=el.getAttribute(attr),next=translateValue(raw);
+    if(next!==raw)el.setAttribute(attr,next);
+   }
+  }
+  if(el.tagName==='OPTION'){
+   const next=translateValue(el.textContent);
+   if(next!==el.textContent)el.textContent=next;
+  }
+ });
+ const pageTitle=translateValue(document.title);
+ if(pageTitle!==document.title)document.title=pageTitle;
+ const description=document.querySelector('meta[name="description"]');
+ if(description){const next=translateValue(description.content);if(next!==description.content)description.content=next}
+ document.querySelectorAll('[data-language]').forEach(button=>button.classList.toggle('active',button.dataset.language===appLanguage));
+}
 function initLanguage(){let lang='pt';try{lang=localStorage.getItem('swapstay-language')||'pt'}catch(e){}translateSwapStay(lang,false);if(languageInitialized)return;languageInitialized=true;document.querySelectorAll('[data-language]').forEach(b=>b.addEventListener('click',()=>translateSwapStay(b.dataset.language)));const target=document.body;if(target){new MutationObserver(()=>{if(target.dataset.translating)return;target.dataset.translating='1';requestAnimationFrame(()=>{translateSwapStay(appLanguage,false);delete target.dataset.translating})}).observe(target,{childList:true,subtree:true,characterData:true})}}
 
 let user=null,profile=null,page='home',authMode='login',searchText='',filterType='Todos',selectedResortId=null,selectedListing=null,market=[],resorts=[],weeks=[],posts=[],notifications=[],unreadNotificationCount=0,notificationChannel=null,bookings=[],exchanges=[],conversations=[],activeChat=null,chatChannel=null,socialChannel=null,storyTimer=null,storyQueue=[],storyIndex=0,selectedPostFiles=[],savedListingIds=[],authCallbackMessage='',chatTab='messages',requestTab='received',requestChannel=null;
