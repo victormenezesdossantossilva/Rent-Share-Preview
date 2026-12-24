@@ -644,7 +644,7 @@ function attachPhotonAutocomplete(input,opts={}){
  const parts=p=>[p.name,p.street&&[p.housenumber,p.street].filter(Boolean).join(' '),p.district,p.city||p.locality,p.state,p.country].filter(Boolean);
  const choose=(feature)=>{
   const p=feature.properties||{};const label=parts(p).filter((v,i,a)=>a.indexOf(v)===i).join(', ');
-  input.value=label||p.name||input.value;chosen=true;input.dataset.placeLat=feature.geometry?.coordinates?.[1]??'';input.dataset.placeLon=feature.geometry?.coordinates?.[0]??'';input.dataset.placeId=p.osm_id?String(p.osm_id):'';if(opts.stateInput&&p.state)opts.stateInput.value=p.state;if(opts.countryInput&&p.country)opts.countryInput.value=p.country;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));close();
+  input.value=label||p.name||input.value;chosen=true;input.dataset.placeLat=feature.geometry?.coordinates?.[1]??'';input.dataset.placeLon=feature.geometry?.coordinates?.[0]??'';input.dataset.placeId=p.osm_id?String(p.osm_id):'';if(opts.stateInput&&p.state)opts.stateInput.value=p.state;if(opts.countryInput&&p.country)opts.countryInput.value=p.country;input.dispatchEvent(new Event('change',{bubbles:true}));close();
  };
  input.addEventListener('input',()=>{
   chosen=false;delete input.dataset.placeLat;delete input.dataset.placeLon;delete input.dataset.placeId;
