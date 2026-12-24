@@ -1080,44 +1080,26 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
  const close=()=>{if(closed)return;closed=true;intro.classList.add('is-leaving');setTimeout(()=>intro.remove(),750)};
  const scheduleChime=()=>{
   if(chimePlayed||closed||!audioContext||audioContext.state!=='running')return;
-  chimePlayed=true;
-  clearTimeout(closeTimer);
-  closeTimer=setTimeout(close,8500);
-  const now=audioContext.currentTime;
-  // Decolagem mais presente em alto-falantes de notebook e celular.
-  const duration=3.35;
-  const buffer=audioContext.createBuffer(1,Math.ceil(audioContext.sampleRate*duration),audioContext.sampleRate);
-  const data=buffer.getChannelData(0);
-  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
-  const roar=audioContext.createBufferSource();roar.buffer=buffer;
-  const roarFilter=audioContext.createBiquadFilter();roarFilter.type='bandpass';roarFilter.frequency.setValueAtTime(420,now);roarFilter.frequency.exponentialRampToValueAtTime(2100,now+2.1);roarFilter.frequency.exponentialRampToValueAtTime(950,now+duration);roarFilter.Q.value=.55;
-  const roarGain=audioContext.createGain();roarGain.gain.setValueAtTime(.0001,now);roarGain.gain.exponentialRampToValueAtTime(.72,now+.65);roarGain.gain.setValueAtTime(.72,now+1.65);roarGain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-  roar.connect(roarFilter);roarFilter.connect(roarGain);roarGain.connect(audioContext.destination);roar.start(now);roar.stop(now+duration);
-  const turbine=audioContext.createOscillator(),turbineGain=audioContext.createGain(),turbineFilter=audioContext.createBiquadFilter();
-  turbine.type='sawtooth';turbine.frequency.setValueAtTime(105,now);turbine.frequency.exponentialRampToValueAtTime(390,now+2.2);turbine.frequency.exponentialRampToValueAtTime(155,now+duration);
-  turbineFilter.type='lowpass';turbineFilter.frequency.value=900;
-  turbineGain.gain.setValueAtTime(.0001,now);turbineGain.gain.exponentialRampToValueAtTime(.16,now+.8);turbineGain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-  turbine.connect(turbineFilter);turbineFilter.connect(turbineGain);turbineGain.connect(audioContext.destination);turbine.start(now);turbine.stop(now+duration);
-  const pass=audioContext.createOscillator(),passGain=audioContext.createGain(),passFilter=audioContext.createBiquadFilter();
-  pass.type='triangle';pass.frequency.setValueAtTime(280,now+.65);pass.frequency.exponentialRampToValueAtTime(980,now+2.45);pass.frequency.exponentialRampToValueAtTime(420,now+3.25);
-  passFilter.type='bandpass';passFilter.frequency.value=850;passFilter.Q.value=.8;
-  passGain.gain.setValueAtTime(.0001,now);passGain.gain.exponentialRampToValueAtTime(.13,now+1.35);passGain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-  pass.connect(passFilter);passFilter.connect(passGain);passGain.connect(audioContext.destination);pass.start(now);pass.stop(now+duration);
-  // Ding-dong de anúncio de aeroporto após o som da decolagem.
-  const chimeAt=now+3.7;
-  const master=audioContext.createGain();master.gain.setValueAtTime(.0001,chimeAt);master.gain.exponentialRampToValueAtTime(.42,chimeAt+.09);master.gain.setValueAtTime(.42,chimeAt+1.15);master.gain.exponentialRampToValueAtTime(.0001,chimeAt+2.5);
+  chimePlayed=true;clearTimeout(closeTimer);closeTimer=setTimeout(close,9000);
+  const now=audioContext.currentTime,duration=4.1;
+  // Decolagem: crescimento de turbina e deslocamento de ar, sem tons de motor de corrida.
+  const buffer=audioContext.createBuffer(1,Math.ceil(audioContext.sampleRate*duration),audioContext.sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(.72+Math.random()*.28);
+  const wind=audioContext.createBufferSource();wind.buffer=buffer;
+  const lowCut=audioContext.createBiquadFilter();lowCut.type='highpass';lowCut.frequency.value=95;lowCut.Q.value=.55;
+  const air=audioContext.createBiquadFilter();air.type='lowpass';air.frequency.setValueAtTime(260,now);air.frequency.exponentialRampToValueAtTime(1750,now+2.35);air.frequency.exponentialRampToValueAtTime(780,now+duration);air.Q.value=.65;
+  const swell=audioContext.createGain();swell.gain.setValueAtTime(.0001,now);swell.gain.exponentialRampToValueAtTime(.78,now+1.45);swell.gain.setValueAtTime(.78,now+2.15);swell.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  wind.connect(lowCut);lowCut.connect(air);air.connect(swell);swell.connect(audioContext.destination);wind.start(now);wind.stop(now+duration);
+  const hiss=audioContext.createBufferSource();hiss.buffer=buffer;
+  const hissFilter=audioContext.createBiquadFilter();hissFilter.type='bandpass';hissFilter.frequency.setValueAtTime(520,now);hissFilter.frequency.exponentialRampToValueAtTime(1450,now+2.5);hissFilter.frequency.exponentialRampToValueAtTime(900,now+duration);hissFilter.Q.value=.42;
+  const hissGain=audioContext.createGain();hissGain.gain.setValueAtTime(.0001,now);hissGain.gain.exponentialRampToValueAtTime(.22,now+1.8);hissGain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  hiss.connect(hissFilter);hissFilter.connect(hissGain);hissGain.connect(audioContext.destination);hiss.start(now);hiss.stop(now+duration);
+  // Ding-dong de anúncio de aeroporto após a decolagem.
+  const chimeAt=now+4.45,master=audioContext.createGain();master.gain.setValueAtTime(.0001,chimeAt);master.gain.exponentialRampToValueAtTime(.42,chimeAt+.09);master.gain.setValueAtTime(.42,chimeAt+1.15);master.gain.exponentialRampToValueAtTime(.0001,chimeAt+2.5);
   const filter=audioContext.createBiquadFilter();filter.type='lowpass';filter.frequency.value=3000;filter.Q.value=.5;
-  const delay=audioContext.createDelay(.5);delay.delayTime.value=.2;
-  const echo=audioContext.createGain();echo.gain.value=.2;
+  const delay=audioContext.createDelay(.5);delay.delayTime.value=.2;const echo=audioContext.createGain();echo.gain.value=.2;
   master.connect(filter);filter.connect(audioContext.destination);filter.connect(delay);delay.connect(echo);echo.connect(audioContext.destination);
-  [[659.25,0],[523.25,.48]].forEach(([frequency,offset])=>{
-   [1,2,3].forEach((harmonic,index)=>{
-    const osc=audioContext.createOscillator(),gain=audioContext.createGain();
-    osc.type=index===0?'sine':'triangle';osc.frequency.setValueAtTime(frequency*harmonic,chimeAt+offset);
-    gain.gain.setValueAtTime(.0001,chimeAt+offset);gain.gain.exponentialRampToValueAtTime(index===0?.85:.15,chimeAt+offset+.035);gain.gain.exponentialRampToValueAtTime(.0001,chimeAt+offset+.82);
-    osc.connect(gain);gain.connect(master);osc.start(chimeAt+offset);osc.stop(chimeAt+offset+.86);
-   });
-  });
+  [[659.25,0],[523.25,.48]].forEach(([frequency,offset])=>{[1,2,3].forEach((harmonic,index)=>{const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type=index===0?'sine':'triangle';osc.frequency.setValueAtTime(frequency*harmonic,chimeAt+offset);gain.gain.setValueAtTime(.0001,chimeAt+offset);gain.gain.exponentialRampToValueAtTime(index===0?.85:.15,chimeAt+offset+.035);gain.gain.exponentialRampToValueAtTime(.0001,chimeAt+offset+.82);osc.connect(gain);gain.connect(master);osc.start(chimeAt+offset);osc.stop(chimeAt+offset+.86);});});
  };
  const tryPlay=()=>{
   if(chimePlayed||closed)return;
