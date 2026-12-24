@@ -1,7 +1,7 @@
 {
   "name": "SwapStay",
   "short_name": "SwapStay",
-  "description": "A liberdade de escolher!",
+  "description": "Compartilhe a liberdade. Sinta-se em casa.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
