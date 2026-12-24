@@ -4,8 +4,8 @@ self.addEventListener('push', event => {
   const title = payload.title || 'SwapStay';
   const options = {
     body: payload.body || 'Você tem uma nova atualização.',
-    icon: '/favicon.ico',
-    badge: '/favicon.ico',
+    icon: '/icon.svg',
+    badge: '/icon.svg',
     data: { url: payload.url || '/' },
     tag: payload.notificationId ? 'swapstay-' + payload.notificationId : 'swapstay-update',
     renotify: false
