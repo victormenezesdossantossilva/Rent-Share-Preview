@@ -2697,6 +2697,33 @@ const aiCss=document.createElement('style');aiCss.textContent=`
 #swapAiLauncher img,#swapAiPanel #swapAiHeader .mark img,.swap-ai-hero img{object-fit:cover!important;object-position:center 18%!important;padding:0!important;background:#17345f!important}
 @media(max-width:760px){#swapAiStage .luma-orbit{width:112px!important;height:112px!important;overflow:hidden!important;border-radius:50%!important}#swapAiStage .luma-orbit>img{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center 17%!important;border-radius:50%!important;border:3px solid #fff!important;box-shadow:0 8px 24px #07173555!important}}
 `;document.head.appendChild(aiCss);
+/* LUMA HYBRID MOTION V1 — state-driven, lightweight and mobile-safe */
+const lumaMotionCss=document.createElement('style');
+lumaMotionCss.textContent=`
+#swapAiStage .luma-orbit{will-change:transform;transform-origin:50% 84%;backface-visibility:hidden}
+#swapAiStage .luma-orbit>img{backface-visibility:hidden;transform-origin:50% 62%}
+#swapAiPanel.open #swapAiStage .luma-orbit{animation:lumaHybridIdle 5.2s ease-in-out infinite}
+#swapAiPanel.thinking #swapAiStage .luma-orbit{animation:lumaHybridThink 2.35s ease-in-out infinite}
+#swapAiPanel.speaking #swapAiStage .luma-orbit{animation:lumaHybridSpeak 1.18s ease-in-out infinite}
+#swapAiPanel.luma-word #swapAiStage .luma-orbit>img{filter:brightness(1.035);transform:translateY(-1px) scale(1.012)}
+#swapAiPanel.idle #swapAiStage .luma-orbit{animation:lumaHybridRest 6.8s ease-in-out infinite}
+#swapAiPanel[data-luma-pose="curious"] #swapAiStage .luma-orbit>img{transform:translateX(-2px) rotate(-1.2deg) scale(1.025)}
+#swapAiPanel[data-luma-pose="offer"] #swapAiStage .luma-orbit>img{transform:translateX(4px) rotate(1deg) scale(1.02)}
+#swapAiPanel[data-luma-pose="blowkiss"] #swapAiStage .luma-orbit{animation:lumaHybridWarm 1.15s cubic-bezier(.2,.8,.2,1) both}
+#swapAiPanel[data-luma-pose="wave"] #swapAiStage .luma-orbit{animation:lumaHybridHello 1.35s cubic-bezier(.2,.8,.2,1) both}
+#swapAiStage .luma-glow{will-change:opacity,transform}
+@keyframes lumaHybridIdle{0%,100%{transform:translate3d(0,0,0) rotate(0) scale(1)}25%{transform:translate3d(-2px,-3px,0) rotate(-.55deg) scale(1.006)}52%{transform:translate3d(1px,-6px,0) rotate(.35deg) scale(1.012)}78%{transform:translate3d(2px,-2px,0) rotate(.55deg) scale(1.004)}}
+@keyframes lumaHybridThink{0%,100%{transform:translate3d(0,0,0) rotate(0) scale(1)}35%{transform:translate3d(-3px,-2px,0) rotate(-1deg) scale(1.01)}70%{transform:translate3d(2px,-4px,0) rotate(.7deg) scale(1.012)}}
+@keyframes lumaHybridSpeak{0%,100%{transform:translate3d(0,0,0) rotate(0) scale(1)}30%{transform:translate3d(0,-3px,0) rotate(-.45deg) scale(1.012)}62%{transform:translate3d(1px,-1px,0) rotate(.45deg) scale(1.006)}}
+@keyframes lumaHybridRest{0%,100%{transform:translate3d(0,0,0) rotate(0)}50%{transform:translate3d(1px,-2px,0) rotate(.35deg)}}
+@keyframes lumaHybridWarm{0%{transform:translateY(0) scale(1)}38%{transform:translateY(-7px) rotate(-1deg) scale(1.035)}72%{transform:translateY(-2px) rotate(1deg) scale(1.015)}100%{transform:translateY(0) scale(1)}}
+@keyframes lumaHybridHello{0%{transform:translateY(3px) rotate(0) scale(.99)}32%{transform:translateY(-8px) rotate(-1.1deg) scale(1.025)}62%{transform:translateY(-3px) rotate(1deg) scale(1.015)}100%{transform:translateY(0) rotate(0) scale(1)}}
+#swapAiPanel.departing #swapAiStage .luma-orbit{animation:lumaDepart .82s cubic-bezier(.45,0,.7,.4) forwards!important}
+@media(max-width:760px){#swapAiPanel.open #swapAiStage .luma-orbit{animation-duration:5.8s}#swapAiPanel.speaking #swapAiStage .luma-orbit{animation-duration:1.25s}}
+@media(prefers-reduced-motion:reduce){#swapAiPanel.open #swapAiStage .luma-orbit,#swapAiPanel.thinking #swapAiStage .luma-orbit,#swapAiPanel.speaking #swapAiStage .luma-orbit,#swapAiPanel.idle #swapAiStage .luma-orbit{animation:none!important}#swapAiPanel.luma-word #swapAiStage .luma-orbit>img{transform:none;filter:none}}
+`;
+document.head.appendChild(lumaMotionCss);
+
 const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';aiLaunch.innerHTML='<img src="assets/luma/luma-blowkiss.webp" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
 const aiPanel=document.createElement('section');aiPanel.id='swapAiPanel';aiPanel.innerHTML='<aside id="swapAiStage" aria-label="Luma, sua concierge de viagens"><div class="luma-orbit"><div class="luma-glow"></div><img src="assets/luma/luma-blowkiss.webp" alt="Luma, concierge virtual da SwapStay"><div class="luma-suitcase" aria-hidden="true"><svg viewBox="0 0 48 58" fill="none"><path d="M16 13V9a5 5 0 0 1 5-5h7a5 5 0 0 1 5 5v4" stroke="#e8c98c" stroke-width="3.5"/><rect x="5" y="13" width="38" height="41" rx="7" fill="#b9854e" stroke="#f0d4a5" stroke-width="2"/><path d="M15 15v37M33 15v37" stroke="#f1d7ae" stroke-opacity=".7" stroke-width="2"/><path d="M20 31h8" stroke="#694522" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="55" r="2" fill="#e8c98c"/><circle cx="36" cy="55" r="2" fill="#e8c98c"/></svg></div></div><div class="luma-caption"><strong>Luma</strong><span>Sua concierge inteligente de viagens</span><div class="luma-status">Online para ajudar</div></div></aside><div class="swap-ai-chat"><header id="swapAiHeader"><div class="mark"><img src="assets/luma/luma-blowkiss.webp" alt="Luma"></div><div class="copy"><strong>Luma</strong><small></small></div><button type="button" id="swapAiClose" aria-label="Close">×</button></header><div id="swapAiTools"><span class="small muted">✦ Luma · SwapStay</span><div class="ai-tool-actions"><button type="button" id="swapAiNew"></button><button type="button" id="swapAiEnd">Finalizar</button></div></div><div id="swapAiMessages" aria-live="polite"></div><form id="swapAiComposer"><textarea id="swapAiInput" rows="1" maxlength="2000"></textarea><div class="compose"><small>Não compartilhe senhas ou dados de pagamento.</small><button type="button" id="swapAiVoice" title="Ouvir respostas" aria-pressed="false">🔊</button><button type="button" id="swapAiMic" title="Falar com Luma">🎙️</button><button id="swapAiSend" type="submit"></button></div></form></div>';document.body.appendChild(aiPanel);
 // Estados visuais reais da Luma: poses individuais recortadas do pacote aprovado.
