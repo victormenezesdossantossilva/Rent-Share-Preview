@@ -2488,6 +2488,42 @@ const aiCss=document.createElement('style');aiCss.textContent=`
 #swapAiVoice,#swapAiMic{border:1px solid #dce2f1;background:#fff;border-radius:10px;padding:9px 10px;min-width:38px}#swapAiVoice.active{background:#e9edff;border-color:#6676d8}#swapAiMic.listening{background:#ffe9e9;border-color:#dc6262;animation:swapAiPulse 1s infinite}@keyframes swapAiPulse{50%{box-shadow:0 0 0 5px #dc626233}}.swap-ai-msg.assistant{position:relative;padding-right:42px}.swap-ai-speak{position:absolute;right:7px;bottom:6px;border:0;background:transparent;color:#5365b7;padding:5px;border-radius:8px}#swapAiSend{border:0;border-radius:11px;background:#5965e8;color:white;padding:10px 16px;font-weight:850}#swapAiSend:disabled{opacity:.5}
 .swap-ai-offers{display:flex;flex-direction:column;gap:9px;margin-top:5px;width:100%}.swap-ai-offers-title{font-size:11px;font-weight:850;color:#56617a;letter-spacing:.04em;text-transform:uppercase;padding:2px 3px}.swap-ai-offer{background:#fff;border:1px solid #dfe6f2;border-radius:15px;padding:12px;box-shadow:0 5px 16px #1a2b4b0b}.swap-ai-offer-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.swap-ai-offer-top strong{font-size:13px;color:#122344}.swap-ai-offer-top span{flex:none;font-size:9px;font-weight:850;letter-spacing:.04em;border-radius:99px;background:#e8f7ef;color:#168454;padding:4px 7px}.swap-ai-offer-place{font-size:11px;color:#66728a;margin-top:5px}.swap-ai-offer-dates{font-size:11px;color:#33486c;margin-top:8px}.swap-ai-offer-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid #edf0f6}.swap-ai-offer-bottom strong{font-size:12px;color:#132a50}.swap-ai-offer-action{border:0;border-radius:9px;background:#10294f;color:#fff;padding:8px 10px;font-size:10px;font-weight:800;white-space:nowrap}#swapAiComposer small{font-size:10px;color:#8a91a5;flex:1}#swapAiSetup{padding:13px;border-radius:12px;background:#fff5e6;color:#76501b;font-size:12px;line-height:1.5}
 @media(max-width:760px){#swapAiPanel{flex-direction:column}#swapAiStage{flex:0 0 112px;min-height:112px;max-height:112px;flex-direction:row;justify-content:flex-start;gap:12px;padding:5px 16px}#swapAiStage .luma-orbit{width:94px;height:110px;flex:none;align-self:flex-end}#swapAiStage .luma-caption{text-align:left;justify-items:start;gap:4px}#swapAiStage .luma-caption strong{font-size:14px}#swapAiStage .luma-caption span{font-size:10px}#swapAiStage .luma-status{justify-self:start;padding:3px 7px}#swapAiStage .luma-suitcase{bottom:14px;left:78px;width:25px;height:31px}#swapAiLauncher{right:14px;bottom:calc(82px + env(safe-area-inset-bottom));padding:6px 13px 6px 7px}#swapAiPanel{inset:0;width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;right:0;bottom:0}#swapAiHeader{padding-top:calc(14px + env(safe-area-inset-top))}#swapAiComposer{padding-bottom:calc(12px + env(safe-area-inset-bottom))}}
+
+/* Luma solta ao lado do chat: a personagem não ocupa a largura da conversa */
+#swapAiPanel{width:min(540px,calc(100vw - 36px));height:min(700px,calc(100dvh - 105px));display:none;overflow:visible;flex-direction:row;border:0;background:transparent;box-shadow:none}
+#swapAiPanel.open{display:flex;flex-direction:row}
+#swapAiPanel .swap-ai-chat{position:relative;z-index:2;width:100%;height:100%;flex:1 1 100%;border:1px solid #e5e8f2;border-radius:22px;overflow:hidden;box-shadow:0 24px 80px #101b3640}
+#swapAiStage{position:absolute;z-index:1;left:-178px;top:86px;width:190px;height:390px;min-height:0;max-height:none;flex:none;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;padding:0;background:transparent;overflow:visible;pointer-events:none}
+#swapAiStage:before,#swapAiStage:after{display:none}
+#swapAiStage .luma-orbit{width:190px;height:310px;flex:none;align-self:center;filter:drop-shadow(0 16px 24px #07173535)}
+#swapAiStage .luma-orbit img{object-fit:contain;object-position:center bottom}
+#swapAiStage .luma-glow{bottom:0;width:130px}
+#swapAiStage .luma-caption{background:#071735ed;border:1px solid #ffffff2b;border-radius:14px;padding:9px 12px;text-align:center;justify-items:center;box-shadow:0 10px 28px #07173530;backdrop-filter:blur(12px);width:170px}
+#swapAiStage .luma-caption strong{font-size:14px}
+#swapAiStage .luma-caption span{font-size:10px}
+#swapAiStage .luma-status{font-size:9px;padding:4px 8px}
+#swapAiStage .luma-suitcase{bottom:72px;left:calc(50% + 38px)}
+#swapAiPanel #swapAiHeader .mark{width:42px;height:42px}
+#swapAiMessages{padding:20px;gap:13px}
+.swap-ai-msg{max-width:91%;font-size:14px;line-height:1.62;padding:13px 15px}
+#swapAiComposer{padding:14px 16px}
+#swapAiComposer textarea{min-height:52px;padding:12px 14px}
+#swapAiPanel.departing #swapAiStage .luma-orbit{animation:lumaDepart .82s cubic-bezier(.45,0,.7,.4) forwards}
+#swapAiPanel.departing #swapAiStage .luma-suitcase{animation:lumaCaseDepart .82s ease-in forwards}
+@media(max-width:760px){
+ #swapAiPanel{inset:auto 0 0 0;width:100%;height:calc(100dvh - 70px);max-height:calc(100dvh - 70px);right:0;bottom:0;border-radius:20px 20px 0 0;overflow:visible}
+ #swapAiPanel.open{display:flex;flex-direction:column}
+ #swapAiPanel .swap-ai-chat{border-radius:20px 20px 0 0}
+ #swapAiStage{position:absolute;left:12px;top:-72px;width:100px;height:100px;display:block;min-height:0;max-height:none;padding:0;background:transparent;overflow:visible}
+ #swapAiStage .luma-orbit{width:100px;height:100px;animation:lumaFloat 4s ease-in-out infinite}
+ #swapAiStage .luma-caption{display:none}
+ #swapAiStage .luma-suitcase{display:none}
+ #swapAiPanel #swapAiHeader{padding-left:118px;padding-top:14px;min-height:78px}
+ #swapAiPanel #swapAiHeader .mark{display:none}
+ #swapAiMessages{padding:16px}
+ #swapAiComposer{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+ #swapAiLauncher{right:14px;bottom:calc(82px + env(safe-area-inset-bottom))}
+}
 `;document.head.appendChild(aiCss);
 const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';aiLaunch.innerHTML='<img src="/luma-avatar.svg?v=2" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
 const aiPanel=document.createElement('section');aiPanel.id='swapAiPanel';aiPanel.innerHTML='<aside id="swapAiStage" aria-label="Luma, sua concierge de viagens"><div class="luma-orbit"><div class="luma-glow"></div><img src="/luma-avatar.svg?v=3" alt="Luma, concierge virtual da SwapStay"><div class="luma-suitcase" aria-hidden="true"><svg viewBox="0 0 48 58" fill="none"><path d="M16 13V9a5 5 0 0 1 5-5h7a5 5 0 0 1 5 5v4" stroke="#e8c98c" stroke-width="3.5"/><rect x="5" y="13" width="38" height="41" rx="7" fill="#b9854e" stroke="#f0d4a5" stroke-width="2"/><path d="M15 15v37M33 15v37" stroke="#f1d7ae" stroke-opacity=".7" stroke-width="2"/><path d="M20 31h8" stroke="#694522" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="55" r="2" fill="#e8c98c"/><circle cx="36" cy="55" r="2" fill="#e8c98c"/></svg></div></div><div class="luma-caption"><strong>Luma</strong><span>Sua concierge inteligente de viagens</span><div class="luma-status">Online para ajudar</div></div></aside><div class="swap-ai-chat"><header id="swapAiHeader"><div class="mark"><img src="/luma-avatar.svg?v=3" alt="Luma"></div><div class="copy"><strong>Luma</strong><small></small></div><button type="button" id="swapAiClose" aria-label="Close">×</button></header><div id="swapAiTools"><span class="small muted">✦ Luma · SwapStay</span><div class="ai-tool-actions"><button type="button" id="swapAiNew"></button><button type="button" id="swapAiEnd">Finalizar</button></div></div><div id="swapAiMessages" aria-live="polite"></div><form id="swapAiComposer"><textarea id="swapAiInput" rows="1" maxlength="2000"></textarea><div class="compose"><small>Não compartilhe senhas ou dados de pagamento.</small><button type="button" id="swapAiVoice" title="Ouvir respostas" aria-pressed="false">🔊</button><button type="button" id="swapAiMic" title="Falar com Luma">🎙️</button><button id="swapAiSend" type="submit"></button></div></form></div>';document.body.appendChild(aiPanel);
