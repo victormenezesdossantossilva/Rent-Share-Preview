@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#15264a"/><stop offset="1" stop-color="#5266bd"/></linearGradient><linearGradient id="hair" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3a201d"/><stop offset="1" stop-color="#9a5b39"/></linearGradient><linearGradient id="shirt" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#18386a"/><stop offset="1" stop-color="#071735"/></linearGradient></defs>
+<circle cx="160" cy="160" r="158" fill="url(#bg)"/><circle cx="160" cy="160" r="145" fill="none" stroke="#dce7ff" stroke-opacity=".28" stroke-width="2"/>
+<path d="M55 300c7-59 44-91 105-91s98 32 105 91" fill="url(#shirt)"/>
+<path d="M89 145c-8-62 16-111 71-113 67-2 91 47 75 126l-17 48H98z" fill="url(#hair)"/>
+<ellipse cx="160" cy="137" rx="65" ry="78" fill="#e9ad88"/>
+<path d="M96 126c-1-65 31-92 68-92 42 0 70 31 69 86-16-8-31-24-41-43-21 24-54 37-96 49z" fill="url(#hair)"/>
+<path d="M98 117c-23 27-17 80 3 105-30-7-46-40-40-80 5-36 20-61 42-77zM221 91c28 18 36 68 21 112-7 19-19 28-30 33 21-40 16-94 9-119z" fill="url(#hair)"/>
+<ellipse cx="137" cy="139" rx="7" ry="10" fill="#38251f"/><ellipse cx="184" cy="139" rx="7" ry="10" fill="#38251f"/><path d="M124 125q13-9 25 0M172 125q13-9 25 0" fill="none" stroke="#57362d" stroke-width="5" stroke-linecap="round"/>
+<path d="M144 177q17 17 34 0" fill="none" stroke="#a64f52" stroke-width="5" stroke-linecap="round"/><path d="M145 180q15 8 31 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+<path d="M127 211l33 27 33-27 18 16-15 73H124l-15-73z" fill="#f1f4fb"/><path d="M105 226c17-15 37-18 55-18s39 3 55 18l38 74H67z" fill="url(#shirt)"/>
+<text x="160" y="270" fill="#fff" font-family="Arial,sans-serif" font-size="17" font-weight="700" text-anchor="middle">LUMA</text>
+<circle cx="249" cy="66" r="25" fill="#fff"/><path d="M235 68l14-7 14 7-14 7z" fill="#4d68d2"/><path d="M249 51v30" stroke="#4d68d2" stroke-width="3"/>
+</svg>
