@@ -2715,6 +2715,18 @@ const aiCss=document.createElement('style');aiCss.textContent=`
 #swapAiLauncher img,#swapAiPanel #swapAiHeader .mark img,.swap-ai-hero img{object-fit:cover!important;object-position:center 18%!important;padding:0!important;background:#17345f!important}
 @media(max-width:760px){#swapAiStage .luma-orbit{width:112px!important;height:112px!important;overflow:hidden!important;border-radius:50%!important}#swapAiStage .luma-orbit>img{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center 17%!important;border-radius:50%!important;border:3px solid #fff!important;box-shadow:0 8px 24px #07173555!important}}
 `;document.head.appendChild(aiCss);
+
+/* LUMA LIVE PRESENCE — visual status follows the actual conversation state */
+#swapAiStage .luma-status{font-size:0!important;min-width:92px;justify-content:center;transition:background .2s ease,border-color .2s ease}
+#swapAiStage .luma-status:after{content:"Online para ajudar";font-size:10px;white-space:nowrap}
+#swapAiPanel.thinking #swapAiStage .luma-status{background:#ffffff12;border-color:#9bbcff66}
+#swapAiPanel.thinking #swapAiStage .luma-status:after{content:"Pensando na sua viagem…"}
+#swapAiPanel.speaking #swapAiStage .luma-status{background:#71e1b11c;border-color:#71e1b177}
+#swapAiPanel.speaking #swapAiStage .luma-status:after{content:"Conversando com você"}
+#swapAiPanel.idle #swapAiStage .luma-status:after{content:"Aqui com você"}
+#swapAiPanel[data-luma-pose="curious"] #swapAiStage .luma-status:after{content:"Quero saber mais…"}
+#swapAiPanel[data-luma-pose="offer"] #swapAiStage .luma-status:after{content:"Achei possibilidades!"}
+#swapAiPanel.departing #swapAiStage .luma-status:after{content:"Até a próxima!"}
 /* LUMA HYBRID MOTION V1 — state-driven, lightweight and mobile-safe */
 const lumaMotionCss=document.createElement('style');
 lumaMotionCss.textContent=`
