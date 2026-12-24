@@ -1082,7 +1082,28 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
   if(chimePlayed||closed||!audioContext||audioContext.state!=='running')return;
   chimePlayed=true;
   const now=audioContext.currentTime;
-  const master=audioContext.createGain();master.gain.setValueAtTime(.0001,now);master.gain.exponentialRampToValueAtTime(.42,now+.09);master.gain.setValueAtTime(.42,now+1.15);master.gain.exponentialRampToValueAtTime(.0001,now+2.5);
+  // Decolagem cinematográfica: turbina grave, sopro crescente e passagem do avião.
+  const duration=3.25;
+  const noiseBuffer=audioContext.createBuffer(1,Math.ceil(audioContext.sampleRate*duration),audioContext.sampleRate);
+  const noise=noiseBuffer.getChannelData(0);
+  for(let i=0;i<noise.length;i++)noise[i]=Math.random()*2-1;
+  const jetNoise=audioContext.createBufferSource();jetNoise.buffer=noiseBuffer;
+  const jetFilter=audioContext.createBiquadFilter();jetFilter.type='lowpass';jetFilter.frequency.setValueAtTime(170,now);jetFilter.frequency.exponentialRampToValueAtTime(1650,now+2.45);jetFilter.frequency.exponentialRampToValueAtTime(720,now+duration);
+  const jetGain=audioContext.createGain();jetGain.gain.setValueAtTime(.0001,now);jetGain.gain.exponentialRampToValueAtTime(.34,now+.75);jetGain.gain.setValueAtTime(.34,now+1.8);jetGain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  jetNoise.connect(jetFilter);jetFilter.connect(jetGain);jetGain.connect(audioContext.destination);jetNoise.start(now);jetNoise.stop(now+duration);
+  const turbine=audioContext.createOscillator(),turbineGain=audioContext.createGain(),turbineFilter=audioContext.createBiquadFilter();
+  turbine.type='sawtooth';turbine.frequency.setValueAtTime(48,now);turbine.frequency.exponentialRampToValueAtTime(118,now+2.35);turbine.frequency.exponentialRampToValueAtTime(72,now+duration);
+  turbineFilter.type='lowpass';turbineFilter.frequency.value=260;
+  turbineGain.gain.setValueAtTime(.0001,now);turbineGain.gain.exponentialRampToValueAtTime(.12,now+.8);turbineGain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  turbine.connect(turbineFilter);turbineFilter.connect(turbineGain);turbineGain.connect(audioContext.destination);turbine.start(now);turbine.stop(now+duration);
+  const pass=audioContext.createOscillator(),passGain=audioContext.createGain(),passFilter=audioContext.createBiquadFilter();
+  pass.type='triangle';pass.frequency.setValueAtTime(210,now+.9);pass.frequency.exponentialRampToValueAtTime(760,now+2.55);pass.frequency.exponentialRampToValueAtTime(330,now+3.2);
+  passFilter.type='bandpass';passFilter.frequency.value=520;passFilter.Q.value=.7;
+  passGain.gain.setValueAtTime(.0001,now);passGain.gain.exponentialRampToValueAtTime(.075,now+1.65);passGain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  pass.connect(passFilter);passFilter.connect(passGain);passGain.connect(audioContext.destination);pass.start(now);pass.stop(now+duration);
+  // O aviso de embarque entra depois da passagem do avião.
+  const chimeAt=now+3.65;
+  const master=audioContext.createGain();master.gain.setValueAtTime(.0001,chimeAt);master.gain.exponentialRampToValueAtTime(.42,chimeAt+.09);master.gain.setValueAtTime(.42,chimeAt+1.15);master.gain.exponentialRampToValueAtTime(.0001,chimeAt+2.5);
   const filter=audioContext.createBiquadFilter();filter.type='lowpass';filter.frequency.value=3000;filter.Q.value=.5;
   const delay=audioContext.createDelay(.5);delay.delayTime.value=.2;
   const echo=audioContext.createGain();echo.gain.value=.2;
@@ -1090,9 +1111,9 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
   [[659.25,0],[523.25,.48]].forEach(([frequency,offset])=>{
    [1,2,3].forEach((harmonic,index)=>{
     const osc=audioContext.createOscillator(),gain=audioContext.createGain();
-    osc.type=index===0?'sine':'triangle';osc.frequency.setValueAtTime(frequency*harmonic,now+offset);
-    gain.gain.setValueAtTime(.0001,now+offset);gain.gain.exponentialRampToValueAtTime(index===0?.85:.15,now+offset+.035);gain.gain.exponentialRampToValueAtTime(.0001,now+offset+.82);
-    osc.connect(gain);gain.connect(master);osc.start(now+offset);osc.stop(now+offset+.86);
+    osc.type=index===0?'sine':'triangle';osc.frequency.setValueAtTime(frequency*harmonic,chimeAt+offset);
+    gain.gain.setValueAtTime(.0001,chimeAt+offset);gain.gain.exponentialRampToValueAtTime(index===0?.85:.15,chimeAt+offset+.035);gain.gain.exponentialRampToValueAtTime(.0001,chimeAt+offset+.82);
+    osc.connect(gain);gain.connect(master);osc.start(chimeAt+offset);osc.stop(chimeAt+offset+.86);
    });
   });
  };
