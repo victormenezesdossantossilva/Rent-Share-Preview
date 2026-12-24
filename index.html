@@ -799,11 +799,15 @@ function translateSwapStay(lang,save=true){
   if(next!==node.nodeValue)node.nodeValue=next;
  }
  document.querySelectorAll('[placeholder],[aria-label],[title],[alt],option,input[type="button"],input[type="submit"],input[type="reset"]').forEach(el=>{
-  for(const attr of ['placeholder','aria-label','title','alt','value']){
+  for(const attr of ['placeholder','aria-label','title','alt']){
    if(el.hasAttribute(attr)){
     const raw=el.getAttribute(attr),next=translateValue(raw);
     if(next!==raw)el.setAttribute(attr,next);
    }
+  }
+  if(el.matches('input[type="button"],input[type="submit"],input[type="reset"]')&&el.hasAttribute('value')){
+   const raw=el.getAttribute('value'),next=translateValue(raw);
+   if(next!==raw)el.setAttribute('value',next);
   }
   if(el.tagName==='OPTION'){
    const next=translateValue(el.textContent);
