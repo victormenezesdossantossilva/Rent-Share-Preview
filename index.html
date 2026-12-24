@@ -1079,7 +1079,6 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
  let intro=document.getElementById('brandIntro');if(!intro)return;
  let closed=false,chimePlayed=false,audioStarted=false,audioContext=null;
  const close=()=>{if(closed)return;closed=true;intro.classList.add('is-leaving');setTimeout(()=>intro.remove(),750)};
- const enterButton=document.getElementById('enterBrandIntro');if(enterButton)enterButton.addEventListener('click',close);
  const scheduleChime=()=>{
   if(chimePlayed||closed||!audioContext||audioContext.state!=='running')return;
   audioStarted=true;chimePlayed=true;
@@ -1101,21 +1100,20 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
   master.connect(filter);filter.connect(audioContext.destination);filter.connect(delay);delay.connect(echo);echo.connect(audioContext.destination);
   [[659.25,0],[523.25,.38]].forEach(([frequency,offset])=>{[1,2,3].forEach((harmonic,index)=>{const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type=index===0?'sine':'triangle';osc.frequency.setValueAtTime(frequency*harmonic,chimeAt+offset);gain.gain.setValueAtTime(.0001,chimeAt+offset);gain.gain.exponentialRampToValueAtTime(index===0?.88:.14,chimeAt+offset+.03);gain.gain.exponentialRampToValueAtTime(.0001,chimeAt+offset+.72);osc.connect(gain);gain.connect(master);osc.start(chimeAt+offset);osc.stop(chimeAt+offset+.76);});});
  };
- const tryPlay=()=>{
-  if(chimePlayed||closed)return;
-  const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;
+ const enterButton=document.getElementById('enterBrandIntro');
+ const enter=()=>{
+  if(chimePlayed||closed){close();return;}
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtx){close();return;}
   try{
    audioContext=audioContext||new AudioCtx();
-   if(audioContext.state==='running'){scheduleChime();return;}
-   const resumed=audioContext.resume();
-   if(resumed&&typeof resumed.then==='function')resumed.then(()=>scheduleChime(fromGesture)).catch(()=>{});
-   else scheduleChime(fromGesture);
-  }catch(e){/* O navegador pode exigir interação do usuário. */}
+   const start=()=>{scheduleChime();close()};
+   if(audioContext.state==='running')start();
+   else audioContext.resume().then(start).catch(()=>close());
+  }catch(e){close();}
  };
- // Tenta iniciar no primeiro instante possível; navegadores podem bloquear autoplay.
- tryPlay(false);
- ['pointerdown','keydown','touchstart'].forEach(type=>window.addEventListener(type,tryPlay,{capture:true,passive:true}));
- // A abertura visual sempre começa sozinha e termina sozinha, mesmo se o áudio for bloqueado.
+ if(enterButton)enterButton.addEventListener('click',enter);
+ // A abertura visual continua automática; o áudio só começa após o clique explícito.
  setTimeout(close,7200);
 })();</script></body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
