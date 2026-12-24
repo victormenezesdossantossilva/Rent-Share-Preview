@@ -2032,14 +2032,28 @@ async function respondExchange(id,decision,requesterId){
  try{
   const response=await sb.rpc('respond_exchange_request',{p_request_id:id,p_decision:decision});
   if(response.error)throw response.error;
-  toast(decision==='accepted'?'Pedido aceito! A conversa foi liberada.':'Solicitação recusada.');
-  if(decision==='accepted'&&requesterId){
-   const started=await sb.rpc('start_conversation',{p_other_user_id:requesterId});
-   if(started.error)throw started.error;
-   if(!started.data)throw new Error('A proposta foi aceita, mas não foi possível abrir a conversa. Tente novamente em Mensagens.');
-   activeChat=started.data;
+  const requestRow=Array.isArray(response.data)?response.data[0]:response.data;
+  const targetRequester=requesterId||requestRow?.requester_id;
+  if(decision==='accepted'&&targetRequester){
+   // A função do banco já cria a conversa no aceite. Primeiro recuperamos essa conversa;
+   // só tentamos criar uma nova se ela ainda não aparecer na lista.
+   let conversationId=null;
+   const listed=await sb.rpc('my_conversations');
+   if(!listed.error){
+    const existing=(listed.data||[]).find(c=>c.other_user_id===targetRequester);
+    if(existing)conversationId=existing.conversation_id;
+   }
+   if(!conversationId){
+    const started=await sb.rpc('start_conversation',{p_other_user_id:targetRequester});
+    if(started.error)throw started.error;
+    conversationId=started.data;
+   }
+   if(!conversationId)throw new Error('A proposta foi aceita, mas a conversa ainda não apareceu. Abra Mensagens e atualize a lista.');
+   activeChat=conversationId;
+   toast('Pedido aceito! Abrindo conversa…');
    await go('chatroom');return;
   }
+  toast(decision==='accepted'?'Pedido aceito!':'Solicitação recusada.');
   chatTab='requests';requestTab='received';await go(page==='trips'?'trips':'chat');
  }catch(e){err(e)}
 }
@@ -2083,10 +2097,20 @@ async function chats(){
 async function openChat(otherId){
  try{
   if(!user)throw new Error('Entre na sua conta para conversar.');
+  if(!otherId)throw new Error('Não foi possível identificar a pessoa desta conversa.');
+  let conversationId=null;
   const started=await sb.rpc('start_conversation',{p_other_user_id:otherId});
-  if(started.error)throw started.error;
-  if(!started.data)throw new Error('O SwapStay não retornou o identificador da conversa.');
-  activeChat=started.data;
+  if(!started.error)conversationId=started.data;
+  // Recuperação para conversas existentes caso o RPC de início tenha falha transitória.
+  if(!conversationId){
+   const listed=await sb.rpc('my_conversations');
+   if(!listed.error){
+    const existing=(listed.data||[]).find(c=>c.other_user_id===otherId);
+    if(existing)conversationId=existing.conversation_id;
+   }
+  }
+  if(!conversationId)throw started.error||new Error('Não foi possível localizar ou iniciar esta conversa. Atualize Mensagens e tente novamente.');
+  activeChat=conversationId;
   await go('chatroom');
  }catch(e){err(e)}
 }
