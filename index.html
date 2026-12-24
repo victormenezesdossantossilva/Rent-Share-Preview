@@ -732,9 +732,12 @@ async function resortReviewSection(resortId){
  const rows=rr.data||[],mine=user?rows.find(x=>x.reviewer_id===user.id):null;
  eligibleReviewListingId=null;
  if(user&&!mine){
-  const rental=await sb.from('rental_bookings').select('listing_id').eq('renter_id',user.id).eq('status','completed');
-  if(rental.error)throw rental.error;
-  const ids=[...new Set((rental.data||[]).map(x=>x.listing_id))];
+  const [rental,exchange]=await Promise.all([
+   sb.from('rental_bookings').select('listing_id').eq('renter_id',user.id).eq('status','completed'),
+   sb.from('exchange_requests').select('listing_id').eq('requester_id',user.id).eq('status','accepted').not('completed_at','is',null)
+  ]);
+  if(rental.error)throw rental.error;if(exchange.error)throw exchange.error;
+  const ids=[...new Set([...(rental.data||[]),...(exchange.data||[])].map(x=>x.listing_id))];
   if(ids.length){
    const lr=await sb.from('listings').select('id,resort_id,owner_id').in('id',ids).eq('resort_id',resortId).neq('owner_id',user.id).limit(1);
    if(lr.error)throw lr.error;
