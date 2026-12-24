@@ -1069,34 +1069,37 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
  const intro=document.getElementById('brandIntro');if(!intro)return;
  let closed=false,chimePlayed=false,audioContext=null;
  const close=()=>{if(closed)return;closed=true;intro.classList.add('is-leaving');setTimeout(()=>intro.remove(),750)};
- const playAirportChime=async()=>{
+ const scheduleChime=()=>{
+  if(chimePlayed||closed||!audioContext||audioContext.state!=='running')return;
+  chimePlayed=true;
+  const now=audioContext.currentTime;
+  const master=audioContext.createGain();master.gain.setValueAtTime(.0001,now);master.gain.exponentialRampToValueAtTime(.42,now+.09);master.gain.setValueAtTime(.42,now+1.15);master.gain.exponentialRampToValueAtTime(.0001,now+2.5);
+  const filter=audioContext.createBiquadFilter();filter.type='lowpass';filter.frequency.value=3000;filter.Q.value=.5;
+  const delay=audioContext.createDelay(.5);delay.delayTime.value=.2;
+  const echo=audioContext.createGain();echo.gain.value=.2;
+  master.connect(filter);filter.connect(audioContext.destination);filter.connect(delay);delay.connect(echo);echo.connect(audioContext.destination);
+  [[659.25,0],[523.25,.48]].forEach(([frequency,offset])=>{
+   [1,2,3].forEach((harmonic,index)=>{
+    const osc=audioContext.createOscillator(),gain=audioContext.createGain();
+    osc.type=index===0?'sine':'triangle';osc.frequency.setValueAtTime(frequency*harmonic,now+offset);
+    gain.gain.setValueAtTime(.0001,now+offset);gain.gain.exponentialRampToValueAtTime(index===0?.85:.15,now+offset+.035);gain.gain.exponentialRampToValueAtTime(.0001,now+offset+.82);
+    osc.connect(gain);gain.connect(master);osc.start(now+offset);osc.stop(now+offset+.86);
+   });
+  });
+ };
+ const tryPlay=()=>{
   if(chimePlayed||closed)return;
   const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;
   try{
    audioContext=audioContext||new AudioCtx();
-   if(audioContext.state==='suspended')await audioContext.resume();
-   if(audioContext.state!=='running')return;
-   chimePlayed=true;
-   const now=audioContext.currentTime;
-   const master=audioContext.createGain();master.gain.setValueAtTime(.0001,now);master.gain.exponentialRampToValueAtTime(.28,now+.11);master.gain.setValueAtTime(.28,now+1.05);master.gain.exponentialRampToValueAtTime(.0001,now+2.15);
-   const filter=audioContext.createBiquadFilter();filter.type='lowpass';filter.frequency.value=2600;filter.Q.value=.45;
-   const delay=audioContext.createDelay(.5);delay.delayTime.value=.19;
-   const echo=audioContext.createGain();echo.gain.value=.16;
-   master.connect(filter);filter.connect(audioContext.destination);filter.connect(delay);delay.connect(echo);echo.connect(audioContext.destination);
-   [[659.25,0],[523.25,.38]].forEach(([frequency,offset])=>{
-    [1,2.01,3.02].forEach((harmonic,index)=>{
-     const osc=audioContext.createOscillator(),gain=audioContext.createGain();
-     osc.type=index===0?'sine':'triangle';osc.frequency.setValueAtTime(frequency*harmonic,now+offset);
-     gain.gain.setValueAtTime(.0001,now+offset);gain.gain.exponentialRampToValueAtTime(index===0?.72:.12,now+offset+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+offset+.72);
-     osc.connect(gain);gain.connect(master);osc.start(now+offset);osc.stop(now+offset+.76);
-    });
-   });
-  }catch(e){/* Navegadores podem bloquear áudio automático; tenta no primeiro gesto do visitante. */}
+   if(audioContext.state==='running'){scheduleChime();return;}
+   const resumed=audioContext.resume();
+   if(resumed&&typeof resumed.then==='function')resumed.then(scheduleChime).catch(()=>{});
+   else scheduleChime();
+  }catch(e){/* O navegador pode exigir outra interação para liberar o áudio. */}
  };
- const unlockAndPlay=()=>{playAirportChime();};
- window.addEventListener('load',()=>{setTimeout(playAirportChime,850);setTimeout(close,8500);},{once:true});
- ['pointerdown','keydown','touchstart'].forEach(type=>window.addEventListener(type,unlockAndPlay,{once:true,passive:true}));
+ window.addEventListener('load',()=>{setTimeout(tryPlay,500);setTimeout(close,8500);},{once:true});
+ ['pointerdown','keydown','touchstart'].forEach(type=>window.addEventListener(type,tryPlay,{once:true,capture:true,passive:true}));
  setTimeout(close,11000);
-})();
-</script></body></html>
+})();</script></body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
