@@ -98,7 +98,7 @@ Também há alertas informativos de tabelas com RLS sem policies e aviso de prot
 ## Correção complementar de ciclo de vida Push — 26/12/2026
 - Criada migration push_delivery_lifecycle_audit: public.push_delivery_events, RLS restritivo, grants service_role, índices e trigger queued após INSERT de notificação.
 - Edge Function push-register v1 ACTIVE: valida JWT internamente, valida subscription Web Push e faz upsert pelo endpoint com service_role.
-- Edge Function push-track v1 ACTIVE: valida JWT, verifica ownership da notificação e registra opened.
+- Edge Function push-track v3 ACTIVE: valida JWT, verifica ownership da notificação e registra opened.
 - Frontend passou a chamar push-register em vez de escrever diretamente em push_subscriptions.
 - Service Worker envia evento de abertura à página ativa; frontend chama push-track.
 - Worker push-dispatch v12 ACTIVE registra processing, provider_accepted, invalid_token e retry_scheduled.
