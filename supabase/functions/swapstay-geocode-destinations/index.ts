@@ -8,11 +8,15 @@ const cors = {
 
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 const countryCodes: Record<string,string> = {
-  "brasil":"BR","brazil":"BR","usa":"US","united states":"US","mexico":"MX",
+  "brasil":"BR","brazil":"BR","br":"BR","usa":"US","us":"US","united states":"US","mexico":"MX",
   "dominican republic":"DO","aruba":"AW","spain":"ES","espanha":"ES",
   "france":"FR","franca":"FR","thailand":"TH","tailandia":"TH","canada":"CA",
   "italy":"IT","italia":"IT","portugal":"PT","germany":"DE","alemanha":"DE",
   "united kingdom":"GB","uk":"GB","japan":"JP","australia":"AU"
+};
+const cityAliases: Record<string,string> = {
+  "porto de galinhas":"Ipojuca",
+  "porto de galinhas, ipojuca":"Ipojuca",
 };
 const brazilStates: Record<string,string> = {
   "AC":"Acre","AL":"Alagoas","AP":"Amapá","AM":"Amazonas","BA":"Bahia","CE":"Ceará",
@@ -54,7 +58,8 @@ export default {
       const processed: Array<{city:string;state:string|null;country:string;precision:string;updated:number}> = [];
       const skipped: Array<{city:string;reason:string}> = [];
       for (const group of [...groups.values()].slice(0, 6)) {
-        const queryCity = group.city.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+        const queryCity = cityAliases[normalize(group.city)] || group.city.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+        const usedMunicipalityAlias = normalize(queryCity) !== normalize(group.city);
         const geoUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
         geoUrl.search = new URLSearchParams({ name: queryCity, count: "10", language: "en", format: "json" }).toString();
         let geoData: any = null;
@@ -97,7 +102,7 @@ export default {
         const { data: updatedRows, error: updateError } = await admin.from("resorts").update({
           latitude: exact.latitude,
           longitude: exact.longitude,
-          geo_precision: "city_center",
+          geo_precision: usedMunicipalityAlias ? "municipality_center" : "city_center",
           geo_source: "open-meteo-geocoding",
           geo_status: "verified",
           geo_attempted_at: new Date().toISOString(),
@@ -106,7 +111,7 @@ export default {
         if (updateError) throw updateError;
         processed.push({
           city: group.city, state: group.state, country: group.country,
-          precision: "city_center", updated: (updatedRows || []).length,
+          precision: usedMunicipalityAlias ? "municipality_center" : "city_center", updated: (updatedRows || []).length,
         });
         await wait(250);
       }
