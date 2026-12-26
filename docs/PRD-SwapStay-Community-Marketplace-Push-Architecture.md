@@ -406,16 +406,16 @@ Alertas sugeridos:
 - [x] Inspecionado worker atual v9 e modelo de subscriptions.
 - [x] Confirmado que o transporte atual é Web Push/VAPID, não FCM/APNs nativo.
 - [x] Criada tabela de auditoria por tentativa/dispositivo `push_delivery_attempts`, com RLS e acesso exclusivo ao backend.
-- [ ] Adaptar worker para gravar cada tentativa e não marcar sucesso global em caso de sucesso parcial.
-- [ ] Implementar fila durável, retry com backoff, DLQ e reprocessamento.
-- [ ] Aplicar quiet hours por timezone sem descartar jobs.
+- [x] Adaptar worker para gravar tentativas por dispositivo e tratar sucesso parcial.
+- [x] Implementar fila durável PGMQ, Cron, retry exponencial e DLQ para falhas operacionais repetidas.
+- [x] Aplicar quiet hours por timezone com reagendamento da mensagem.
 
 ### Fase B — Web Push
 - [ ] Revisar unique constraint e RLS de `push_subscriptions`.
-- [ ] Atualizar worker para usar `push_delivery_attempts`.
-- [ ] Corrigir service worker e registro/renovação de subscription.
+- [x] Atualizar worker para usar `push_delivery_attempts`.
+- [ ] Corrigir/validar Service Worker e registro/renovação de subscription em navegadores reais.
 - [ ] Implementar tracking de abertura por endpoint autenticado/assinado.
-- [ ] Testar Chrome desktop, Android Chrome e Safari/iOS instalado, conforme suporte.
+- [ ] Testar entrega real em Chrome desktop, Android Chrome e Safari/iOS instalado, conforme suporte.
 
 ### Fase C — mobile nativo e multicanal
 - [ ] Decidir stack mobile (Capacitor/React Native/nativo) antes de ativar FCM/APNs.
@@ -426,7 +426,7 @@ Alertas sugeridos:
 - [ ] E2E em aparelhos reais e ambientes sandbox/production.
 
 ### Critérios de aceite
-1. Repetir o mesmo evento não duplica alertas.
+1. Reprocessamento ignora dispositivos já registrados como aceitos; como a entrega ao provedor e a gravação no banco são operações externas, uma queda exatamente entre ambas ainda pode gerar duplicidade rara (sem garantia matemática de exactly-once).
 2. Falha de um dispositivo não impede envio aos demais.
 3. 404/410 remove token inválido e gera evento auditável.
 4. 429/5xx agenda retry; falha permanente não entra em loop.
@@ -444,3 +444,12 @@ Alertas sugeridos:
 - E-mail permanece dependente de provedor e autenticação do domínio.
 - O deploy do frontend Cloudflare e teste E2E autenticado devem ser verificados separadamente.
 - O prazo mínimo de 7 dias deve ser validado juridicamente em relação ao produto e ao contrato de cada empreendimento.
+
+
+## Estado de implementação — 26/12/2026 (atualização)
+- `pgmq` habilitado; filas `swapstay_push_dispatch` e `swapstay_push_dlq` ativas.
+- Trigger de notificação enfileira no Postgres; Cron executa o consumidor a cada minuto via Vault.
+- `push-dispatch` v11 ACTIVE com ledger por dispositivo, retry exponencial, remoção de subscriptions 404/410, quiet hours e dead-letter após falhas operacionais repetidas.
+- Testes de trigger/fila, caminho sem subscription, invocação HTTP do worker e DLQ foram realizados sem enviar push real.
+- A semântica é at-least-once com deduplicação por tentativa registrada; não existe exactly-once absoluto entre gateway externo e banco.
+- Entrega real, confirmação de abertura, FCM/APNs nativos e provedor de e-mail seguem pendentes.
