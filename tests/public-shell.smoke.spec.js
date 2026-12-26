@@ -107,7 +107,8 @@ test('Brazil vacation club directory and five-region resort highlights are visib
   await expect(page.locator('.home-destinations .home-destination')).toHaveCount(5, { timeout: 20000 });
   await page.locator('[data-page="clubs"]').first().click();
   await expect(page.getByRole('heading', { name: 'Clubes de férias e redes de intercâmbio' })).toBeVisible({ timeout: 20000 });
-  expect(await page.locator('.ss-vacation-club-card').count()).toBeGreaterThan(0);
+  expect(await page.locator('.ss-vacation-club-card').count()).toBeGreaterThanOrEqual(10);
+  expect(await page.locator('.ss-vacation-club-resorts').count()).toBeGreaterThan(0);
   await expect(page.locator('.ss-exchange-links a')).toHaveCount(2);
   expect(await page.locator('.ss-affiliated-resort').count()).toBeGreaterThan(0);
   await page.locator('#ssAffiliatedResortSearch').fill('DJ60');
