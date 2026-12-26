@@ -3426,5 +3426,36 @@ aiUpdate();
  #swapAiPanel #swapAiStage .luma-orbit{bottom:78px!important}
 }
 </style>
+
+<style id="luma-safe-hand-framing-v3">
+/* Margem de segurança ao redor da silhueta: não encostar braços/mãos nas bordas. */
+#swapAiPanel #swapAiStage{
+ flex:0 0 292px!important;width:292px!important;min-width:292px!important;
+ overflow:hidden!important;position:relative!important;
+}
+#swapAiPanel #swapAiStage .luma-orbit{
+ position:absolute!important;inset:12px 18px 92px!important;
+ width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ overflow:visible!important;padding:0!important;
+}
+#swapAiPanel #swapAiStage .luma-orbit>img{
+ display:block!important;position:relative!important;inset:auto!important;
+ width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;
+ object-fit:contain!important;object-position:center center!important;
+ transform:none!important;margin:0 auto!important;
+}
+#swapAiPanel #swapAiStage .luma-caption{z-index:8!important;bottom:10px!important;left:12px!important;right:12px!important}
+@media(max-width:760px){
+ #swapAiPanel #swapAiStage{flex:0 0 258px!important;width:100%!important;min-width:0!important;height:258px!important;min-height:258px!important;max-height:258px!important}
+ #swapAiPanel #swapAiStage .luma-orbit{inset:10px 22px 86px!important;width:auto!important;height:auto!important}
+ #swapAiPanel #swapAiStage .luma-orbit>img{width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center center!important;transform:none!important}
+ #swapAiPanel #swapAiStage .luma-caption{left:auto!important;right:10px!important;bottom:9px!important;width:min(55%,220px)!important}
+}
+@media(max-width:420px){
+ #swapAiPanel #swapAiStage{flex-basis:246px!important;height:246px!important;min-height:246px!important;max-height:246px!important}
+ #swapAiPanel #swapAiStage .luma-orbit{inset:9px 20px 82px!important}
+}
+</style>
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
