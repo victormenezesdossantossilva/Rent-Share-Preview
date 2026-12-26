@@ -857,6 +857,17 @@ html{scroll-padding-top:76px;scroll-behavior:smooth}
 @media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
  .top,.bottom{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 }
+</style><style id="luma-seamless-background">
+/* Remove o retângulo claro da fotografia sem trocar a arte original da Luma. */
+#swapAiPanel #swapAiStage{background:radial-gradient(ellipse at 50% 28%,#2b4d7d 0,#142d54 55%,#091a35 100%)!important}
+#swapAiPanel #swapAiStage .luma-orbit{background:transparent!important;isolation:isolate!important}
+#swapAiPanel #swapAiStage .luma-orbit img{background:transparent!important;mix-blend-mode:normal!important}
+#swapAiPanel #swapAiStage:not(.luma-bg-removed) .luma-orbit img{opacity:0!important}
+#swapAiPanel #swapAiStage.luma-bg-removed .luma-orbit img{opacity:1!important}
+#swapAiPanel #swapAiStage.luma-bg-removed-fallback .luma-orbit img{opacity:1!important;mix-blend-mode:multiply!important}
+@media(max-width:760px){
+ #swapAiPanel #swapAiStage{background:radial-gradient(ellipse at 50% 28%,#2b4d7d 0,#142d54 55%,#091a35 100%)!important}
+}
 </style><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(error=>console.warn('SwapStay: falha ao registrar service worker.',error));});}</script><style id="luma-static-portrait-fix">
 /* Luma: retrato único e completo. Sem projeções, recortes, poses ou movimento. */
 #swapAiStage{overflow:hidden!important}
@@ -2918,6 +2929,51 @@ const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiL
 const aiPanel=document.createElement('section');aiPanel.id='swapAiPanel';aiPanel.innerHTML='<aside id="swapAiStage" aria-label="Luma, sua concierge de viagens"><div class="luma-orbit"><img src="assets/luma/luma-full-clean.webp" alt="Luma, concierge virtual da SwapStay"></div><div class="luma-caption"><strong>Luma</strong><span>Sua concierge inteligente de viagens</span><div class="luma-status">Online para ajudar</div></div></aside><div class="swap-ai-chat"><header id="swapAiHeader"><div class="mark"><img src="assets/luma/luma-main.webp" alt="Luma"></div><div class="copy"><strong>Luma</strong><small></small></div><button type="button" id="swapAiClose" aria-label="Close">×</button></header><div id="swapAiTools"><span class="small muted">✦ Luma · SwapStay</span><div class="ai-tool-actions"><button type="button" id="swapAiNew"></button><button type="button" id="swapAiEnd">Finalizar</button></div></div><div id="swapAiMessages" aria-live="polite"></div><form id="swapAiComposer"><textarea id="swapAiInput" rows="1" maxlength="2000"></textarea><div class="compose"><small>Não compartilhe senhas ou dados de pagamento.</small><button type="button" id="swapAiVoice" title="Ouvir respostas" aria-pressed="false">🔊</button><button type="button" id="swapAiMic" class="swap-ai-record" title="Toque para falar com a Luma" aria-label="Gravar mensagem de voz" aria-pressed="false"><span class="swap-ai-record-icon" aria-hidden="true">🎙</span><span class="swap-ai-record-label">Falar</span></button><button id="swapAiSend" type="submit"></button></div></form></div>';document.body.appendChild(aiPanel);
 // Estados visuais reais da Luma: poses individuais recortadas do pacote aprovado.
 const lumaPortrait=aiPanel.querySelector('#swapAiStage .luma-orbit img');
+const lumaBackdropProcessor=()=>{
+ if(!lumaPortrait||lumaPortrait.dataset.backgroundProcessed==='1'||!lumaPortrait.naturalWidth)return;
+ lumaPortrait.dataset.backgroundProcessed='1';
+ try{
+  const w=lumaPortrait.naturalWidth,h=lumaPortrait.naturalHeight;
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Canvas indisponível');
+  ctx.drawImage(lumaPortrait,0,0,w,h);
+  const frame=ctx.getImageData(0,0,w,h),px=frame.data;
+  const corners=[[2,2],[w-3,2],[2,h-3],[w-3,h-3]];
+  let br=0,bg=0,bb=0;
+  for(const [x,y] of corners){const k=(y*w+x)*4;br+=px[k];bg+=px[k+1];bb+=px[k+2]}
+  br/=corners.length;bg/=corners.length;bb/=corners.length;
+  const size=w*h,seen=new Uint8Array(size),queue=new Int32Array(size);
+  let head=0,tail=0;
+  const nearBackground=(i,limit)=>{
+   const k=i*4,dr=px[k]-br,dg=px[k+1]-bg,db=px[k+2]-bb;
+   return Math.sqrt(dr*dr+dg*dg+db*db)<=limit;
+  };
+  const add=(i)=>{if(i>=0&&i<size&&!seen[i]&&nearBackground(i,58)){seen[i]=1;queue[tail++]=i}};
+  for(let x=0;x<w;x++){add(x);add((h-1)*w+x)}
+  for(let y=0;y<h;y++){add(y*w);add(y*w+w-1)}
+  while(head<tail){
+   const i=queue[head++],x=i%w;
+   if(x>0)add(i-1);if(x<w-1)add(i+1);if(i>=w)add(i-w);if(i<size-w)add(i+w);
+  }
+  for(let i=0;i<size;i++){
+   const k=i*4;
+   if(seen[i]){px[k+3]=0;continue}
+   if((i%w>0&&seen[i-1])||(i%w<w-1&&seen[i+1])||(i>=w&&seen[i-w])||(i<size-w&&seen[i+w])){
+    const dr=px[k]-br,dg=px[k+1]-bg,db=px[k+2]-bb;
+    const distance=Math.sqrt(dr*dr+dg*dg+db*db);
+    if(distance<105)px[k+3]=Math.min(px[k+3],Math.round(Math.max(0,(distance-38)/67)*255));
+   }
+  }
+  ctx.putImageData(frame,0,0);
+  lumaPortrait.src=canvas.toDataURL('image/png');
+  $('swapAiStage')?.classList.add('luma-bg-removed');
+ }catch(error){
+  console.warn('Não foi possível remover o fundo da imagem da Luma:',error);
+  $('swapAiStage')?.classList.add('luma-bg-removed-fallback');
+ }
+};
+lumaPortrait?.addEventListener('load',lumaBackdropProcessor,{once:true});
+if(lumaPortrait?.complete)lumaBackdropProcessor();
 const lumaDefaultPortrait='assets/luma/luma-main.webp';
 // Cada estado usa uma expressão/gesto próprio do pacote visual aprovado da Luma.
 // Luma estática: uma única arte completa, sem troca de poses.
