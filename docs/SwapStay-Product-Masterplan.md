@@ -159,3 +159,7 @@ Eventos a medir sem conteúdo privado: onboarding concluído, preferência salva
 - Central de Notificações ganhou ação “Ver oferta”.
 - Interface ainda depende de confirmação de publicação no Cloudflare.
 - E-mail de alertas permanece planejado, não ativo.
+
+
+## Especificação funcional e técnica detalhada
+Consulte também o PRD completo em [docs/PRD-SwapStay-Platform-Evolution.md](./PRD-SwapStay-Platform-Evolution.md), com arquitetura lógica, regras de negócio, fluxos, critérios de aceite, segurança, conformidade, dependências e roadmap.
