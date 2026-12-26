@@ -1283,7 +1283,8 @@ button:disabled{cursor:not-allowed!important}
  #app .modal { max-height:calc(100dvh - 12px)!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch; }
 }
 </style>
-\n<style id="swapstay-mobile-full-navigation-v2">
+
+<style id="swapstay-mobile-full-navigation-v2">
 html.ss-menu-open,body.ss-menu-open{overflow:hidden!important;overscroll-behavior:none!important}
 body.ss-menu-open{position:fixed!important;touch-action:none!important}
 .ss-mobile-menu-backdrop{touch-action:none!important;overscroll-behavior:none!important}
@@ -1321,7 +1322,8 @@ body.ss-menu-open{position:fixed!important;touch-action:none!important}
  .ss-mobile-menu-modal{width:min(470px,calc(100vw - 32px))!important;max-height:min(82dvh,760px)!important;padding:22px!important;border-radius:22px!important}
  .ss-mobile-menu-content{flex:1}
 }
-</style>\n<style id="swapstay-accessibility-polish-v1">
+</style>
+<style id="swapstay-accessibility-polish-v1">
 :where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:3px solid rgba(89,101,232,.58)!important;outline-offset:2px!important}
 button,a{-webkit-tap-highlight-color:transparent}
 button:disabled,[aria-disabled="true"]{cursor:not-allowed}
@@ -4936,7 +4938,7 @@ aiUpdate();
   const fields=[];
   document.querySelectorAll('#main input,#main textarea,#main select').forEach(el=>{
    if(!safeField(el))return;
-   const key=el.id?'#'+el.id:el.name?'[name="'+el.name.replace(/["\\]/g,'\\</body></html>')+'"]':null;
+   const key=el.id?'#'+el.id:el.name?'[name="'+String(el.name).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"]':null;
    if(!key)return;
    const type=(el.type||'').toLowerCase();
    fields.push({key,type,value:(type==='checkbox'||type==='radio')?!!el.checked:el.value});
