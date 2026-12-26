@@ -130,3 +130,13 @@ Também há alertas informativos de tabelas com RLS sem policies e aviso de prot
 - A ingestão usa `luma_knowledge_documents`; o teste de recuperação por `luma_search_knowledge` retornou documentos recém-publicados de Caio Calfat, Airbnb e Wyndham. Nenhuma informação pessoal foi usada.
 - A autonomia pode incorporar conhecimento público de baixo risco; alterações de código, políticas, permissões, dados privados, mensagens, reservas, pagamentos ou ações em nome de membros continuam fora do escopo automático e exigem autorização.
 - O scheduler de avaliação comportamental baseado em Gemini permanece separado no intervalo anterior; este novo ciclo de pesquisa web roda independentemente dele.
+
+
+## Visibilidade global dos SwapStay Clubs — atualização
+- Commit frontend: `b3f0a5ded13df21f54d2e65e1e426220c838b0da`.
+- Atalho permanente **Clubs** inserido no cabeçalho global, visível em todas as rotas do shell autenticado, com adaptação responsiva.
+- Home/Feed exibe boas-vindas aos Clubs para visitante e para usuário autenticado que ainda não participa de nenhum clube.
+- A verificação de participação consulta apenas `swapstay_club_members`; falha de consulta mantém o destaque visível (fail-open), nunca oculta Clubs por erro.
+- Rota `clubs` agora abre diretamente a experiência de comunidades em `community()`; corrige o destino anterior que tentava rolar até um painel inexistente na Home.
+- A tela de comunidade consulta o catálogo `swapstay_clubs` ativo sem depender de consentimento de personalização da Luma nem de flags de perfil. Personalização continua opcional e separada da descoberta pública.
+- Testes estáticos de código confirmaram atalho global, banner, comportamento fail-open, rota e consulta do catálogo. Não foi executado teste visual/browser autenticado nem confirmado deploy Cloudflare.
