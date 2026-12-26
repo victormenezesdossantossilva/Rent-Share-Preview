@@ -37,20 +37,52 @@ for (const viewport of [
   });
 }
 
-test('hotel discovery is public, responsive and Travelpayouts Drive loads from the global head', async ({ page }) => {
+test('travel services page exposes the current Brazil hotel search and validates dates', async ({ page }) => {
   await page.route('https://tp-em.com/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.__tp_smoke_loaded = true;' }));
   const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   expect(response?.status()).toBeLessThan(400);
   await expect.poll(() => page.evaluate(() => window.__tp_smoke_loaded)).toBe(true);
   expect(await page.locator('head script[nowprocket][data-cmp-ab="2"]').count()).toBe(1);
   await page.locator('[data-page="stays"]').first().click();
-  await expect(page.getByRole('heading', { name: /O mundo está esperando por você/i })).toBeVisible();
-  await expect(page.locator('#staysSearchForm')).toBeVisible();
-  await expect(page.locator('#staysDestination')).toBeVisible();
-  await expect(page.locator('#staysPartnerStatus')).toContainText(/instalado no cabeçalho/i);
-  await page.locator('#staysDestination').fill('Gramado');
-  await page.locator('#staysCheckin').fill('2027-01-10');
-  await page.locator('#staysCheckout').fill('2027-01-09');
-  await page.locator('#staysSearchForm button[type="submit"]').click();
-  await expect(page.locator('#staysFormFeedback')).toContainText(/check-out precisa ser depois/i);
+  await expect(page.getByRole('heading', { name: /Planeje cada etapa da sua viagem/i })).toBeVisible();
+  const hotelForm = page.locator('#ss-br-hotel-search');
+  await expect(hotelForm).toBeVisible();
+  await expect(hotelForm.locator('[name="destination"]')).toBeVisible();
+  await expect(hotelForm.locator('small')).toContainText(/SwapStay ainda não exibe inventário nem tarifas próprias/i);
+  await hotelForm.locator('[name="destination"]').fill('Gramado');
+  await hotelForm.locator('[name="checkin"]').fill('2027-01-10');
+  await hotelForm.locator('[name="checkout"]').fill('2027-01-09');
+  await hotelForm.locator('button[type="submit"]').click();
+  await expect(page.locator('body')).toContainText(/check-out precisa ser depois/i);
+});
+
+test('Club travel preference categories are searchable and filterable for guests', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.locator('[data-page="clubs"]').first().click();
+  const search = page.locator('#clubCategorySearch');
+  await expect(search).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('button[data-club-category="praia-e-sol"]')).toBeVisible();
+  const cards = page.locator('.swap-club-card');
+  const initialCount = await cards.count();
+  expect(initialCount).toBeGreaterThan(0);
+  await search.fill('praia');
+  await expect.poll(() => page.locator('.swap-club-card:not([hidden])').count()).toBeGreaterThan(0);
+  expect(await page.locator('.swap-club-card:not([hidden])').count()).toBeLessThan(initialCount);
+  await page.locator('#clubCategoryClear').click();
+  await expect.poll(() => page.locator('.swap-club-card:not([hidden])').count()).toBe(initialCount);
+});
+
+test('Luma shows a retry action when the visitor AI endpoint is temporarily unavailable', async ({ page }) => {
+  await page.route('**/functions/v1/swapstay-luma-visitor', route => route.fulfill({
+    status: 503,
+    contentType: 'application/json',
+    body: JSON.stringify({ error: 'A proteção da conversa está temporariamente indisponível.' }),
+  }));
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  const launcher = page.locator('#swapAiLauncher');
+  await expect(launcher).toBeVisible({ timeout: 15000 });
+  await launcher.click();
+  await page.locator('#swapAiInput').fill('Oi, Luma');
+  await page.locator('#swapAiComposer button[type="submit"]').click();
+  await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible({ timeout: 15000 });
 });
