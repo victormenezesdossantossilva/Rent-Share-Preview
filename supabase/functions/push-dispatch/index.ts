@@ -202,7 +202,7 @@ async function processNotification(notificationId: string, queueMessageId: numbe
     }
 
     const { data: subs, error: subsError } = await admin.from("push_subscriptions")
-      .select("id,endpoint,p256dh,auth").eq("user_id", notification.user_id);
+      .select("id,endpoint,p256dh,auth,device_id").eq("user_id", notification.user_id);
     if (subsError) throw subsError;
     if (!subs?.length) {
       await admin.from("notifications").update({ push_skipped_at: new Date().toISOString(), push_claimed_at: null }).eq("id", notificationId);
@@ -291,6 +291,13 @@ async function processNotification(notificationId: string, queueMessageId: numbe
         const safeMessage = classified.message.replaceAll(sub.endpoint, "[endpoint-redacted]");
         if (classified.status === "invalid_subscription") {
           await admin.from("push_subscriptions").delete().eq("id", sub.id);
+          if (sub.device_id) {
+            await admin.from("push_device_states").update({
+              registration_state: "unregistered",
+              last_error_code: classified.code,
+              updated_at: new Date().toISOString(),
+            }).eq("user_id", notification.user_id).eq("device_id", sub.device_id);
+          }
           await recordPushEvent(notificationId, notification.user_id, sub.id, "invalid_token", { code: classified.code, http_status: classified.http });
         }
         const finalStatus = classified.status === "retry" && nextAttempt >= MAX_DEVICE_ATTEMPTS
