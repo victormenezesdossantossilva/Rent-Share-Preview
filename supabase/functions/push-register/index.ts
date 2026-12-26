@@ -18,15 +18,14 @@ const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, service, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
 
-  const authorization = req.headers.get("Authorization") || "";
-  const jwt = authorization.replace(/^Bearer\s+/i, "");
+  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!jwt) return reply({ error: "authentication_required" }, 401);
-
   const caller = createClient(url, anon, {
     global: { headers: { Authorization: `Bearer ${jwt}` } },
     auth: { persistSession: false, autoRefreshToken: false },
@@ -35,13 +34,37 @@ Deno.serve(async (req) => {
   if (authError || !auth.user) return reply({ error: "invalid_session" }, 401);
 
   const body = await req.json().catch(() => null);
-  if (!body || body.provider !== "webpush") {
-    return reply({ error: "unsupported_provider" }, 400);
+  if (!body || body.provider !== "webpush" || body.platform !== "web") {
+    return reply({ error: "unsupported_provider_or_platform" }, 400);
+  }
+  const deviceId = String(body.device_id || "");
+  if (!uuid.test(deviceId)) return reply({ error: "invalid_device_id" }, 400);
+
+  const permission = body.permission_state || "unknown";
+  if (!["granted", "denied", "default", "unknown"].includes(permission)) {
+    return reply({ error: "invalid_permission_state" }, 400);
   }
 
-  const permission = body.permission_state || "granted";
+  const deviceState = {
+    user_id: auth.user.id,
+    device_id: deviceId,
+    provider: "webpush",
+    platform: "web",
+    permission_state: permission,
+    registration_state: permission === "denied" ? "blocked" : "pending",
+    last_error_code: null,
+    last_seen_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+  const { error: stateError } = await admin.from("push_device_states")
+    .upsert(deviceState, { onConflict: "user_id,device_id" });
+  if (stateError) {
+    console.error("push_device_state_write_failed", { user_id: auth.user.id, code: stateError.code });
+    return reply({ error: "device_state_write_failed" }, 503);
+  }
+
   if (permission !== "granted") {
-    return reply({ registered: false, permission_state: permission }, 200);
+    return reply({ registered: false, permission_state: permission, registration_state: deviceState.registration_state });
   }
 
   const sub = body.subscription;
@@ -49,16 +72,25 @@ Deno.serve(async (req) => {
   const p256dh = typeof sub?.keys?.p256dh === "string" ? sub.keys.p256dh : "";
   const authKey = typeof sub?.keys?.auth === "string" ? sub.keys.auth : "";
   let parsed: URL;
-  try { parsed = new URL(endpoint); } catch { return reply({ error: "invalid_endpoint" }, 400); }
+  try { parsed = new URL(endpoint); } catch {
+    await admin.from("push_device_states").update({
+      registration_state: "failed", last_error_code: "invalid_endpoint", updated_at: new Date().toISOString(),
+    }).eq("user_id", auth.user.id).eq("device_id", deviceId);
+    return reply({ error: "invalid_endpoint" }, 400);
+  }
 
   if (parsed.protocol !== "https:" || endpoint.length > 4096 ||
       p256dh.length < 16 || p256dh.length > 512 ||
       authKey.length < 8 || authKey.length > 256) {
+    await admin.from("push_device_states").update({
+      registration_state: "failed", last_error_code: "invalid_subscription", updated_at: new Date().toISOString(),
+    }).eq("user_id", auth.user.id).eq("device_id", deviceId);
     return reply({ error: "invalid_subscription" }, 400);
   }
 
   const { data, error } = await admin.from("push_subscriptions").upsert({
     user_id: auth.user.id,
+    device_id: deviceId,
     endpoint,
     p256dh,
     auth: authKey,
@@ -67,12 +99,32 @@ Deno.serve(async (req) => {
   }, { onConflict: "endpoint" }).select("id").single();
 
   if (error) {
+    await admin.from("push_device_states").update({
+      registration_state: "failed", last_error_code: "backend_write_failed", updated_at: new Date().toISOString(),
+    }).eq("user_id", auth.user.id).eq("device_id", deviceId);
     console.error("push_register_failed", {
       user_id: auth.user.id,
       code: error.code,
       message: error.message?.slice(0, 180),
     });
     return reply({ error: "registration_failed", code: error.code }, 503);
+  }
+
+  // Replace stale endpoint for this same browser installation only after the new one is saved.
+  await admin.from("push_subscriptions").delete()
+    .eq("user_id", auth.user.id)
+    .eq("device_id", deviceId)
+    .neq("endpoint", endpoint);
+
+  const { error: activeError } = await admin.from("push_device_states").update({
+    registration_state: "active",
+    permission_state: "granted",
+    last_error_code: null,
+    updated_at: new Date().toISOString(),
+  }).eq("user_id", auth.user.id).eq("device_id", deviceId);
+  if (activeError) {
+    console.error("push_device_state_activate_failed", { user_id: auth.user.id, code: activeError.code });
+    return reply({ error: "device_state_update_failed" }, 503);
   }
 
   return reply({ registered: true, subscription_id: data.id });
