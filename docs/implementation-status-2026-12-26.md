@@ -179,3 +179,11 @@ Também há alertas informativos de tabelas com RLS sem policies e aviso de prot
 - Helpers privilegiados ficam em `app_private`; wrappers públicos são SECURITY INVOKER. Security Advisor deixou de reportar os dois novos RPCs como SECURITY DEFINER expostos. Os avisos anteriores do projeto continuam existentes e não foram alterados.
 - Migration espelhada em `supabase/migrations/20261226193000_clubs_map_and_reciprocal_exchange_match.sql`; fonte da Edge Function versionada em `supabase/functions/swapstay-geocode-destinations/index.ts`.
 - Parser dos 7 scripts inline passou após as alterações. Ainda falta teste E2E com duas contas e semanas de teste autorizadas, smoke test visual desktop/mobile e confirmação do deploy Cloudflare Pages.
+
+
+## Complemento — Flash Swaps públicos para visitantes (26/12/2026)
+- Criado RPC `swapstay_public_flash_swaps` com payload sanitizado: apenas dados de anúncio ativo e semana disponível (tipo, título, preço quando aluguel, resort, cidade, datas e capa). Não retorna proprietário, perfil, reserva ou proposta.
+- A rota Clubs agora carrega esse RPC também para visitantes; membros continuam usando o RPC autenticado existente.
+- Teste SQL do RPC público retornou o anúncio ativo Porto Alto Resort, em Porto de Galinhas–PE, de 24/02/2027 a 03/03/2027, com foto de capa cadastrada. O preço é nulo porque é uma oferta de troca.
+- Migration espelhada em `supabase/migrations/20261226196000_public_sanitized_flash_swaps_for_visitor_clubs.sql`.
+- Os três RPCs públicos novos/atualizados (mapa, Flash Swaps e wrapper de match autenticado) estão como SECURITY INVOKER; o Security Advisor não reporta novos avisos de SECURITY DEFINER exposto.
