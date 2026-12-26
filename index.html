@@ -1865,9 +1865,18 @@ async function onboardingPage(){
  const form=$('onboardingForm'),role=$('onboardRole'),host=$('onboardHostFields');
  role.addEventListener('change',()=>host.classList.toggle('hidden',role.value==='traveler'));
  const cpfField=$('onboardCpf');
- const formatCpf=value=>{const d=String(value||'').replace(/\\D/g,'').slice(0,11);return d.replace(/^(\\d{3})(\\d)/,'$1.$2').replace(/^(\\d{3}\\.\\d{3})(\\d)/,'$1.$2').replace(/(\\d{3})(\\d{1,2})$/,'$1-$2');};
- cpfField.addEventListener('input',()=>{const before=cpfField.value.length;const pos=cpfField.selectionStart||before;const digitsBefore=cpfField.value.slice(0,pos).replace(/\\D/g,'').length;cpfField.value=formatCpf(cpfField.value);let next=0,count=0;while(next<cpfField.value.length&&count<digitsBefore){if(/\\d/.test(cpfField.value[next]))count++;next++;}cpfField.setSelectionRange(next,next);});
+ const onlyCpfDigits=value=>String(value||'').replace(/\D/g,'').slice(0,11);
+ const formatCpf=value=>{const d=onlyCpfDigits(value);return d.replace(/^(\d{3})(\d)/,'$1.$2').replace(/^(\d{3}\.\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');};
+ cpfField.addEventListener('input',()=>{
+  const pos=cpfField.selectionStart||cpfField.value.length;
+  const digitsBefore=onlyCpfDigits(cpfField.value.slice(0,pos)).length;
+  cpfField.value=formatCpf(cpfField.value);
+  let next=0,count=0;
+  while(next<cpfField.value.length&&count<digitsBefore){if(/\d/.test(cpfField.value[next]))count++;next++;}
+  cpfField.setSelectionRange(next,next);
+ });
  cpfField.addEventListener('blur',()=>{cpfField.value=formatCpf(cpfField.value);});
+
 
  const locate=$('onboardUseLocation');
  locate?.addEventListener('click',()=>{
@@ -1876,28 +1885,63 @@ async function onboardingPage(){
   navigator.geolocation.getCurrentPosition(pos=>{$('onboardLat').value=pos.coords.latitude.toFixed(6);$('onboardLng').value=pos.coords.longitude.toFixed(6);locate.disabled=false;locate.textContent='Localização preenchida';},error=>{toast(error.code===1?'Permita o acesso à localização no navegador.':'Não foi possível obter sua localização.');locate.disabled=false;locate.textContent='Usar localização deste dispositivo';},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
  });
  form.addEventListener('submit',async e=>{
-  e.preventDefault();const b=$('onboardSubmit'),fail=m=>$('onboardError').textContent=m,wantsHost=role.value!=='traveler';
+  e.preventDefault();
+  const b=$('onboardSubmit'),fail=m=>$('onboardError').textContent=m,wantsHost=role.value!=='traveler';
   if(b.disabled)return;
   if(wantsHost&&['onboardPropertyTitle','onboardAddress','onboardCity'].some(id=>!$(id).value.trim())){fail('Preencha nome, endereço e cidade da propriedade.');return;}
   const files=[...($('onboardPhotos').files||[])];
   if((wantsHost&&files.length<1)||files.length>8||files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>8*1024*1024)){fail('Envie até 8 imagens JPG, PNG ou WebP de no máximo 8 MB.');return;}
   const lat=$('onboardLat')?.value.trim(),lng=$('onboardLng')?.value.trim();
   if(wantsHost&&((lat&&!lng)||(!lat&&lng))){fail('Informe latitude e longitude juntas.');return;}
-  b.disabled=true;b.textContent='Protegendo seus dados…';fail('');
+  const cpfDigits=onlyCpfDigits($('onboardCpf').value);
+  if(cpfDigits.length!==11){fail('Digite os 11 números do CPF.');$('onboardCpf').focus();return;}
+  b.disabled=true;b.textContent='Concluindo seu cadastro…';fail('');
   try{
-   const cpfDigits=$('onboardCpf').value.replace(/\\D/g,'');if(cpfDigits.length!==11){fail('Digite os 11 números do CPF.');$('onboardCpf').focus();return;}const identity=await sb.rpc('register_my_cpf',{p_cpf:cpfDigits});if(identity.error)throw identity.error;
+   const sessionResult=await sb.auth.getSession();
+   if(sessionResult.error)throw sessionResult.error;
+   const activeUser=sessionResult.data.session?.user;
+   if(!activeUser){throw new Error('Sua sessão expirou. Entre novamente para concluir o cadastro.');}
+   user=activeUser;
+   const identity=await sb.rpc('register_my_cpf',{p_cpf:cpfDigits});
+   if(identity.error)throw identity.error;
+   if(identity.data!==true)throw new Error('Não foi possível confirmar o CPF. Tente novamente.');
    const roles=role.value==='both'?['traveler','host']:[role.value];
-   const roleSave=await sb.rpc('set_my_account_roles',{p_roles:roles});if(roleSave.error)throw roleSave.error;
+   const roleSave=await sb.rpc('set_my_account_roles',{p_roles:roles});
+   if(roleSave.error)throw roleSave.error;
+   if(roleSave.data!==true)throw new Error('Não foi possível salvar o tipo da sua conta. Tente novamente.');
    if(wantsHost){
     const urls=[];
-    for(const file of files){const safe=file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g,'-').slice(-80),path=user.id+'/host-properties/'+crypto.randomUUID()+'-'+safe;const up=await sb.storage.from('listing-images').upload(path,file,{cacheControl:'31536000',upsert:false,contentType:file.type});if(up.error)throw up.error;urls.push(sb.storage.from('listing-images').getPublicUrl(path).data.publicUrl);}
+    for(const file of files){
+     const safe=file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g,'-').slice(-80);
+     const path=user.id+'/host-properties/'+crypto.randomUUID()+'-'+safe;
+     const up=await sb.storage.from('listing-images').upload(path,file,{cacheControl:'31536000',upsert:false,contentType:file.type});
+     if(up.error)throw up.error;
+     urls.push(sb.storage.from('listing-images').getPublicUrl(path).data.publicUrl);
+    }
     const prop=await sb.from('host_properties').insert({owner_id:user.id,property_type:$('onboardPropertyType').value,title:$('onboardPropertyTitle').value.trim(),description:$('onboardPropertyDescription').value.trim()||null,address:$('onboardAddress').value.trim(),city:$('onboardCity').value.trim(),state:$('onboardState').value.trim()||null,country:$('onboardCountry').value.trim(),latitude:lat?Number(lat):null,longitude:lng?Number(lng):null,resort_id:$('onboardResort')?.value||null,photo_urls:urls,publication_status:'published'});
     if(prop.error)throw prop.error;
    }
-   const done=await sb.rpc('complete_my_onboarding',{p_roles:roles});if(done.error)throw done.error;
-   await loadBase();await initNotificationRealtime();toast(wantsHost?'Cadastro concluído. Sua propriedade já está publicada no Explorar.':'Cadastro concluído. Bem-vindo ao SwapStay!');await go('home');
-  }catch(error){console.error('Onboarding SwapStay',error);const m=error?.message||'Não foi possível concluir.';fail(m.includes('cpf_invalid')?'CPF inválido. Confira os números.':m.includes('cpf_already_registered')?'Este CPF já está vinculado a outra conta. Entre na conta em que ele foi cadastrado.':m.includes('cpf_service_unavailable')?'Não foi possível validar o CPF agora. Tente novamente em instantes.':m.includes('permission denied')?'Não foi possível concluir seu cadastro. Atualize a página e tente novamente.':m);}
-  finally{b.disabled=false;b.textContent='Concluir cadastro';}
+   const done=await sb.rpc('complete_my_onboarding',{p_roles:roles});
+   if(done.error)throw done.error;
+   if(done.data!==true)throw new Error('O cadastro não foi confirmado. Tente novamente.');
+   const freshProfile=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at,account_roles,onboarding_completed').eq('id',user.id).single();
+   if(freshProfile.error)throw freshProfile.error;
+   profile=freshProfile.data;
+   try{await loadBase();}catch(dataError){console.warn('Cadastro concluído; atualização de dados secundários pendente:',dataError);}
+   try{await initNotificationRealtime();}catch(notificationError){console.warn('Cadastro concluído; notificações serão carregadas depois:',notificationError);}
+   toast(wantsHost?'Cadastro concluído! Sua propriedade foi enviada para publicação.':'Cadastro concluído! Bem-vindo ao SwapStay.');
+   await go('home');
+  }catch(error){
+   console.error('Onboarding SwapStay:',error);
+   const code=error?.code||'',message=String(error?.message||'');
+   const lower=message.toLowerCase();
+   fail(lower.includes('cpf_invalid')?'CPF inválido. Confira os números.':
+    lower.includes('cpf_already_registered')?'Este CPF já está vinculado a outra conta. Entre na conta em que ele foi cadastrado.':
+    lower.includes('cpf_service_unavailable')?'Não foi possível validar o CPF agora. Tente novamente em instantes.':
+    lower.includes('authentication_required')||lower.includes('sessão expirou')?'Sua sessão expirou. Entre novamente para concluir o cadastro.':
+    code==='42501'||lower.includes('permission denied')?'Não foi possível salvar seus dados. Atualize a página e tente novamente.':
+    'Não foi possível concluir o cadastro agora. '+(message.length<180?message:'Tente novamente em instantes.'));
+  }finally{b.disabled=false;b.textContent='Concluir cadastro';}
  });
 }
 
