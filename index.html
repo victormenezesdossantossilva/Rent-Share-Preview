@@ -3119,6 +3119,7 @@ async function renderClubsWorldMap(){
 
 let clubRoomChannel=null,clubRoomBodyOverflow='';
 function closeClubRoom(){const root=document.getElementById('ssClubRoom');if(root)root.remove();document.body.style.overflow=clubRoomBodyOverflow;if(clubRoomChannel){sb.removeChannel(clubRoomChannel);clubRoomChannel=null}}
+/* Club room: feed, member directory, opportunities, weekly challenges and merit highlights. */
 async function openClubRoom(clubId,tab='feed'){
  const previous=document.getElementById('ssClubRoom'),scrollTop=previous?.querySelector('.ss-club-room-scroll')?.scrollTop||0;if(previous)previous.remove();
  const [cq,mq,pq,oq]=await Promise.all([sb.from('swapstay_clubs').select('id,name,description,emoji,accent').eq('id',clubId).single(),sb.rpc('swapstay_public_club_room_members',{p_club_id:clubId}),sb.from('posts').select('id,author_id,content,media_url,location,created_at,profiles!posts_author_id_fkey(full_name,username,avatar_url)').eq('club_id',clubId).order('created_at',{ascending:false}).limit(40),sb.rpc('swapstay_public_club_offer_feed',{p_limit:60})]);
