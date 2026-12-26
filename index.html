@@ -2140,7 +2140,7 @@ async function home(){
  const form=$('homeSearchForm'),input=$('homeSearchInput');
  if(form)form.addEventListener('submit',e=>{e.preventDefault();searchText=(input?.value||'').trim();go('explore')});
 }
-function resortCard(r){const photo=r.cover_url||'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80';return '<article class="card listing resort-card"><button class="resort-open" data-resort="'+r.id+'" style="border:0;background:transparent;padding:0;text-align:left;width:100%;color:inherit"><img loading="lazy" src="'+esc(photo)+'" alt="Foto de '+esc(r.name)+'" style="width:100%;height:175px;object-fit:cover;border-radius:12px"><div class="content"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h3>'+esc(r.name)+'</h3><div class="muted small">📍 '+esc([r.city,r.state,r.country].filter(Boolean).join(', '))+'</div><div class="muted small">'+esc(r.operational_status||'Situação não verificada')+'</div><div class="muted small">'+(Array.isArray(r.gallery_urls)&&r.gallery_urls.length?'📷 '+r.gallery_urls.length+' fotos na galeria':'📷 Foto de capa')+'</div><span class="btn blue block" style="margin-top:12px">Ver estrutura, fotos e semanas →</span></div></button></article>'}
+function resortCard(r){const photo=r.cover_url&&/^https:\/\//i.test(r.cover_url)?'<img loading="lazy" src="'+esc(r.cover_url)+'" alt="Foto real de '+esc(r.name)+'" style="width:100%;height:175px;object-fit:cover;border-radius:12px">':'<div class="resort-no-photo" role="img" aria-label="Foto oficial ainda não cadastrada para '+esc(r.name)+'"><span>📷</span><small>Fotos oficiais em atualização</small></div>';return '<article class="card listing resort-card"><button class="resort-open" data-resort="'+r.id+'" style="border:0;background:transparent;padding:0;text-align:left;width:100%;color:inherit">'+photo+'<div class="content"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h3>'+esc(r.name)+'</h3><div class="muted small">📍 '+esc([r.city,r.state,r.country].filter(Boolean).join(', '))+'</div><div class="muted small">'+esc(r.operational_status||'Situação não verificada')+'</div><div class="muted small">'+(Array.isArray(r.gallery_urls)&&r.gallery_urls.length?'📷 '+r.gallery_urls.length+' fotos na galeria':'📷 Galeria em atualização')+'</div><span class="btn blue block" style="margin-top:12px">Ver estrutura, fotos e semanas →</span></div></button></article>'}
 
 async function socialSearch(){
  const q=String(searchText||'').trim(),term=q.replace(/^@/,'').trim();
@@ -3761,6 +3761,10 @@ aiUpdate();
 </script>
 
 
+<style id="resort-real-photo-audit-v1">
+.resort-no-photo{height:175px;border-radius:12px;background:linear-gradient(135deg,#e9edf4,#dce5ee);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#536579}
+.resort-no-photo span{font-size:28px}.resort-no-photo small{font-size:12px;font-weight:650}
+</style>
 <style id="luma-ai-offer-media-v1">
 .swap-ai-offer-photo{display:block;width:100%;max-height:176px;object-fit:cover;border-radius:13px;margin:0 0 10px;background:#e9edf4}
 .swap-ai-offer-link{display:inline-flex;align-items:center;margin-top:9px;color:#4056c8;font-weight:700;font-size:12px;text-decoration:underline;text-underline-offset:3px}
