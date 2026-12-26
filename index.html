@@ -764,7 +764,7 @@ html{scroll-padding-top:76px;scroll-behavior:smooth}
 @media(max-width:760px),(orientation:landscape) and (max-height:620px) and (pointer:coarse){
  html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
  body{min-height:100dvh;min-height:100svh;padding-bottom:0}
- #app{width:100%;max-width:100%;min-height:100dvh;min-height:100svh;overflow:clip}
+ #app{width:100%;max-width:100%;min-height:100dvh;min-height:100svh;height:auto;max-height:none;overflow-x:clip;overflow-y:visible}
  #app>.top{box-sizing:border-box;width:100%;min-height:58px;padding:calc(7px + env(safe-area-inset-top)) var(--ss-mobile-gutter) 7px;display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:90}
  #app>.top>div:first-child{min-width:0;flex:1}
  #app>.top>.row{min-width:0;max-width:70%;display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:nowrap}
@@ -1080,7 +1080,7 @@ button:disabled{cursor:not-allowed!important}
  #app .swapstay-brand-image{width:124px;height:34px}
  #app .header-traveler{display:none!important}
  #app .side{display:none!important}
- #app .layout{overscroll-behavior-y:contain}
+ #app .layout{overscroll-behavior-y:auto}
  #app .bottom{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
  #app .tc-hero{grid-template-columns:minmax(0,1fr);padding:clamp(18px,5vw,24px)}
  #app .tc-hero:after{font-size:92px;right:2%;top:0}
