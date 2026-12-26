@@ -444,3 +444,7 @@ Decisões antes da produção:
 - Release notes distinguem código, deploy e fluxo realmente validado.
 
 **Regra de comunicação:** nunca anunciar funcionalidade ativa apenas porque houve commit ou deploy de Edge Function. Confirmar banco, deploy público e fluxo real.
+
+
+## Registro de execução
+Consulte [docs/implementation-status-2026-12-26.md](./implementation-status-2026-12-26.md) para o que foi implementado nesta rodada, versões implantadas, testes realizados e pendências de publicação.
