@@ -1876,7 +1876,7 @@ function initLanguage(){
 }
 
 let user=null,profile=null,page='home',authMode='login',searchText='',filterType='Todos',selectedResortId=null,selectedListing=null,market=[],resorts=[],weeks=[],posts=[],notifications=[],unreadNotificationCount=0,unreadMessageCount=0,notificationChannel=null,messageChannel=null,socialRefreshTimer=null,bookings=[],exchanges=[],conversations=[],activeChat=null,chatChannel=null,chatReconnectTimer=null,chatReconnectAttempts=0,socialChannel=null,storyTimer=null,storyQueue=[],storyIndex=0,selectedPostFiles=[],activeDailyChallenge=null,savedListingIds=[],authCallbackMessage='',chatTab='messages',requestTab='received',requestChannel=null;
-const navs=[['home','⌂','Início'],['dashboard','▥','Painel'],['profile','●','Meu perfil'],['clubs','✦','Club'],['community','◎','Feed'],['socialsearch','⌕','Pesquisar'],['explore','⌖','Explorar destinos'],['stays','▣','Hospedagens'],['saved','♡','Salvos'],['weeks','▤','Semanas'],['trips','▣','Viagens'],['chat','✉','Chat'],['notifications','♧','Avisos']];
+const navs=[['home','⌂','Início'],['dashboard','▥','Painel'],['traveler','✈','Central do viajante'],['profile','●','Meu perfil'],['clubs','✦','Club'],['community','◎','Feed'],['socialsearch','⌕','Pesquisar'],['explore','⌖','Explorar destinos'],['stays','▣','Central de viagens'],['saved','♡','Salvos'],['weeks','▤','Semanas'],['trips','▣','Minhas viagens'],['chat','✉','Chat'],['notifications','♧','Avisos']];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function money(n){const locale=appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR';return Number(n||0).toLocaleString(locale,{style:'currency',currency:'BRL',maximumFractionDigits:0})}
 function date(s){if(!s)return translations[appLanguage]?.['Data a combinar']||'Data a combinar';let d=new Date(s+'T12:00:00');const locale=appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR';return isNaN(d)?esc(s):d.toLocaleDateString(locale,{day:'2-digit',month:'short'})}
@@ -1891,7 +1891,7 @@ const nativeAddEventListener=EventTarget.prototype.addEventListener;
 EventTarget.prototype.addEventListener=function(type,listener,options){if(type==='submit'&&this instanceof HTMLFormElement&&this.id!=='authform'&&this.id!=='sendform'&&typeof listener==='function'){const form=this;const wrapped=async function(event){if(form.dataset.busySubmit==='1'){event.preventDefault();return}form.dataset.busySubmit='1';const button=form.querySelector('button[type="submit"],button:not([type])');const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Processando…'}startLoading('Salvando informações…');try{return await listener.call(this,event)}finally{if(button){button.disabled=false;button.textContent=previous||'Enviar'}delete form.dataset.busySubmit;finishLoading()}};return nativeAddEventListener.call(this,type,wrapped,options)}return nativeAddEventListener.call(this,type,listener,options)}
 function head(t,s,extra){return '<div class="head"><div><h1>'+t+'</h1><div class="muted small">'+(s||'')+'</div></div>'+(extra||'')+'</div>'}
 function navMarkup(){return navs.map(n=>'<button class="navbtn '+(page===n[0]?'active':'')+'" data-page="'+n[0]+'"><span>'+n[1]+'</span>'+n[2]+(n[0]==='notifications'&&unreadNotificationCount?'<i class="nav-unread-count">'+(unreadNotificationCount>99?'99+':unreadNotificationCount)+'</i>':'')+(n[0]==='chat'&&unreadMessageCount?'<i class="nav-unread-count">'+(unreadMessageCount>99?'99+':unreadMessageCount)+'</i>':'')+'</button>').join('')}
-function drawNav(){ $('side').innerHTML=navMarkup()+'<div class="notice">Conta conectada à plataforma SwapStay. Dados reais aparecem conforme permissões e conteúdo cadastrado.</div>'; $('bottom').innerHTML=navs.filter(n=>['home','explore','stays','community','clubs','trips','profile'].includes(n[0])).sort((a,b)=>['home','explore','stays','community','clubs','trips','profile'].indexOf(a[0])-['home','explore','stays','community','clubs','trips','profile'].indexOf(b[0])).map(n=>'<button class="'+(page===n[0]?'active':'')+'" data-page="'+n[0]+'"><b>'+n[1]+'</b>'+n[2]+(n[0]==='notifications'&&unreadNotificationCount?'<i class="nav-unread-count">'+(unreadNotificationCount>99?'99+':unreadNotificationCount)+'</i>':'')+(n[0]==='chat'&&unreadMessageCount?'<i class="nav-unread-count">'+(unreadMessageCount>99?'99+':unreadMessageCount)+'</i>':'')+'</button>').join('');const bell=$("headerNoticeCount");if(bell){bell.textContent=unreadNotificationCount>99?'99+':String(unreadNotificationCount);bell.classList.toggle('hidden',!unreadNotificationCount);bell.setAttribute('aria-label',unreadNotificationCount+' notificações não lidas')}const chatBadge=$("headerChatCount");if(chatBadge){chatBadge.textContent=unreadMessageCount>99?'99+':String(unreadMessageCount);chatBadge.classList.toggle('hidden',!unreadMessageCount);chatBadge.setAttribute('aria-label',unreadMessageCount+' mensagens não lidas')} }
+function drawNav(){ $('side').innerHTML=navMarkup()+'<div class="notice">Conta conectada à plataforma SwapStay. Dados reais aparecem conforme permissões e conteúdo cadastrado.</div>'; $('bottom').innerHTML=navs.filter(n=>['home','explore','traveler','stays','community','clubs','trips','profile'].includes(n[0])).sort((a,b)=>['home','explore','traveler','stays','community','clubs','trips','profile'].indexOf(a[0])-['home','explore','traveler','stays','community','clubs','trips','profile'].indexOf(b[0])).map(n=>'<button class="'+(page===n[0]?'active':'')+'" data-page="'+n[0]+'"><b>'+n[1]+'</b>'+n[2]+(n[0]==='notifications'&&unreadNotificationCount?'<i class="nav-unread-count">'+(unreadNotificationCount>99?'99+':unreadNotificationCount)+'</i>':'')+(n[0]==='chat'&&unreadMessageCount?'<i class="nav-unread-count">'+(unreadMessageCount>99?'99+':unreadMessageCount)+'</i>':'')+'</button>').join('');const bell=$("headerNoticeCount");if(bell){bell.textContent=unreadNotificationCount>99?'99+':String(unreadNotificationCount);bell.classList.toggle('hidden',!unreadNotificationCount);bell.setAttribute('aria-label',unreadNotificationCount+' notificações não lidas')}const chatBadge=$("headerChatCount");if(chatBadge){chatBadge.textContent=unreadMessageCount>99?'99+':String(unreadMessageCount);chatBadge.classList.toggle('hidden',!unreadMessageCount);chatBadge.setAttribute('aria-label',unreadMessageCount+' mensagens não lidas')} }
 function modal(title,body){$('modalroot').innerHTML='<div class="modalback" data-backdrop><section class="modal" role="dialog" aria-modal="true"><div class="modalhead"><h2>'+esc(title)+'</h2><button class="close" data-close aria-label="Fechar">×</button></div><div style="height:1px;background:#e2e9f2;margin:13px 0"></div>'+body+'</section></div>'}
 function closeModal(){$('modalroot').innerHTML=''}
 async function callApi(op,body){const s=await sb.auth.getSession();const token=s.data.session&&s.data.session.access_token;if(!token)throw new Error('Sua sessão expirou. Entre novamente.');const r=await fetch(SUPA_URL+'/functions/v1/rent-share-api?op='+encodeURIComponent(op),{method:'POST',headers:{Authorization:'Bearer '+token,apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'Não foi possível concluir a operação.');return data}
@@ -2136,6 +2136,117 @@ async function loadBase(){const r=await sb.from('resorts').select('*').order('na
 async function track(type,destination,resortId,metadata={}){if(!user)return;try{await sb.from('user_events').insert({user_id:user.id,event_type:type,destination:destination||null,resort_id:resortId||null,metadata:{source:'mobile_web',...metadata}})}catch(e){console.warn('Falha ao registrar atividade:',e)}}
 async function saveFeedPreferences(){if(!user)return;const split=id=>($(id)?.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,30);const preferences={destinations:split('feedprefdest'),interests:split('feedprefinterest'),resorts:split('feedprefresort')};const r=await sb.from('user_preferences').upsert({user_id:user.id,preferences,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;await track('feed_preferences_updated');toast('Preferências salvas. Seu feed será recalculado.');await go('community')}
 
+
+async function travelerCenterPage(){
+ if(!user){openAuth('Entre na sua conta para acessar sua Central do Viajante.');return}
+ const key='swapstay:traveler-center:v1:'+user.id;
+ const read=()=>{try{const x=JSON.parse(localStorage.getItem(key)||'{}');return {plans:Array.isArray(x.plans)?x.plans:[],checks:Array.isArray(x.checks)?x.checks:[]}}catch(e){return {plans:[],checks:[]}}};
+ let data=read();
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify(data));return true}catch(e){toast('Não foi possível salvar neste dispositivo. Verifique o espaço disponível.');return false}};
+ const first=esc((profile?.full_name||user.email||'viajante').trim().split(/\s+/)[0]);
+ const checklist=[['docs','Documentos','Passaporte, RG e vistos necessários'],['booking','Reservas','Hospedagem, passagens e comprovantes'],['insurance','Proteção','Seguro viagem e contatos de emergência'],['money','Dinheiro','Cartões, moeda e avisos ao banco'],['connectivity','Conectividade','eSIM, roaming e mapas offline'],['health','Cuidados','Medicamentos pessoais e itens essenciais']];
+ const checked=new Set(data.checks);
+ const planCards=data.plans.map((p,i)=>'<article class="tc-plan"><div><span class="tc-kicker">ROTEIRO SALVO</span><h3>'+esc(p.destination)+'</h3><p>'+esc(p.start||'Data a definir')+(p.end?' — '+esc(p.end):'')+' · '+esc(p.people||'1')+' viajante(s)</p></div><button class="btn light sm" data-tc-delete="'+i+'" aria-label="Excluir roteiro">Excluir</button></article>').join('');
+ $('main').innerHTML=`
+ <style>
+ .traveler-center{--tc-ink:#172b4d;--tc-muted:#64748b;--tc-line:#e6edf5;color:var(--tc-ink)}
+ .tc-hero{position:relative;overflow:hidden;border-radius:24px;padding:30px;background:linear-gradient(120deg,#102c4c,#245a83 62%,#6b8da9);color:#fff;display:grid;grid-template-columns:1.4fr .8fr;gap:20px;align-items:center}
+ .tc-hero:after{content:"✈";position:absolute;right:7%;top:3%;font-size:150px;opacity:.12;transform:rotate(-12deg)}
+ .tc-hero h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:9px 0}
+ .tc-hero p{color:#e2edf7;max-width:560px;line-height:1.6;margin:0}
+ .tc-eyebrow{font-size:11px;letter-spacing:1.8px;font-weight:800;color:#b9d9ef}
+ .tc-hero-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:20px}
+ .tc-hero .btn{border-radius:12px;padding:11px 15px}
+ .tc-hero .tc-primary{background:#fff;color:#173c60}
+ .tc-hero .tc-secondary{background:#ffffff18;color:#fff;border:1px solid #ffffff55}
+ .tc-side-note{position:relative;z-index:1;border:1px solid #ffffff35;background:#ffffff14;border-radius:18px;padding:18px;backdrop-filter:blur(8px)}
+ .tc-side-note b{font-size:19px;display:block;margin:5px 0}
+ .tc-side-note small{color:#d9e8f4;line-height:1.5}
+ .tc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0 24px}
+ .tc-stat,.tc-card{background:#fff;border:1px solid var(--tc-line);border-radius:17px;padding:17px;box-shadow:0 5px 20px #16324f08}
+ .tc-stat small{display:block;color:var(--tc-muted);font-size:12px}
+ .tc-stat b{display:block;font-size:25px;margin-top:5px}
+ .tc-section{margin:23px 0}
+ .tc-heading{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:12px}
+ .tc-heading h2{font-size:21px;margin:0}
+ .tc-heading p{margin:4px 0 0;color:var(--tc-muted);font-size:13px}
+ .tc-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+ .tc-action{display:block;text-align:left;text-decoration:none;color:inherit;background:#fff;border:1px solid var(--tc-line);border-radius:16px;padding:17px;cursor:pointer;transition:.18s}
+ .tc-action:hover{transform:translateY(-2px);border-color:#a9c2d8;box-shadow:0 8px 24px #173c6012}
+ .tc-action i{font-style:normal;font-size:24px;display:block;margin-bottom:10px}
+ .tc-action b{display:block;font-size:14px}
+ .tc-action small{display:block;color:var(--tc-muted);line-height:1.45;margin-top:5px}
+ .tc-two{display:grid;grid-template-columns:1.05fr .95fr;gap:15px}
+ .tc-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ .tc-field{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--tc-muted)}
+ .tc-field input,.tc-field select{width:100%;border:1px solid #dbe5ef;border-radius:10px;padding:11px;background:#fff;color:#1e293b;font:inherit;font-size:14px}
+ .tc-field.full{grid-column:1/-1}
+ .tc-plan{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--tc-line)}
+ .tc-plan:last-child{border:0}
+ .tc-plan h3{font-size:15px;margin:4px 0}
+ .tc-plan p{font-size:12px;color:var(--tc-muted);margin:0}
+ .tc-kicker{font-size:10px;letter-spacing:1px;color:#6685a2;font-weight:800}
+ .tc-checks{display:grid;gap:10px}
+ .tc-check{display:flex;gap:10px;align-items:flex-start;padding:11px;border:1px solid var(--tc-line);border-radius:12px}
+ .tc-check input{width:17px;height:17px;margin-top:2px;accent-color:#285b83}
+ .tc-check b{font-size:13px;display:block}
+ .tc-check small{font-size:11px;color:var(--tc-muted);display:block;margin-top:3px}
+ .tc-progress{height:7px;background:#edf2f7;border-radius:10px;overflow:hidden;margin:10px 0 14px}
+ .tc-progress span{display:block;height:100%;background:#3c8c82;border-radius:10px;transition:width .2s}
+ .tc-empty{padding:18px;border:1px dashed #cbd8e5;border-radius:13px;color:var(--tc-muted);font-size:13px}
+ .tc-disclaimer{font-size:11px;color:var(--tc-muted);line-height:1.5;margin-top:12px}
+ @media(max-width:760px){.tc-hero{grid-template-columns:1fr;padding:23px}.tc-side-note{max-width:100%}.tc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-two{grid-template-columns:1fr}}
+ @media(max-width:430px){.tc-grid{gap:8px}.tc-stat{padding:13px}.tc-stat b{font-size:21px}.tc-action{padding:13px}.tc-form{grid-template-columns:1fr}.tc-field.full{grid-column:auto}.tc-heading{align-items:flex-start;flex-direction:column}}
+ </style>
+ <div class="traveler-center">
+  <section class="tc-hero">
+   <div><span class="tc-eyebrow">SWAPSTAY · SUA JORNADA COMEÇA AQUI</span><h1>Central do Viajante</h1><p>Olá, ${first}. Organize seus planos, acompanhe suas viagens e encontre tudo o que precisa antes de embarcar.</p><div class="tc-hero-actions"><button class="btn tc-primary" data-tc-focus="plan">＋ Planejar viagem</button><button class="btn tc-secondary" data-page="trips">Acompanhar solicitações →</button></div></div>
+   <div class="tc-side-note"><span class="tc-eyebrow">UM LUGAR PARA SUA PRÓXIMA AVENTURA</span><b>Viaje com tudo em ordem.</b><small>Seus roteiros e checklist ficam disponíveis neste dispositivo. As solicitações de troca e aluguel são consultadas na área Minhas viagens.</small></div>
+  </section>
+  <section class="tc-grid">
+   <article class="tc-stat"><small>Roteiros planejados</small><b id="tc-plan-count">${data.plans.length}</b></article>
+   <article class="tc-stat"><small>Itens preparados</small><b id="tc-check-count">${checked.size}/${checklist.length}</b></article>
+   <article class="tc-stat"><small>Perfil de viajante</small><b style="font-size:17px">${profile?.city?esc(profile.city):'A completar'}</b></article>
+   <article class="tc-stat"><small>Comunidade</small><b style="font-size:17px">SwapStay Clubs</b></article>
+  </section>
+  <section class="tc-section"><div class="tc-heading"><div><h2>Atalhos da sua jornada</h2><p>As ferramentas mais importantes reunidas em um só lugar.</p></div></div>
+   <div class="tc-actions">
+    <button class="tc-action" data-page="trips"><i>🧳</i><b>Minhas viagens</b><small>Acompanhe pedidos de aluguel e propostas de troca.</small></button>
+    <button class="tc-action" data-page="stays"><i>🌍</i><b>Central de viagens</b><small>Encontre serviços de voos, traslados, eSIM e experiências.</small></button>
+    <button class="tc-action" data-page="weeks"><i>🏝️</i><b>Minhas semanas</b><small>Gerencie períodos de multipropriedade disponíveis.</small></button>
+    <button class="tc-action" data-page="profile"><i>👤</i><b>Meu perfil</b><small>Atualize suas informações e preferências de viagem.</small></button>
+   </div>
+  </section>
+  <section class="tc-section tc-two">
+   <article class="tc-card" id="tc-plan">
+    <div class="tc-heading"><div><h2>Planejar uma viagem</h2><p>Crie um roteiro pessoal para organizar sua próxima saída.</p></div></div>
+    <form class="tc-form" id="tc-plan-form">
+     <label class="tc-field full">Destino<input name="destination" required maxlength="100" placeholder="Ex.: Gramado, Portugal, Orlando"></label>
+     <label class="tc-field">Data de ida<input type="date" name="start"></label>
+     <label class="tc-field">Data de volta<input type="date" name="end"></label>
+     <label class="tc-field">Viajantes<select name="people"><option value="1">1 pessoa</option><option value="2">2 pessoas</option><option value="3">3 pessoas</option><option value="4">4 pessoas</option><option value="5">5 pessoas</option><option value="6">6+ pessoas</option></select></label>
+     <div class="tc-field" style="justify-content:end"><button class="btn blue" type="submit">Salvar roteiro</button></div>
+    </form>
+    <p class="tc-disclaimer">Roteiros são anotações pessoais salvas localmente neste navegador, vinculadas à sua conta neste dispositivo. Não são reservas confirmadas.</p>
+   </article>
+   <article class="tc-card"><div class="tc-heading"><div><h2>Meus roteiros</h2><p>Seus planos guardados para consultar depois.</p></div></div><div id="tc-plans">${planCards||'<div class="tc-empty">Você ainda não salvou um roteiro. Comece escolhendo seu próximo destino.</div>'}</div></article>
+  </section>
+  <section class="tc-section tc-two">
+   <article class="tc-card"><div class="tc-heading"><div><h2>Checklist pré-viagem</h2><p>Marque o que já está preparado.</p></div><span id="tc-percent" class="tc-kicker">${Math.round(checked.size/checklist.length*100)}% concluído</span></div><div class="tc-progress"><span id="tc-progress-fill" style="width:${checked.size/checklist.length*100}%"></span></div><div class="tc-checks">${checklist.map(([id,title,desc])=>'<label class="tc-check"><input type="checkbox" data-tc-check="'+id+'" '+(checked.has(id)?'checked':'')+'><span><b>'+title+'</b><small>'+desc+'</small></span></label>').join('')}</div><p class="tc-disclaimer">O checklist é um lembrete geral; confira exigências oficiais de documentos, vistos e saúde para cada destino.</p></article>
+   <article class="tc-card"><div class="tc-heading"><div><h2>Inspiração e comunidade</h2><p>Descubra destinos com quem também ama viajar.</p></div></div>
+    <button class="tc-action" style="width:100%;margin-bottom:9px" data-page="explore"><i>🗺️</i><b>Explorar destinos</b><small>Encontre lugares e oportunidades para sua próxima viagem.</small></button>
+    <button class="tc-action" style="width:100%;margin-bottom:9px" data-page="clubs"><i>✦</i><b>Participar dos Clubs</b><small>Troque dicas, experiências e recomendações com a comunidade.</small></button>
+    <button class="tc-action" style="width:100%" data-page="community"><i>💬</i><b>Conversar no feed</b><small>Compartilhe ideias e conheça outros viajantes.</small></button>
+   </article>
+  </section>
+ </div>`;
+ const updateProgress=()=>{const n=data.checks.length,p=Math.round(n/checklist.length*100);const a=$('tc-check-count'),b=$('tc-percent'),c=$('tc-progress-fill');if(a)a.textContent=n+'/'+checklist.length;if(b)b.textContent=p+'% concluído';if(c)c.style.width=p+'%'};
+ $('tc-plan-form')?.addEventListener('submit',e=>{e.preventDefault();const f=e.currentTarget,destination=f.elements.destination.value.trim(),start=f.elements.start.value,end=f.elements.end.value,people=f.elements.people.value;if(!destination)return;if(start&&end&&end<start){toast('A data de volta precisa ser igual ou posterior à ida.');return}data.plans.unshift({destination,start,end,people,createdAt:new Date().toISOString()});if(save()){toast('Roteiro salvo neste dispositivo.');travelerCenterPage() }});
+ $('main').querySelectorAll('[data-tc-check]').forEach(el=>el.addEventListener('change',()=>{const id=el.dataset.tcCheck;data.checks=el.checked?[...new Set([...data.checks,id])]:data.checks.filter(x=>x!==id);if(save())updateProgress()}));
+ $('main').querySelectorAll('[data-tc-delete]').forEach(el=>el.addEventListener('click',()=>{const index=Number(el.dataset.tcDelete);if(!Number.isInteger(index)||index<0||index>=data.plans.length)return;data.plans.splice(index,1);if(save())travelerCenterPage()}));
+ $('main').querySelector('[data-tc-focus="plan"]')?.addEventListener('click',()=>$('tc-plan')?.scrollIntoView({behavior:'smooth',block:'center'}));
+}
+
 async function staysPage(){
  const services=[
   {id:'flights',icon:'✈️',tag:'TRANSPORTE AÉREO',name:'Passagens aéreas',desc:'Compare opções de voos e planeje sua chegada ao destino.',brand:'Trip.com',url:'https://www.trip.com/'},
@@ -2172,7 +2283,7 @@ async function staysPage(){
  }));
 }
 
-async function go(p){if(!user&&!['home','explore','community','clubs','resort','stays'].includes(p)){openAuth('Entre ou crie uma conta para acessar esta área.');return}if(p!=='chat'&&requestChannel){sb.removeChannel(requestChannel);requestChannel=null}if(p!=='chatroom'&&chatChannel){sb.removeChannel(chatChannel);chatChannel=null}page=p;try{sessionStorage.setItem('swapstay-current-page',p);if(p!=='publicprofile')sessionStorage.removeItem('swapstay-public-profile');if(p==='details'&&selectedListing)sessionStorage.setItem('swapstay-selected-listing',selectedListing);if(p==='resort'&&selectedResortId)sessionStorage.setItem('swapstay-selected-resort',selectedResortId);if(p==='chatroom'&&activeChat)sessionStorage.setItem('swapstay-active-chat',activeChat);if(searchText)sessionStorage.setItem('swapstay-search-text',searchText)}catch(e){}/* Navegação sem bloqueio visual: mantém a tela atual até a próxima estar pronta. */page=p;drawNav();try{if(p==='home')await home();else if(p==='clubs'){await community();}else if(p==='dashboard')await customerDashboard();else if(p==='explore')await explore();else if(p==='stays')await staysPage();else if(p==='socialsearch')await socialSearch();else if(p==='saved')await savedPage();else if(p==='weeks')await renderWeeks();else if(p==='community')await community();else if(p==='trips')await trips();else if(p==='chat')await chats();else if(p==='chatroom')await chatroom();else if(p==='profile')await profilePage();else if(p==='notifications')await renderNotifications();else if(p==='details')await details();else if(p==='resort')await resortDetails();}catch(e){$('main').innerHTML='<div class="card"><b>Não foi possível carregar esta tela.</b><p class="muted">'+esc(e.message||'Erro inesperado')+'</p><button class="btn blue" data-reload>Recarregar</button></div>';console.error(e)}window.scrollTo({top:0,behavior:'smooth'})}
+async function go(p){if(!user&&!['home','explore','community','clubs','resort','stays'].includes(p)){openAuth('Entre ou crie uma conta para acessar esta área.');return}if(p!=='chat'&&requestChannel){sb.removeChannel(requestChannel);requestChannel=null}if(p!=='chatroom'&&chatChannel){sb.removeChannel(chatChannel);chatChannel=null}page=p;try{sessionStorage.setItem('swapstay-current-page',p);if(p!=='publicprofile')sessionStorage.removeItem('swapstay-public-profile');if(p==='details'&&selectedListing)sessionStorage.setItem('swapstay-selected-listing',selectedListing);if(p==='resort'&&selectedResortId)sessionStorage.setItem('swapstay-selected-resort',selectedResortId);if(p==='chatroom'&&activeChat)sessionStorage.setItem('swapstay-active-chat',activeChat);if(searchText)sessionStorage.setItem('swapstay-search-text',searchText)}catch(e){}/* Navegação sem bloqueio visual: mantém a tela atual até a próxima estar pronta. */page=p;drawNav();try{if(p==='home')await home();else if(p==='clubs'){await community();}else if(p==='dashboard')await customerDashboard();else if(p==='explore')await explore();else if(p==='stays')await staysPage();else if(p==='traveler')await travelerCenterPage();else if(p==='socialsearch')await socialSearch();else if(p==='saved')await savedPage();else if(p==='weeks')await renderWeeks();else if(p==='community')await community();else if(p==='trips')await trips();else if(p==='chat')await chats();else if(p==='chatroom')await chatroom();else if(p==='profile')await profilePage();else if(p==='notifications')await renderNotifications();else if(p==='details')await details();else if(p==='resort')await resortDetails();}catch(e){$('main').innerHTML='<div class="card"><b>Não foi possível carregar esta tela.</b><p class="muted">'+esc(e.message||'Erro inesperado')+'</p><button class="btn blue" data-reload>Recarregar</button></div>';console.error(e)}window.scrollTo({top:0,behavior:'smooth'})}
 function listingCard(l){
  const img=l.cover_url||'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80';
  const saved=savedListingIds.includes(l.listing_id);
