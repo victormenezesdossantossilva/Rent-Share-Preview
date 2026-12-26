@@ -307,6 +307,7 @@ Não otimizar apenas para tempo de tela, curtidas ou quantidade de notificaçõe
 
 ### Fase 5 — Match engine (P1/P2)
 - [x] Preferências de destino e flexibilidade de datas no cadastro da oferta de troca.
+- [x] Edição das preferências em ofertas de troca já publicadas, sem precisar republicar a semana.
 - [x] Função segura para match bilateral: os dois cotistas precisam desejar o destino um do outro.
 - [x] Hard filters de status ativo, semana disponível, modalidade troca e flexibilidade temporal.
 - [x] Score explicável e botão para consultar matches em Minhas Semanas.
