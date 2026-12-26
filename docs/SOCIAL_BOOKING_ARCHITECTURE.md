@@ -158,3 +158,20 @@ Initial engineering targets, to be measured rather than assumed:
 - Match processing p95 <= 60 s in the initial one-minute worker schedule.
 - Zero duplicate credit ledger entries.
 - No private API responses in browser cache.
+
+
+## 12. Deployment and verification record
+
+- Database migrations applied successfully: event pipeline/credit ledger, queue worker and public Club feed, configurable Club match rules, authenticated click tracking, conversion state guard, and public API/RLS hardening.
+- Both `swapstay_social_booking` and `swapstay_social_booking_dlq` queues exist.
+- Cron job `swapstay-social-booking-worker` is active at `* * * * *`; recent executions returned `succeeded`.
+- Listing trigger test created one outbox event inside a transaction; the transaction was rolled back after verification.
+- Queue worker test processed and archived a synthetic listing event inside a transaction; the transaction was rolled back.
+- Match test against the existing Porto Alto Resort listing returned three rule-based Club matches.
+- Public Club feed was tested under both `anon` and `authenticated` database roles.
+- Click tracking was tested with a simulated authenticated claim; the retry returned the same click reference. The test transaction was rolled back.
+- Ledger guard and immutability checks passed in a rollback-only test.
+- Supabase security/performance/health checks completed. No new Social Booking SECURITY DEFINER warnings remain. Existing warnings remain for leaked-password protection being disabled and four pre-existing redundant Luma RLS policy groups.
+- GitHub Actions workflow `SwapStay frontend validation`, run #63, completed successfully. Its inline JavaScript parse and service-worker marker validation passed.
+
+Cloudflare Pages production deployment was not independently confirmed in this session. A successful GitHub validation is not proof that the public site has finished deploying.
