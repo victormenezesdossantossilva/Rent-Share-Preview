@@ -4938,10 +4938,12 @@ aiUpdate();
   const fields=[];
   document.querySelectorAll('#main input,#main textarea,#main select').forEach(el=>{
    if(!safeField(el))return;
-   const key=el.id?'#'+el.id:el.name?'[name="'+String(el.name).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"]':null;
-   if(!key)return;
+   const name=el.name||'';
+   const nameIndex=name?Array.from(document.querySelectorAll('#main [name]')).filter(candidate=>candidate.name===name).indexOf(el):-1;
+   if(!el.id&&!name)return;
    const type=(el.type||'').toLowerCase();
-   fields.push({key,type,value:(type==='checkbox'||type==='radio')?!!el.checked:el.value});
+   const value=(type==='checkbox'||type==='radio')?!!el.checked:el.multiple?Array.from(el.selectedOptions).map(option=>option.value):el.value;
+   fields.push({id:el.id||'',name,nameIndex,type,value});
   });
   return {page:window.page||sessionStorage.getItem('swapstay-current-page')||'home',
    scrollX:window.scrollX||0,scrollY:window.scrollY||0,fields,
@@ -4959,9 +4961,14 @@ aiUpdate();
   if(!data||Date.now()-Number(data.savedAt||0)>12*60*60*1000)return;
   (data.fields||[]).forEach(item=>{
    try{
-    const el=item.key.startsWith('#')?document.getElementById(item.key.slice(1)):document.querySelector(item.key);
+    let el=item.id?document.getElementById(item.id):null;
+    if(!el&&item.name){
+     const matches=Array.from(document.querySelectorAll('#main [name]')).filter(candidate=>candidate.name===item.name);
+     el=matches[item.nameIndex>=0?item.nameIndex:0]||null;
+    }
     if(!safeField(el))return;
     if(item.type==='checkbox'||item.type==='radio')el.checked=!!item.value;
+    else if(el.multiple&&Array.isArray(item.value)){const selected=new Set(item.value);Array.from(el.options).forEach(option=>{option.selected=selected.has(option.value)})}
     else el.value=item.value??'';
     el.dispatchEvent(new Event('input',{bubbles:true}));
     el.dispatchEvent(new Event('change',{bubbles:true}));
