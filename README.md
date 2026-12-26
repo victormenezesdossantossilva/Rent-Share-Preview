@@ -27,3 +27,4 @@ A especificação técnica unificada e o status das implementações estão em [
 - [Reputação orgânica dos SwapStay Clubs](docs/SWAPSTAY_CLUB_REPUTATION_PRD.md)
 - [Taxonomia ampliada dos SwapStay Clubs](docs/SWAPSTAY_CLUB_TAXONOMY_PRD.md)
 - [Busca e atribuição Travelpayouts](docs/TRAVELPAYOUTS_SOCIAL_BOOKING_ATTRIBUTION.md)
+- [Luma — correção da suíte de qualidade](docs/LUMA_QUALITY_RUNBOOK.md)
