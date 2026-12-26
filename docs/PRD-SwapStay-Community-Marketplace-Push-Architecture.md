@@ -464,3 +464,11 @@ Alertas sugeridos:
 - A tabela de eventos tem RLS e acesso operacional restrito ao service_role.
 - A implementação não declara delivered a partir da resposta positiva do gateway: provider_accepted continua sendo o estado correto.
 - Abertura em nova janela, E2E autenticado, entrega real em dispositivo e FCM/APNs permanecem pendentes de teste/configuração.
+
+
+## 13. Estados de dispositivo — 26/12/2026
+- public.push_device_states registra estado de permissão e de registro por instalação, sem expor a tabela ao cliente.
+- push_subscriptions.device_id associa a assinatura ao navegador específico.
+- push-register v3 salva granted, denied e default; registra erros de backend e atualiza subscription.
+- push-dispatch v13 marca o dispositivo como unregistered quando o endpoint retorna 404/410.
+- A camada cobre o diagnóstico de permissão negada, inscrição inválida e falha de persistência para Web Push. FCM/APNs continuam pendentes.
