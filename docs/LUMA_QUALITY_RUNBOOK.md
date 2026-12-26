@@ -33,8 +33,9 @@ Havia também uma divergência no critério de consentimento: o teste aceitava a
 - As cinco respostas locais foram submetidas aos critérios da suíte após a correção do consentimento: 5/5 aprovadas.
 - A função manual foi implantada na versão 19.
 - O scheduler foi implantado na versão 17.
-- Os ciclos anteriores registrados no banco tinham cinco testes aprovados quando havia eventos; alguns ciclos sem eventos encerravam com zero testes. Esse comportamento foi corrigido no scheduler.
-- A validação local da expressão de regras não substitui uma execução autenticada de ponta a ponta no painel. O resultado da próxima execução agendada confirma a operação real do scheduler.
+- Execução real do cron em 2026-12-26 às 20:50 UTC: `learning_events_processed=0`, `engine=local_knowledge_fallback`, `tests_total=5`, `tests_passed=5`, `provider_status=no_new_learning_events_local_quality_run`. O ciclo não chamou Gemini e não criou propostas.
+- As cinco linhas foram gravadas em `luma_quality_runs` com `passed=true`.
+- A validação local da expressão de regras não substitui uma execução autenticada de ponta a ponta no painel. A execução real do scheduler confirmou o caminho automático; o botão manual deve ser validado na sessão de administrador.
 
 ## Limitações importantes
 
