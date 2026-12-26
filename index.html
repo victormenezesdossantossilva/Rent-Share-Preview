@@ -2678,6 +2678,10 @@ function pushKeyBytes(base64String){
  const raw=atob((base64String+padding).replace(/-/g,'+').replace(/_/g,'/'));
  return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
 }
+function withPushTimeout(promise,ms,message){
+ let timer;
+ return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),ms)})]).finally(()=>clearTimeout(timer));
+}
 async function requestNotificationPermissionSafely(){
  if(!('Notification' in window))return 'unsupported';
  const current=Notification.permission;
@@ -2710,18 +2714,17 @@ async function enablePushNotifications(){
   throw new Error('A solicitação de permissão não foi concluída. O painel continua disponível; verifique a permissão do site e tente novamente.');
  }
  toast('Preparando este dispositivo para receber alertas…');
- const registration=await navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});
- let timer;
- const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('O serviço de notificações demorou demais para iniciar. Atualize a página e tente novamente.')),12000)})]).finally(()=>clearTimeout(timer));
+ const registration=await withPushTimeout(navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}),10000,'O registro do serviço de notificações demorou demais. Atualize a página e tente novamente.');
+ const reg=await withPushTimeout(navigator.serviceWorker.ready,12000,'O serviço de notificações demorou demais para iniciar. Atualize a página e tente novamente.');
  if(!reg?.active)throw new Error('O serviço de notificações não ficou ativo. Recarregue a página e tente novamente.');
  const keyResponse=await fetch(SUPA_URL+'/functions/v1/push-dispatch?action=public-key',{method:'GET',headers:{apikey:SUPA_KEY},cache:'no-store',signal:AbortSignal.timeout(10000)});
  if(!keyResponse.ok){let detail='';try{detail=(await keyResponse.json()).error||''}catch(_){}throw new Error(detail||'O servidor de notificações não respondeu (HTTP '+keyResponse.status+').')}
  const keyData=await keyResponse.json();if(!keyData.publicKey)throw new Error('O servidor não disponibilizou a chave pública de notificações.');
- let sub=await reg.pushManager.getSubscription();
- if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(keyData.publicKey)});
+ let sub=await withPushTimeout(reg.pushManager.getSubscription(),8000,'A consulta da inscrição push demorou demais. Tente novamente.');
+ if(!sub)sub=await withPushTimeout(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(keyData.publicKey)}),12000,'A criação da inscrição push demorou demais. Confira a permissão do navegador e tente novamente.');
  const raw=sub.toJSON(),keys=raw.keys||{};
  if(!raw.endpoint||!keys.p256dh||!keys.auth)throw new Error('O navegador criou uma assinatura incompleta. Tente novamente.');
- const saved=await sb.functions.invoke('push-register',{body:{provider:'webpush',platform:'web',device_id:deviceId,subscription:raw,permission_state:'granted',user_agent:navigator.userAgent}});
+ const saved=await withPushTimeout(sb.functions.invoke('push-register',{body:{provider:'webpush',platform:'web',device_id:deviceId,subscription:raw,permission_state:'granted',user_agent:navigator.userAgent}}),12000,'O servidor demorou para registrar este dispositivo. Tente novamente.');
  if(saved.error||!saved.data?.registered)throw new Error('A permissão foi concedida, mas o dispositivo não foi registrado: '+(saved.data?.error||saved.error?.message||'erro desconhecido'));
  toast('Notificações push ativadas neste dispositivo!');if(page==='notifications')await renderNotifications();
 }
