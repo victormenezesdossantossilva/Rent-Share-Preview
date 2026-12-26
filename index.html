@@ -2723,7 +2723,7 @@ async function enablePushNotifications(){
  if(!raw.endpoint||!keys.p256dh||!keys.auth)throw new Error('O navegador criou uma assinatura incompleta. Tente novamente.');
  const saved=await sb.functions.invoke('push-register',{body:{provider:'webpush',platform:'web',device_id:deviceId,subscription:raw,permission_state:'granted',user_agent:navigator.userAgent}});
  if(saved.error||!saved.data?.registered)throw new Error('A permissão foi concedida, mas o dispositivo não foi registrado: '+(saved.data?.error||saved.error?.message||'erro desconhecido'));
- toast('Notificações push ativadas neste dispositivo!');await renderNotifications();
+ toast('Notificações push ativadas neste dispositivo!');if(page==='notifications')await renderNotifications();
 }
 
 async function disablePushNotifications(){
@@ -2825,7 +2825,7 @@ async function profilePage(){const [r,d,ownPosts,ownStories,ownMedia,followers,f
   }catch(loadError){$('notificationPreferenceFeedback').textContent='Não foi possível carregar todas as preferências: '+(loadError.message||loadError)}
   prefForm.addEventListener('submit',async ev=>{
    ev.preventDefault();const d=new FormData(prefForm);const wantsPush=d.get('push_enabled')==='on';let pushAllowed=false;
-   if(wantsPush&&'Notification' in window){let permission=await requestNotificationPermissionSafely();pushAllowed=permission==='granted';if(!pushAllowed){prefForm.elements.push_enabled.checked=false;toast('O navegador não autorizou notificações push.');}}
+   if(wantsPush&&'Notification' in window){let permission=await requestNotificationPermissionSafely();if(permission==='granted'){try{await enablePushNotifications();pushAllowed=true}catch(pushError){pushAllowed=false;prefForm.elements.push_enabled.checked=false;toast(pushError.message||'Não foi possível ativar o Push neste dispositivo.')}}else{prefForm.elements.push_enabled.checked=false;toast(permission==='denied'?'O navegador bloqueou as notificações. Abra as permissões do site e selecione Permitir.':'A permissão ainda não foi concedida; tente novamente pelo painel de notificações.')}}
    else if(wantsPush){prefForm.elements.push_enabled.checked=false;toast('Este navegador não oferece notificações push.');}
    const emailConsent=d.get('email_consent')==='on',emailEnabled=d.get('email_enabled')==='on'&&emailConsent;
    if(d.get('email_enabled')==='on'&&!emailConsent){prefForm.elements.email_enabled.checked=false;toast('Marque o consentimento de e-mail para ativar essa preferência.');}
