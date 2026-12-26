@@ -17,7 +17,7 @@ self.addEventListener('push', event => {
     body: payload.body || 'Você tem uma nova atualização.',
     icon: '/icon-192.svg',
     badge: '/icon-192.svg',
-    data: { url: payload.url || '/' },
+    data: { url: payload.url || '/', notificationId: payload.notificationId || null },
     tag: payload.notificationId ? 'swapstay-' + payload.notificationId : 'swapstay-update',
     renotify: false
   };
@@ -36,6 +36,7 @@ self.addEventListener('notificationclick', event => {
       if (client.url.startsWith(self.location.origin) && 'focus' in client) {
         await client.focus();
         if ('navigate' in client && client.url !== target.href) await client.navigate(target.href);
+        if (event.notification.data?.notificationId) client.postMessage({ type: 'SWAPSTAY_PUSH_OPENED', notificationId: event.notification.data.notificationId });
         return;
       }
     }
