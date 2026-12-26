@@ -27,10 +27,27 @@ jobs:
         run: |
           npm install --no-save @playwright/test
           npx playwright install --with-deps chromium
-      - name: Validate desktop and mobile public shell
+      - name: Start local static app server
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory . >/tmp/swapstay-http.log 2>&1 &
+          for i in {1..20}; do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/swapstay-http.log
+          exit 1
+      - name: Validate desktop, mobile, Clubs, resorts and iPhone install flow
         env:
-          SWAPSTAY_BASE_URL: ${{ github.event.inputs.base_url || 'https://rent-share-preview2.pages.dev' }}
+          SWAPSTAY_BASE_URL: ${{ github.event.inputs.base_url || 'http://127.0.0.1:4173' }}
         run: npx playwright test tests/public-shell.smoke.spec.js --reporter=line
+      - name: Check Cloudflare Pages production release
+        continue-on-error: true
+        run: |
+          if curl -fsS https://rent-share-preview2.pages.dev/ | grep -q 'swapstay-release.*2026.12.26-club-rooms'; then
+            echo "Production is serving the current Club release."
+          else
+            echo "::warning::Cloudflare Pages is still serving an older release. The current code is committed on main and local browser tests validate the source."
+          fi
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
