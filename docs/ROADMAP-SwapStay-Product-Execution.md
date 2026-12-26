@@ -34,11 +34,11 @@ Princípios:
 ### Implementado nesta frente de Push
 - Criada public.push_delivery_events com RLS restritivo, índices e acesso de serviço.
 - Trigger registra queued quando uma notificação é criada.
-- Edge Function push-register v1: valida sessão, valida subscription Web Push e persiste via backend privilegiado.
+- Edge Function push-register v3: valida sessão, valida subscription Web Push e persiste via backend privilegiado.
 - Edge Function push-track v1: valida sessão, confirma que a notificação pertence ao usuário e registra abertura.
 - Frontend atualizado para registrar subscription via push-register.
 - sw.js envia evento de abertura para a página ativa.
-- push-dispatch v12 registra processing, provider_accepted, invalid_token e retry_scheduled.
+- push-dispatch v13 registra processing, provider_accepted, invalid_token e retry_scheduled.
 - Código versionado no GitHub e Edge Functions implantadas no Supabase.
 
 ### Ainda não comprovado ou pendente
@@ -431,3 +431,12 @@ Uma história só é concluída quando:
 8. S8: otimização e crescimento.
 
 **Resultado esperado:** uma oportunidade publicada encontra a pessoa certa, gera negociação rastreável, termina em estadia confirmada, produz reputação legítima e alimenta a próxima experiência da comunidade.
+
+
+### Atualização de diagnóstico por dispositivo — 26/12/2026
+- Criada public.push_device_states com estados permission_state (granted/denied/default/unknown) e registration_state (pending/active/blocked/failed/unregistered).
+- push_subscriptions recebeu device_id para vincular a inscrição à instalação do navegador.
+- push-register v3 persiste permissão negada/default, valida o identificador de instalação, registra falhas de persistência e substitui endpoint antigo somente após salvar o novo.
+- Frontend cria/usa um device_id local e envia estado de permissão ao backend.
+- push-dispatch v13 marca dispositivo como unregistered ao receber endpoint inválido 404/410.
+- Ainda é necessário validar estes estados com navegador real e conta autenticada.
