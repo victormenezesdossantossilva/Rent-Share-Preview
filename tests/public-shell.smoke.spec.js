@@ -91,6 +91,10 @@ test('Club opens an interactive internal room without leaving the community page
   await expect(room.locator('.ss-club-room-header h2')).toBeVisible();
   await room.locator('[data-room-tab="members"]').click();
   await expect(room.locator('[data-room-panel="members"]')).toBeVisible();
+  await room.locator('[data-room-tab="challenges"]').click();
+  await expect(room.locator('[data-room-panel="challenges"]')).toBeVisible();
+  await room.locator('[data-room-tab="highlights"]').click();
+  await expect(room.locator('[data-room-panel="highlights"]')).toBeVisible();
   await room.locator('[data-room-tab="offers"]').click();
   await expect(room.locator('[data-room-panel="offers"]')).toBeVisible();
   await room.locator('[data-room-close]').click();
