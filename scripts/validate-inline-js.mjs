@@ -14,12 +14,12 @@ for (let i = 0; i < scripts.length; i++) {
     new Function(source);
     checked++;
   } catch (error) {
-    failures.push(\`inline script #\${i}: \${error instanceof Error ? error.message : String(error)}\`);
+    failures.push("inline script #" + i + ": " + (error instanceof Error ? error.message : String(error)));
   }
 }
 
 for (const required of ['id="app"', 'id="main"', "async function go(p)", "p==='clubs'"]) {
-  if (!html.includes(required)) failures.push(\`required application marker missing: \${required}\`);
+  if (!html.includes(required)) failures.push("required application marker missing: " + required);
 }
 
 if (failures.length) {
@@ -28,4 +28,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log(\`SwapStay validation passed: \${checked} inline scripts parsed; app shell and Clubs route markers found.\`);
+console.log("SwapStay validation passed: " + checked + " inline scripts parsed; app shell and Clubs route markers found.");
