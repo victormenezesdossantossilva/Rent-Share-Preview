@@ -2587,13 +2587,13 @@ async function community(){
  const postIds=(pr.data||[]).map(p=>p.id);
  const relatedPostIds=postIds.length?postIds:['00000000-0000-0000-0000-000000000000'];
  const [lr,cr,fr,sr,ur,nr,mr,per,ev]=await Promise.all([
-  sb.from('post_media').select('id,post_id,media_url,media_type,position').in('post_id',relatedPostIds).order('position'),
   sb.from('post_likes').select('post_id,user_id').in('post_id',relatedPostIds),
   sb.from('comments').select('id,post_id,author_id,content,created_at,profiles!comments_author_id_fkey(full_name,username,avatar_url)').in('post_id',relatedPostIds).order('created_at'),
   user?sb.from('follows').select('following_id').eq('follower_id',user.id):Promise.resolve({data:[],error:null}),
   sb.from('stories').select('id,author_id,media_url,media_type,caption,created_at,expires_at,profiles!stories_author_id_fkey(full_name,username,avatar_url)').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(30),
   sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,is_verified').neq('id',user?.id||'00000000-0000-0000-0000-000000000000').order('created_at',{ascending:false}).limit(8),
   user?sb.from('notifications').select('id,read_at').is('read_at',null).limit(20):Promise.resolve({data:[],error:null}),
+  sb.from('post_media').select('id,post_id,media_url,media_type,position').in('post_id',relatedPostIds).order('position'),
   user?sb.from('user_preferences').select('preferences').eq('user_id',user.id).maybeSingle():Promise.resolve({data:null,error:null}),
   user?sb.from('user_events').select('event_type,destination,resort_id,metadata,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(300):Promise.resolve({data:[],error:null})
  ]);
