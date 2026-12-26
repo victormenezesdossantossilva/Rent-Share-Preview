@@ -68,7 +68,7 @@ Objetivo: mostrar destinos que a comunidade está planejando, comentando ou disp
 - CTA “Ver oportunidades” abre o marketplace com destino pré-selecionado.
 - O mapa deve ter alternativa acessível em lista para teclado, leitor de tela e dispositivos com pouca largura.
 
-**Dados atuais:** `posts.location` é texto livre e `resorts` não possui latitude/longitude no esquema verificado. Portanto, a versão atual exibe um Radar de Destinos em chips/lista. O mapa geográfico real só deve ser ativado após geocodificação e validação dos dados.
+**Implementação iniciada:** `resorts` agora possui latitude/longitude, precisão, fonte e data da geocodificação. A Edge Function `swapstay-geocode-destinations` preenche em lotes pequenos coordenadas de centro de cidade via Open-Meteo/GeoNames, exigindo correspondência exata de cidade, país e estado; não atribui coordenadas de resort nem de membros. O mapa Leaflet/OpenStreetMap agrega resorts por cidade e exibe contagens públicas de ofertas e publicações. Quando ainda não há coordenadas, a interface mantém o radar em lista. A geocodificação é progressiva, com até seis cidades por carregamento.
 
 ### 2.3 Flash Swaps — oportunidades em destaque
 Faixa visual de anúncios ativos, com destaque proporcional à relevância e à proximidade do período.
@@ -285,11 +285,12 @@ Não otimizar apenas para tempo de tela, curtidas ou quantidade de notificaçõe
 - Estados vazios premium e responsivos.
 
 ### Fase 2 — Mapa geográfico (P1)
-- Destinos canônicos e geocodificação.
-- Pins agregados por destino.
-- Filtros e painel lateral.
-- Lista acessível equivalente.
-- Testes de privacidade e precisão.
+- [x] Colunas de coordenadas, precisão, fonte e data em `resorts`.
+- [x] Edge Function de geocodificação progressiva com validação cidade/estado/país.
+- [x] RPC pública agregada sem dados de membros ou reservas.
+- [x] Mapa Leaflet/OpenStreetMap e lista acessível de destinos.
+- [ ] Smoke test visual desktop/mobile e validação da geocodificação em produção.
+- [ ] Painel lateral mais rico, filtros por temporada/modalidade e agrupamento avançado.
 
 ### Fase 3 — Conversão contextual (P1)
 - Ofertas por resort/região sob publicações.
@@ -304,10 +305,12 @@ Não otimizar apenas para tempo de tela, curtidas ou quantidade de notificaçõe
 - Painel pessoal de progresso.
 
 ### Fase 5 — Match engine (P1/P2)
-- Preferências de destino/datas.
-- Match unidirecional e bilateral.
-- Explicação dos critérios.
-- Alertas consentidos e proposta com confirmação.
+- [x] Preferências de destino e flexibilidade de datas no cadastro da oferta de troca.
+- [x] Função segura para match bilateral: os dois cotistas precisam desejar o destino um do outro.
+- [x] Hard filters de status ativo, semana disponível, modalidade troca e flexibilidade temporal.
+- [x] Score explicável e botão para consultar matches em Minhas Semanas.
+- [ ] Teste E2E com duas contas e semanas de teste autorizadas.
+- [ ] Proposta pré-preenchida a partir do match e alertas consentidos.
 
 ### Definition of Done
 - Código revisado em branch, parser e testes estáticos aprovados.
