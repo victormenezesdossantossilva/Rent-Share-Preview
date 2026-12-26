@@ -58,5 +58,14 @@ Deno.serve(async (req) => {
     console.error("push_track_failed", { user_id: auth.user.id, code: error.code });
     return reply({ error: "tracking_failed" }, 503);
   }
+
+  const { error: ledgerError } = await admin.from("push_delivery_attempts")
+    .update({ status: "opened", opened_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq("notification_id", id)
+    .eq("user_id", auth.user.id)
+    .eq("status", "sent");
+  if (ledgerError) {
+    console.error("push_open_ledger_update_failed", { user_id: auth.user.id, code: ledgerError.code });
+  }
   return reply({ tracked: true });
 });
