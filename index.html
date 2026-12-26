@@ -2423,7 +2423,7 @@ async function community(){
  if(allMembersQuery.error)throw new Error('Não foi possível carregar a atividade dos Clubs: '+allMembersQuery.error.message);
  const clubCounts=new Map((allMembersQuery.data||[]).map(x=>[x.club_id,Number(x.member_count)||0]));
  const dailyPrompts=['Qual lugar te surpreendeu mais do que você esperava — e por quê?','Praia ou montanha: qual destino você escolheria para uma viagem de última hora?','Compartilhe uma dica que economizou tempo ou dinheiro na sua última viagem.','Qual resort ou hospedagem você indicaria para uma viagem em família?','Que destino está no topo da sua lista de sonhos para este ano?','Qual comida local você ainda lembra com saudade?','Conte um perrengue de viagem que hoje virou uma boa história.'];
- const dayKey=Math.floor(Date.now()/86400000);
+ const localNow=new Date();const dayKey=Math.floor(Date.UTC(localNow.getFullYear(),localNow.getMonth(),localNow.getDate())/86400000);
  const dailyPrompt=dailyPrompts[((dayKey%7)+7)%7];
 
  const prefDest=(Array.isArray(feedPreferences.destinations)?feedPreferences.destinations:[]).map(x=>String(x).toLowerCase()),prefInterests=(Array.isArray(feedPreferences.interests)?feedPreferences.interests:[]).map(x=>String(x).toLowerCase()),prefResorts=(Array.isArray(feedPreferences.resorts)?feedPreferences.resorts:[]).map(x=>String(x).toLowerCase());
