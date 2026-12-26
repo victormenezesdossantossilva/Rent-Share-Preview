@@ -3831,5 +3831,29 @@ aiUpdate();
 }
 </style>
 
+<script id="swapstay-luma-analytics-v1">
+(()=>{'use strict';
+ const ENDPOINT='https://zefkspyjhpdcsqtyobck.supabase.co/functions/v1/luma-analytics';
+ let sid='';try{sid=sessionStorage.getItem('ss_luma_sid')||'';if(!sid){sid=crypto.randomUUID();sessionStorage.setItem('ss_luma_sid',sid)}}catch(e){sid=crypto.randomUUID()}
+ const send=(event,metadata={})=>{try{const payload={event_name:event,session_id:sid,page_path:location.pathname.slice(0,240)||'/',referrer_host:(()=>{try{return document.referrer?new URL(document.referrer).hostname:''}catch(e){return''}})(),metadata};fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),keepalive:true}).catch(()=>{})}catch(e){}};
+ let lastPath='';
+ const page=()=>{const path=location.pathname;if(path!==lastPath){lastPath=path;send('page_view')}};
+ page();
+ window.addEventListener('popstate',page);window.addEventListener('hashchange',page);
+ const originalPush=history.pushState;history.pushState=function(){const r=originalPush.apply(this,arguments);setTimeout(page,0);return r};
+ const originalReplace=history.replaceState;history.replaceState=function(){const r=originalReplace.apply(this,arguments);setTimeout(page,0);return r};
+ let searchTimer;document.addEventListener('input',e=>{const el=e.target;if(el instanceof HTMLInputElement&&(/search|busca|destino|explore/i.test([el.id,el.name,el.placeholder].join(' ')))){clearTimeout(searchTimer);searchTimer=setTimeout(()=>send('search',{search_category:'marketplace'}),900)}},true);
+ document.addEventListener('click',e=>{
+  const el=e.target?.closest?.('a,button,[role="button"],[data-listing-id],[data-resort-id]');if(!el)return;
+  if(el.matches('[data-listing-id],.listing-card,.listing-item,.offer-card'))send('listing_view',{entity_type:'listing',entity_id:el.getAttribute('data-listing-id')||''});
+  else if(el.matches('[data-resort-id],.resort-card'))send('resort_view',{entity_type:'resort',entity_id:el.getAttribute('data-resort-id')||''});
+  else if(el.closest('#swapAiPanel')||/luma|swap.?ai/i.test([el.id,el.getAttribute('aria-label'),el.textContent?.slice(0,45)].join(' ')))send('chat_open',{source:'site'});
+  else if(el.matches('a[href^="https://wa.me"],a[href^="mailto:"]'))send('contact_click',{source:'contact_link'});
+  else if(/favorit|salvar anúncio|salvar anuncio/i.test(el.textContent||''))send('favorite',{source:'listing_action'});
+  else if(/solicitar troca|pedir troca|exchange/i.test(el.textContent||''))send('exchange_request_start',{source:'listing_action'});
+ },true);
+ document.addEventListener('submit',e=>{const form=e.target;if(form instanceof HTMLFormElement&&/signup|register|cadastro|create-account/i.test([form.id,form.getAttribute('name'),form.className].join(' ')))send('signup_start',{source:'signup_form'})},true);
+})();
+</script>
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
