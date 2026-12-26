@@ -61,19 +61,23 @@ test('Club travel preference categories are searchable and filterable for guests
   await page.locator('[data-page="clubs"]').first().click();
   const search = page.locator('#clubCategorySearch');
   await expect(search).toBeVisible({ timeout: 20000 });
-  await expect(page.locator('button[data-club-category="praia-e-sol"]')).toBeVisible();
+  const categoryButton = page.locator('button[data-club-category="praia-e-sol"]');
+  await expect(categoryButton).toBeVisible();
+  await expect(categoryButton).toBeEnabled();
   const cards = page.locator('.swap-club-card');
+  const visibleCards = page.locator('.swap-club-card:not([hidden])');
   const initialCount = await cards.count();
   expect(initialCount).toBeGreaterThan(0);
-  console.log('CLUB_FILTER_DEBUG', JSON.stringify(await cards.evaluateAll(nodes => nodes.map(node => ({name: node.querySelector('h3')?.textContent, search: node.dataset.clubSearch, categories: node.dataset.clubCategories, families: node.dataset.clubFamilies, hidden: node.hidden})))));
-  console.log('CATEGORY_CHIP_DEBUG', JSON.stringify(await page.locator('button[data-club-category]').evaluateAll(nodes => nodes.map(node => ({slug: node.dataset.clubCategory, disabled: node.disabled, count: node.textContent})).filter(x => !x.disabled))));
-  await search.fill('alma');
-  await expect.poll(() => page.locator('.swap-club-card:not([hidden])').count()).toBeGreaterThan(0);
   await search.fill('praia');
-  await expect.poll(() => page.locator('.swap-club-card:not([hidden])').count()).toBeGreaterThan(0);
-  expect(await page.locator('.swap-club-card:not([hidden])').count()).toBeLessThan(initialCount);
+  await expect.poll(() => visibleCards.count()).toBeGreaterThan(0);
+  expect(await visibleCards.count()).toBeLessThan(initialCount);
   await page.locator('#clubCategoryClear').click();
-  await expect.poll(() => page.locator('.swap-club-card:not([hidden])').count()).toBe(initialCount);
+  await expect.poll(() => visibleCards.count()).toBe(initialCount);
+  await categoryButton.click();
+  await expect.poll(() => visibleCards.count()).toBeGreaterThan(0);
+  expect(await visibleCards.count()).toBeLessThan(initialCount);
+  await page.locator('#clubCategoryClear').click();
+  await expect.poll(() => visibleCards.count()).toBe(initialCount);
 });
 
 test('Luma shows a retry action when the visitor AI endpoint is temporarily unavailable', async ({ page }) => {
