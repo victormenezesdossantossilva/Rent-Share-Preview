@@ -3395,5 +3395,36 @@ aiUpdate();
 #swapAiPanel #swapAiStage .luma-caption{width:min(55%,210px)!important}
 }
 </style>
+
+<style id="luma-full-body-no-crop">
+/* Mantém a personagem inteira e reserva uma faixa própria para o cartão. */
+#swapAiPanel #swapAiStage{overflow:hidden!important}
+#swapAiPanel #swapAiStage .luma-orbit{
+ position:absolute!important;left:0!important;right:0!important;top:0!important;bottom:88px!important;
+ width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ overflow:visible!important;animation:none!important;transform:none!important;filter:none!important;
+}
+#swapAiPanel #swapAiStage .luma-orbit>img{
+ position:relative!important;inset:auto!important;display:block!important;
+ width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;
+ object-fit:contain!important;object-position:center center!important;
+ transform:none!important;transform-origin:center!important;
+}
+#swapAiPanel #swapAiStage .luma-caption{
+ left:12px!important;right:12px!important;bottom:10px!important;
+ width:auto!important;max-width:none!important;padding:8px 11px!important;
+}
+@media(max-width:760px){
+ #swapAiPanel #swapAiStage{flex-basis:250px!important;height:250px!important;min-height:250px!important;max-height:250px!important}
+ #swapAiPanel #swapAiStage .luma-orbit{top:0!important;bottom:82px!important;height:auto!important;width:100%!important}
+ #swapAiPanel #swapAiStage .luma-orbit>img{width:100%!important;height:100%!important;object-fit:contain!important;object-position:center center!important}
+ #swapAiPanel #swapAiStage .luma-caption{left:auto!important;right:10px!important;bottom:9px!important;width:min(55%,220px)!important}
+}
+@media(max-width:420px){
+ #swapAiPanel #swapAiStage{flex-basis:232px!important;height:232px!important;min-height:232px!important;max-height:232px!important}
+ #swapAiPanel #swapAiStage .luma-orbit{bottom:78px!important}
+}
+</style>
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
