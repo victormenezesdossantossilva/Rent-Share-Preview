@@ -1,14 +1,66 @@
-/* SwapStay service worker: push + network-only fetch. No private/API data is cached. */
-self.addEventListener('install', event => { self.skipWaiting(); });
-self.addEventListener('activate', event => { event.waitUntil(self.clients.claim()); });
-// Network-only: never cache Supabase responses, sessions, messages, or user data.
+/* SwapStay service worker: offline app shell + push.
+   Never cache authenticated Supabase/API responses or private user data. */
+const SHELL_CACHE = 'swapstay-shell-v2';
+const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg'];
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    await Promise.all(SHELL_ASSETS.map(async path => {
+      try {
+        const response = await fetch(path, { cache: 'reload' });
+        if (response.ok) await cache.put(path, response);
+      } catch (_) {}
+    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith('swapstay-shell-') && key !== SHELL_CACHE).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  event.respondWith(fetch(request));
+
+  // Never intercept or cache authentication, database, storage, realtime or Edge Function data.
+  if (/^\/(functions|rest|auth|storage|realtime)\//.test(url.pathname)) return;
+
+  if (request.mode === 'navigate' || request.headers.get('accept')?.includes('text/html')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put('/index.html', response.clone());
+        return response;
+      } catch (_) {
+        return (await cache.match('/index.html')) || (await cache.match('/')) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // Stale-while-revalidate for same-origin static assets only.
+  if (/\.(?:css|js|svg|png|webp|avif|woff2?|ico|webmanifest)$/i.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      const cached = await cache.match(request);
+      const update = fetch(request).then(response => {
+        if (response.ok) cache.put(request, response.clone());
+        return response;
+      }).catch(() => cached);
+      return cached || update;
+    })());
+  }
 });
+
 self.addEventListener('push', event => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch (_) {}
@@ -23,6 +75,7 @@ self.addEventListener('push', event => {
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
+
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   let target;
