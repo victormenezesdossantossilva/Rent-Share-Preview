@@ -472,3 +472,5 @@ Alertas sugeridos:
 - push-register v3 salva granted, denied e default; registra erros de backend e atualiza subscription.
 - push-dispatch v13 marca o dispositivo como unregistered quando o endpoint retorna 404/410.
 - A camada cobre o diagnóstico de permissão negada, inscrição inválida e falha de persistência para Web Push. FCM/APNs continuam pendentes.
+
+- push-track v3 também atualiza opened_at e o status do ledger por notificação/usuário após validar o vínculo da notificação.
