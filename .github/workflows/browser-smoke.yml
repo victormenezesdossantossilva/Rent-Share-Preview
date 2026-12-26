@@ -1,0 +1,40 @@
+name: SwapStay browser smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Public SwapStay URL to validate
+        required: false
+        default: https://rent-share-preview2.pages.dev
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'tests/**'
+      - '.github/workflows/browser-smoke.yml'
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Validate desktop and mobile public shell
+        env:
+          SWAPSTAY_BASE_URL: ${{ github.event.inputs.base_url || 'https://rent-share-preview2.pages.dev' }}
+        run: npx playwright test tests/public-shell.smoke.spec.js --reporter=line
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: swapstay-browser-smoke
+          path: artifacts/
+          if-no-files-found: ignore
