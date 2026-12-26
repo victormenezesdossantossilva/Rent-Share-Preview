@@ -38,7 +38,6 @@ export default {
       const { data: resorts, error: listError } = await admin
         .from("resorts")
         .select("id,city,state,country")
-        .eq("is_catalog", true)
         .is("latitude", null)
         .is("geo_status", null)
         .limit(250);
