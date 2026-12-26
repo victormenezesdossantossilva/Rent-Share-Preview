@@ -2915,7 +2915,7 @@ document.head.appendChild(lumaIntegratedLayout);
 
 
 const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';aiLaunch.innerHTML='<img src="assets/luma/luma-main.webp" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
-const aiPanel=document.createElement('section');aiPanel.id='swapAiPanel';aiPanel.innerHTML='<aside id="swapAiStage" aria-label="Luma, sua concierge de viagens"><div class="luma-orbit"><img src="assets/luma/luma-full-clean.webp" alt="Luma, concierge virtual da SwapStay"></div><div class="luma-caption"><strong>Luma</strong><span>Sua concierge inteligente de viagens</span><div class="luma-status">Online para ajudar</div></div></aside><div class="swap-ai-chat"><header id="swapAiHeader"><div class="mark"><img src="assets/luma/luma-main.webp" alt="Luma"></div><div class="copy"><strong>Luma</strong><small></small></div><button type="button" id="swapAiClose" aria-label="Close">×</button></header><div id="swapAiTools"><span class="small muted">✦ Luma · SwapStay</span><div class="ai-tool-actions"><button type="button" id="swapAiNew"></button><button type="button" id="swapAiEnd">Finalizar</button></div></div><div id="swapAiMessages" aria-live="polite"></div><form id="swapAiComposer"><textarea id="swapAiInput" rows="1" maxlength="2000"></textarea><div class="compose"><small>Não compartilhe senhas ou dados de pagamento.</small><button type="button" id="swapAiVoice" title="Ouvir respostas" aria-pressed="false">🔊</button><button type="button" id="swapAiMic" class="swap-ai-record" title="Toque para falar com a Luma" aria-label="Gravar mensagem de voz" aria-pressed="false"><span class="swap-ai-record-icon" aria-hidden="true">🎙</span><span class="swap-ai-record-label">Falar</span></button><button id="swapAiSend" type="submit"></button></div></form></div>';document.body.appendChild(aiPanel);
+const aiPanel=document.createElement('section');aiPanel.id='swapAiPanel';aiPanel.innerHTML='<aside id="swapAiStage" aria-label="Luma, sua concierge de viagens"><div class="luma-orbit"><img src="assets/luma/luma-main.webp" alt="Luma, concierge virtual da SwapStay"></div><div class="luma-caption"><strong>Luma</strong><span>Sua concierge inteligente de viagens</span><div class="luma-status">Online para ajudar</div></div></aside><div class="swap-ai-chat"><header id="swapAiHeader"><div class="mark"><img src="assets/luma/luma-main.webp" alt="Luma"></div><div class="copy"><strong>Luma</strong><small></small></div><button type="button" id="swapAiClose" aria-label="Close">×</button></header><div id="swapAiTools"><span class="small muted">✦ Luma · SwapStay</span><div class="ai-tool-actions"><button type="button" id="swapAiNew"></button><button type="button" id="swapAiEnd">Finalizar</button></div></div><div id="swapAiMessages" aria-live="polite"></div><form id="swapAiComposer"><textarea id="swapAiInput" rows="1" maxlength="2000"></textarea><div class="compose"><small>Não compartilhe senhas ou dados de pagamento.</small><button type="button" id="swapAiVoice" title="Ouvir respostas" aria-pressed="false">🔊</button><button type="button" id="swapAiMic" class="swap-ai-record" title="Toque para falar com a Luma" aria-label="Gravar mensagem de voz" aria-pressed="false"><span class="swap-ai-record-icon" aria-hidden="true">🎙</span><span class="swap-ai-record-label">Falar</span></button><button id="swapAiSend" type="submit"></button></div></form></div>';document.body.appendChild(aiPanel);
 // Luma: preservar integralmente a fotografia original. Nenhum recorte ou remoção automática de fundo.
 const lumaPortrait=aiPanel.querySelector('#swapAiStage .luma-orbit img');
 lumaPortrait?.addEventListener('load',()=>{$('swapAiStage')?.classList.add('luma-original-ready')},{once:true});
@@ -3455,6 +3455,23 @@ aiUpdate();
 @media(max-width:420px){
  #swapAiPanel #swapAiStage{flex-basis:246px!important;height:246px!important;min-height:246px!important;max-height:246px!important}
  #swapAiPanel #swapAiStage .luma-orbit{inset:9px 20px 82px!important}
+}
+</style>
+
+<style id="luma-close-portrait-v4">
+/* Usa o retrato próximo aprovado; enquadramento natural sem cortar o rosto. */
+#swapAiPanel #swapAiStage .luma-orbit{
+ position:absolute!important;inset:8px 10px 92px!important;width:auto!important;height:auto!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important;
+}
+#swapAiPanel #swapAiStage .luma-orbit>img{
+ width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;
+ object-fit:contain!important;object-position:center 28%!important;
+ transform:none!important;border-radius:18px!important;
+}
+@media(max-width:760px){
+ #swapAiPanel #swapAiStage .luma-orbit{inset:8px 12px 86px!important}
+ #swapAiPanel #swapAiStage .luma-orbit>img{object-fit:contain!important;object-position:center 24%!important}
 }
 </style>
 </body></html>
