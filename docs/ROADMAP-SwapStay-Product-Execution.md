@@ -440,3 +440,9 @@ Uma história só é concluída quando:
 - Frontend cria/usa um device_id local e envia estado de permissão ao backend.
 - push-dispatch v13 marca dispositivo como unregistered ao receber endpoint inválido 404/410.
 - Ainda é necessário validar estes estados com navegador real e conta autenticada.
+
+
+### Atualização — Push UX e autonomia de conhecimento da Luma (26/12/2026)
+- S0: corrigido o vínculo entre a preferência Push e a inscrição real do dispositivo; painel de recuperação e timeouts Web API adicionados. Falta E2E em navegador autenticado e confirmação de deploy Cloudflare.
+- Navegação: Club passou a ocupar a quarta posição no menu lateral e na navegação móvel.
+- Luma: ciclo autônomo de pesquisa pública a cada cinco minutos, independente do Gemini, com allowlist de fontes, filtro de risco, deduplicação por URL e publicação somente de conhecimento de atendimento. Alterações operacionais e de sistema seguem com aprovação humana.
