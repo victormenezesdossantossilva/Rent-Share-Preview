@@ -448,3 +448,10 @@ Decisões antes da produção:
 
 ## Registro de execução
 Consulte [docs/implementation-status-2026-12-26.md](./implementation-status-2026-12-26.md) para o que foi implementado nesta rodada, versões implantadas, testes realizados e pendências de publicação.
+
+
+---
+
+## Especificação definitiva v2
+
+A especificação detalhada e atualizada de publicação de cotistas, Clubs, feed unificado, matchmaking, alertas multicanal e conversão está em [`PRD-SwapStay-Publicacao-Match-Comunidade-v2.md`](./PRD-SwapStay-Publicacao-Match-Comunidade-v2.md). Ela passa a ser a referência operacional para esses módulos e registra o baseline técnico observado em 26/12/2026, lacunas, regras, wireframes, eventos, dados, segurança, fases e critérios E2E.
