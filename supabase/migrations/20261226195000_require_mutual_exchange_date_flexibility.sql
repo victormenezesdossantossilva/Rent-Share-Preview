@@ -1,0 +1,71 @@
+-- Require both cotistas to accept the date difference independently.
+create or replace function app_private.swapstay_find_exchange_matches_impl(p_listing_id uuid)
+returns table (
+  listing_id uuid,title text,resort_name text,city text,state text,
+  start_date date,end_date date,cover_url text,
+  compatibility_score integer,match_reasons text[]
+)
+language plpgsql stable security definer set search_path=''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_source record;
+begin
+  if v_uid is null then raise exception 'authentication_required' using errcode='28000'; end if;
+  select l.id,l.owner_id,l.listing_type,l.status,l.desired_resort_ids,l.desired_regions,
+         l.date_flexibility_days,l.image_urls,w.start_date,w.end_date,w.status as week_status,
+         r.id as source_resort_id,r.city as source_city,r.state as source_state
+  into v_source
+  from public.listings l
+  join public.weeks w on w.id=l.week_id
+  join public.ownerships o on o.id=w.ownership_id and o.owner_id=l.owner_id
+  join public.resorts r on r.id=o.resort_id
+  where l.id=p_listing_id and l.owner_id=v_uid;
+  if not found then raise exception 'listing_not_found_or_not_owned' using errcode='P0002'; end if;
+  if v_source.listing_type<>'exchange' or v_source.status<>'active' or v_source.week_status<>'available' then
+    raise exception 'source_listing_must_be_active_exchange' using errcode='22023';
+  end if;
+
+  return query
+  select candidate.id,candidate.title,target_resort.name,target_resort.city,target_resort.state,
+         target_week.start_date,target_week.end_date,
+         coalesce(candidate.image_urls[1],target_resort.cover_url),
+         least(100,greatest(0,
+           30
+           + greatest(0,25-(abs(v_source.start_date-target_week.start_date)+abs(v_source.end_date-target_week.end_date))::integer)
+           + 15
+           + case when candidate.description is not null and length(candidate.description)>=80 then 10 else 5 end
+           + case when coalesce(candidate.image_urls[1],target_resort.cover_url) is not null then 10 else 0 end
+           + 10
+         ))::integer,
+         array_remove(array[
+           'Preferências de destino recíprocas',
+           case when v_source.start_date=target_week.start_date and v_source.end_date=target_week.end_date then 'Períodos idênticos' else 'Datas dentro da flexibilidade declarada por ambas as partes' end,
+           case when coalesce(candidate.image_urls[1],target_resort.cover_url) is not null then 'Oferta com foto' else null end,
+           case when candidate.description is not null and length(candidate.description)>=80 then 'Descrição detalhada' else null end
+         ],null)
+  from public.listings candidate
+  join public.weeks target_week on target_week.id=candidate.week_id and target_week.status='available'
+  join public.ownerships target_ownership on target_ownership.id=target_week.ownership_id and target_ownership.owner_id=candidate.owner_id
+  join public.resorts target_resort on target_resort.id=target_ownership.resort_id
+  where candidate.status='active' and candidate.listing_type='exchange' and candidate.owner_id<>v_uid
+    and (
+      v_source.desired_resort_ids @> array[target_resort.id]::uuid[]
+      or exists(select 1 from unnest(coalesce(v_source.desired_regions,'{}'::text[])) wanted(region)
+        where lower(wanted.region) in (lower(target_resort.city),lower(coalesce(target_resort.state,'')),lower(target_resort.city||', '||coalesce(target_resort.state,''))))
+    )
+    and (
+      candidate.desired_resort_ids @> array[v_source.source_resort_id]::uuid[]
+      or exists(select 1 from unnest(coalesce(candidate.desired_regions,'{}'::text[])) wanted(region)
+        where lower(wanted.region) in (lower(v_source.source_city),lower(coalesce(v_source.source_state,'')),lower(v_source.source_city||', '||coalesce(v_source.source_state,''))))
+    )
+    and abs(v_source.start_date-target_week.start_date)<=v_source.date_flexibility_days
+    and abs(v_source.end_date-target_week.end_date)<=v_source.date_flexibility_days
+    and abs(v_source.start_date-target_week.start_date)<=candidate.date_flexibility_days
+    and abs(v_source.end_date-target_week.end_date)<=candidate.date_flexibility_days
+  order by (abs(v_source.start_date-target_week.start_date)+abs(v_source.end_date-target_week.end_date)) asc,candidate.created_at desc
+  limit 50;
+end;
+$$;
+revoke all on function app_private.swapstay_find_exchange_matches_impl(uuid) from public,anon,authenticated;
+grant execute on function app_private.swapstay_find_exchange_matches_impl(uuid) to authenticated;
