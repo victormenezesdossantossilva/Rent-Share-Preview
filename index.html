@@ -857,17 +857,6 @@ html{scroll-padding-top:76px;scroll-behavior:smooth}
 @media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
  .top,.bottom{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 }
-</style><style id="luma-seamless-background">
-/* Remove o retângulo claro da fotografia sem trocar a arte original da Luma. */
-#swapAiPanel #swapAiStage{background:radial-gradient(ellipse at 50% 28%,#2b4d7d 0,#142d54 55%,#091a35 100%)!important}
-#swapAiPanel #swapAiStage .luma-orbit{background:transparent!important;isolation:isolate!important}
-#swapAiPanel #swapAiStage .luma-orbit img{background:transparent!important;mix-blend-mode:normal!important}
-#swapAiPanel #swapAiStage:not(.luma-bg-removed) .luma-orbit img{opacity:0!important}
-#swapAiPanel #swapAiStage.luma-bg-removed .luma-orbit img{opacity:1!important}
-#swapAiPanel #swapAiStage.luma-bg-removed-fallback .luma-orbit img{opacity:1!important;mix-blend-mode:multiply!important}
-@media(max-width:760px){
- #swapAiPanel #swapAiStage{background:radial-gradient(ellipse at 50% 28%,#2b4d7d 0,#142d54 55%,#091a35 100%)!important}
-}
 </style><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(error=>console.warn('SwapStay: falha ao registrar service worker.',error));});}</script><style id="luma-static-portrait-fix">
 /* Luma: retrato único e completo. Sem projeções, recortes, poses ou movimento. */
 #swapAiStage{overflow:hidden!important}
@@ -3094,6 +3083,11 @@ aiUpdate();
 #swapAiPanel #swapAiStage .luma-orbit img{display:block!important;width:auto!important;height:auto!important;max-width:88%!important;max-height:88%!important;object-fit:contain!important;object-position:center!important;opacity:1!important;visibility:visible!important;mix-blend-mode:normal!important;filter:none!important;transform:none!important;animation:none!important;border-radius:18px!important;box-shadow:0 16px 42px rgba(0,0,0,.22)!important;}
 #swapAiPanel #swapAiStage:not(.luma-original-ready) .luma-orbit img{opacity:1!important;}
 @media(max-width:760px){#swapAiPanel #swapAiStage .luma-orbit img{max-width:90%!important;max-height:86%!important;border-radius:14px!important;}}
+</style>
+<style id="luma-visibility-emergency-fix">
+/* Correção: neutraliza regras antigas que escondiam a foto esperando remoção de fundo. */
+#swapAiPanel #swapAiStage .luma-orbit img,#swapAiPanel #swapAiStage:not(.luma-bg-removed) .luma-orbit img,#swapAiPanel #swapAiStage.luma-bg-removed-fallback .luma-orbit img{opacity:1!important;visibility:visible!important;display:block!important;mix-blend-mode:normal!important;}
+#swapAiPanel #swapAiStage .luma-orbit{opacity:1!important;visibility:visible!important;}
 </style>
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
