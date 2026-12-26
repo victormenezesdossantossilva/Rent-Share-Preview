@@ -105,6 +105,14 @@ test('Brazil vacation club directory and five-region resort highlights are visib
   await expect(page.getByRole('heading', { name: 'Clubes de férias e redes de intercâmbio' })).toBeVisible({ timeout: 20000 });
   expect(await page.locator('.ss-vacation-club-card').count()).toBeGreaterThan(0);
   await expect(page.locator('.ss-exchange-links a')).toHaveCount(2);
+  expect(await page.locator('.ss-affiliated-resort').count()).toBeGreaterThan(0);
+  await page.locator('#ssAffiliatedResortSearch').fill('DJ60');
+  await expect(page.locator('.ss-affiliated-resort:visible')).toHaveCount(1);
+  await expect(page.locator('.ss-affiliated-resort:visible')).toContainText('Wellness Beach Park Resort');
+  await page.locator('#ssAffiliatedResortSearch').fill('');
+  await page.locator('[data-affiliation-filter="Interval International"]').click();
+  expect(await page.locator('.ss-affiliated-resort:visible').count()).toBeGreaterThan(0);
+  await expect(page.locator('.ss-affiliated-resort:visible').first()).toHaveAttribute('data-affiliation-network', 'Interval International');
 });
 
 test('iPhone Safari receives the Add to Home Screen installation guide', async ({ browser }) => {
