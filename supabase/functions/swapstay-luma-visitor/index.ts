@@ -5,6 +5,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (() => { try { return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default || ""; } catch { return ""; } })();
 const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") || Deno.env.get("GOOGLE_API_KEY") || "";
 const MODEL = "gemini-3.5-flash-lite";
+const MODEL_FALLBACKS = ["gemini-3.1-flash-lite"];
 function cors(origin: string | null) {
   const allowed = origin === ORIGIN || (origin && /^https:\/\/[a-z0-9-]+\.rent-share-preview2\.pages\.dev$/.test(origin)) ? origin : ORIGIN;
   return {
@@ -21,6 +22,7 @@ const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u0
 async function adminRequest(path: string, init: RequestInit = {}) {
   const response = await fetch(SUPABASE_URL + "/rest/v1/" + path, {
     ...init,
+    signal: init.signal ?? AbortSignal.timeout(6500),
     headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY, "Content-Type": "application/json", ...(init.headers || {}) },
   });
   const raw = await response.text();
@@ -144,10 +146,15 @@ function stageRank(stage: string) {
   return ({ novo: 0, explorando: 1, qualificado: 2, pronto_para_cadastro: 3, convertido: 4, desqualificado: -1 } as Record<string, number>)[stage] ?? 0;
 }
 
-function visitorFallback(message:string, knowledgeBase:any[], language:string) {
+function visitorFallback(message:string,knowledgeBase:any[],language:string,history:any[] = []) {
  const q=normalize(message), en=language==="en", es=language==="es";
  const say=(pt:string,a:string,b:string)=>en?a:es?b:pt;
  const kb=Array.isArray(knowledgeBase)?knowledgeBase.find((x:any)=>q.split(/\s+/).filter((w:string)=>w.length>4).some((w:string)=>normalize([x.title,x.category,x.content].join(" ")).includes(w))):null;
+ const previousAssistant = [...history].reverse().find((item: any) => item.role === "model")?.parts?.[0]?.text || "";
+ const previousQuestion = normalize(previousAssistant);
+ if (/\b(praia|mar|litoral|beira mar)\b/.test(q) && /prefere|praia|montanha/.test(previousQuestion)) return say("Praia então! 🌊 Você prefere uma praia tranquila para descansar ou um destino mais animado, com passeios e restaurantes?","Beach it is! 🌊 Do you prefer a quiet beach to relax or a livelier destination with activities and restaurants?","¡Playa entonces! 🌊 ¿Prefieres una playa tranquila para descansar o un destino animado con actividades y restaurantes?");
+ if (/\b(frio|montanha|serra|neve)\b/.test(q) && /prefere|praia|montanha/.test(previousQuestion)) return say("Frio e montanha! 🏔️ Você imagina uma viagem de chalé e descanso ou trilhas e aventura?","Mountains and cooler weather! 🏔️ Do you imagine a cozy cabin or trails and adventure?","¡Montaña y clima fresco! 🏔️ ¿Imaginas una cabaña acogedora o rutas y aventura?");
+ if (/\b(familia|crianças|criancas|filhos)\b/.test(q) && /com quem|companhia|viajar|viagem/.test(previousQuestion)) return say("Viagem em família! ❤️ Qual faixa de idade das crianças? Assim consigo sugerir experiências mais adequadas.","A family trip! ❤️ What age range are the children? That helps me suggest suitable experiences.","¡Un viaje en familia! ❤️ ¿Qué edades tienen los niños? Así puedo sugerir experiencias adecuadas.");
  if(/\b(oi|ola|olá|bom dia|boa tarde|boa noite|hello|hi|hola)\b/.test(q))return say("Oi! ❤️ Eu sou a Luma, sua Personal Travel de apresentação do SwapStay. Você prefere praia e mar ou frio e montanha?","Hi! ❤️ I'm Luma, SwapStay's introductory Personal Travel. Do you prefer beaches and sea or mountains and cold weather?","¡Hola! ❤️ Soy Luma, tu Personal Travel de SwapStay. ¿Prefieres playa y mar o frío y montaña?");
  if(/multipropriedade|timeshare|tempo compartilhado|cota/.test(q))return say("Multipropriedade é um modelo em que várias pessoas compartilham a titularidade de um imóvel e têm períodos de uso definidos. No Brasil, há regras próprias; não é automaticamente igual a clube de férias ou programa de pontos. Quer entender a diferença?","Fractional ownership lets multiple people share property title with defined usage periods. It is not automatically the same as vacation clubs or points programs. Want to understand the difference?","La multipropiedad permite compartir la titularidad de un inmueble con períodos de uso definidos. No es automáticamente igual a clubes vacacionales o puntos. ¿Quieres entender la diferencia?");
  if(/\b(rci|booking|airbnb)\b/.test(q))return say("Airbnb é um marketplace de hospedagens; Booking.com é uma plataforma de reservas; RCI é uma rede de intercâmbio de férias. O SwapStay é uma comunidade para aluguel e troca de estadias.","Airbnb is an accommodation marketplace; Booking.com is a booking platform; RCI is a vacation exchange network. SwapStay is a community for rentals and stay exchanges.","Airbnb es un mercado de alojamientos; Booking.com es una plataforma de reservas; RCI es una red de intercambio vacacional. SwapStay es una comunidad para alquiler e intercambio.");
@@ -170,7 +177,13 @@ Deno.serve(async (req: Request) => {
     const sessionId = String(body?.session_id || "");
     if (!/^[a-zA-Z0-9_-]{12,80}$/.test(sessionId)) return json({ error: "Sessão inválida. Atualize a página e tente novamente." }, 400, origin);
     if (!message || message.length > 1200) return json({ error: "Envie uma mensagem de até 1.200 caracteres." }, 400, origin);
-    const rateAllowed = await adminRequest("rpc/luma_consume_visitor_rate_limit", { method: "POST", body: JSON.stringify({ p_session_id: sessionId, p_limit: 12, p_window_seconds: 300 }) }).catch(() => false);
+    let rateAllowed: any;
+    try {
+      rateAllowed = await adminRequest("rpc/luma_consume_visitor_rate_limit", { method: "POST", body: JSON.stringify({ p_session_id: sessionId, p_limit: 12, p_window_seconds: 300 }) });
+    } catch (error) {
+      console.error("Visitor Luma rate-limit service unavailable", error instanceof Error ? error.message : "unknown");
+      return json({ error: "A proteção da conversa está temporariamente indisponível. Tente novamente em instantes." }, 503, origin);
+    }
     if (rateAllowed !== true) return json({ error: "Vamos com calma 😊 Aguarde alguns minutos para continuar nossa conversa." }, 429, origin);
     const history = Array.isArray(body?.history) ? body.history.slice(-20).map((item: any) => ({
       role: item?.role === "model" ? "model" : "user",
@@ -247,13 +260,27 @@ Responda agora de forma natural. Se a pessoa ainda estiver conhecendo a Luma, pr
     let continuityMode = false;
     if(GEMINI_KEY){
       try{
-        const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(GEMINI_KEY)}`,{
+        const candidates = [MODEL, ...MODEL_FALLBACKS];
+      let response: Response | null = null;
+      for (let i = 0; i < candidates.length; i++) {
+        try {
+          response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${candidates[i]}:generateContent?key=${encodeURIComponent(GEMINI_KEY)}`,{
           method:"POST",headers:{"Content-Type":"application/json"},
           body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:900,temperature:0.68}}),
-          signal:AbortSignal.timeout(8_000),
+          signal:AbortSignal.timeout(i===0?7_500:5_500),
         });
-        if(response.ok){const payload=await response.json();answer=payload?.candidates?.[0]?.content?.parts?.map((part:any)=>part.text||"").join("").trim()||"";}
-        else console.warn("Visitor Luma fallback activated",response.status);
+        if (response.ok) break;
+        console.warn("Visitor Gemini model attempt failed", candidates[i], response.status);
+        if (![404,429,500,502,503,504].includes(response.status)) break;
+        await response.body?.cancel().catch(() => {});
+        response = null;
+      } catch (error) {
+        console.warn("Visitor Gemini model attempt timed out", candidates[i], error instanceof Error ? error.message : "unknown");
+        response = null;
+      }
+      }
+      if(response?.ok){const payload=await response.json();answer=payload?.candidates?.[0]?.content?.parts?.map((part:any)=>part.text||"").join("").trim()||"";}
+      else console.warn("Visitor Luma continuity mode activated", "provider_unavailable");
       }catch(error){console.warn("Visitor Gemini unavailable",error instanceof Error?error.message:"unknown");}
     }
     if(!answer){
@@ -273,7 +300,7 @@ Responda agora de forma natural. Se a pessoa ainda estiver conhecendo a Luma, pr
           ? `Encontré ${count} resorts en el catálogo público. Sus fotos reales y enlaces de detalles aparecen abajo. Estar en el catálogo no significa que haya una estancia activa disponible.`
           : `Encontrei ${count} empreendimentos no catálogo público. As fotos reais e os links para ver os detalhes estão logo abaixo. Estar no catálogo não significa que exista uma semana ativa disponível.`;
       } else {
-        answer=visitorFallback(message,knowledgeBase,language);
+        answer=visitorFallback(message,knowledgeBase,language,history);
       }
     }
     if (!SUPABASE_URL || !SERVICE_KEY) throw new Error("Visitor preference store is not configured");
