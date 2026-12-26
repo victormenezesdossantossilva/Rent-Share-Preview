@@ -280,6 +280,7 @@ Não otimizar apenas para tempo de tela, curtidas ou quantidade de notificaçõe
 - Indicadores reais.
 - Radar de destinos em lista/chips até geocodificação.
 - Flash Swaps com anúncios reais ativos.
+- [x] RPC público sanitizado de Flash Swaps para visitantes, sem proprietário/perfil ou dados de reserva.
 - Destaques de contribuição com regra transparente.
 - Realtime para posts, comentários, anúncios e membership.
 - Estados vazios premium e responsivos.
