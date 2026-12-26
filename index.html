@@ -2388,6 +2388,9 @@ async function chatroom(){
  const c=conversations.find(x=>x.conversation_id===activeChat);
  if(!c)throw new Error('Esta conversa não está vinculada à sua conta. Volte às Mensagens e abra uma conversa disponível.');
  const title=(c.other_user_name||'Viajante').trim()||'Viajante';
+ const personResult=await sb.from('profiles').select('full_name,avatar_url,is_verified').eq('id',c.other_user_id).maybeSingle();
+ const person=personResult.error?{}:(personResult.data||{});
+ const avatarMarkup=person.avatar_url?'<img src="'+esc(person.avatar_url)+'" alt="">':esc((title||'V')[0].toUpperCase());
  const r=await sb.from('messages').select('id,sender_id,content,created_at,read_at').eq('conversation_id',activeChat).order('created_at');
  if(r.error)throw r.error;
  const marked=await sb.rpc('mark_conversation_read',{p_conversation_id:activeChat});
