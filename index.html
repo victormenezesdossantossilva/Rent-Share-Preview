@@ -1858,6 +1858,38 @@ async function oauth(provider){authMsg('Abrindo login '+provider+'...');try{cons
 async function sendOtp(){const phone=$('phone').value.trim();if(!/^\+\d{10,15}$/.test(phone)){authMsg('Informe o telefone no formato internacional, exemplo +5585999999999.');return}try{const r=await sb.auth.signInWithOtp({phone,options:{channel:$('phonechannel').value}});if(r.error)throw r.error;$('otpwrap').classList.remove('hidden');authMsg('Código solicitado. Confira o SMS/WhatsApp.')}catch(e){authMsg(e.message||'Configure um provedor SMS/WhatsApp no Supabase para enviar códigos.')}}
 async function verifyOtp(){const phone=$('phone').value.trim(),token=$('otp').value.trim();if(!token){authMsg('Digite o código recebido.');return}try{const r=await sb.auth.verifyOtp({phone,token,type:'sms'});if(r.error)throw r.error;authMsg('Telefone confirmado. Entrando...');await boot()}catch(e){authMsg(e.message||'Código inválido ou expirado.')}}
 let bootPromise=null;
+
+async function onboardingPage(){
+ page='onboarding';
+ $('main').innerHTML='<section class="onboarding-shell"><div class="onboarding-intro"><span class="home-overline">BEM-VINDO AO SWAPSTAY</span><h1>Vamos preparar seu perfil</h1><p>Uma conta por pessoa. O CPF não aparece publicamente.</p></div><form id="onboardingForm" class="onboarding-card"><label class="label">CPF</label><input class="input" id="onboardCpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required><small class="muted">Um identificador criptográfico impede o uso do mesmo CPF em outra conta.</small><label class="label">Como você vai usar o SwapStay?</label><select class="input" id="onboardRole"><option value="traveler">Viajante</option><option value="host">Anfitrião</option><option value="both">Ambos</option></select><div id="onboardHostFields" class="hidden"><div class="divider"></div><h2>Sua primeira propriedade</h2><label class="label">Tipo</label><select class="input" id="onboardPropertyType"><option value="multiproperty">Multipropriedade / time share</option><option value="room">Quarto</option><option value="house">Casa / apartamento</option><option value="hotel">Hotel / resort</option><option value="inn">Pousada</option></select><label class="label">Nome</label><input class="input" id="onboardPropertyTitle" maxlength="120"><label class="label">Endereço</label><input class="input" id="onboardAddress" maxlength="240"><div class="formgrid"><div><label class="label">Cidade</label><input class="input" id="onboardCity" maxlength="80"></div><div><label class="label">Estado / região</label><input class="input" id="onboardState" maxlength="80"></div></div><label class="label">País</label><input class="input" id="onboardCountry" value="Brasil" maxlength="80"><div class="formgrid"><div><label class="label">Latitude (opcional)</label><input class="input" id="onboardLat" type="number" step="any" min="-90" max="90"></div><div><label class="label">Longitude (opcional)</label><input class="input" id="onboardLng" type="number" step="any" min="-180" max="180"></div></div><label class="label">Fotos</label><input class="input" id="onboardPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Até 8 imagens JPG, PNG ou WebP de 8 MB cada.</small></div><label class="onboarding-consent"><input type="checkbox" id="onboardConsent" required><span>Confirmo que os dados são meus e concordo com o uso do CPF para prevenção de contas duplicadas, conforme a política de privacidade.</span></label><div id="onboardError" class="auth-feedback" role="alert"></div><button class="btn blue block" id="onboardSubmit" type="submit">Concluir cadastro</button></form></section>';
+ const form=$('onboardingForm'),role=$('onboardRole'),host=$('onboardHostFields');
+ role.addEventListener('change',()=>host.classList.toggle('hidden',role.value==='traveler'));
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();const b=$('onboardSubmit'),fail=m=>$('onboardError').textContent=m,wantsHost=role.value!=='traveler';
+  if(b.disabled)return;
+  if(wantsHost&&['onboardPropertyTitle','onboardAddress','onboardCity'].some(id=>!$(id).value.trim())){fail('Preencha nome, endereço e cidade da propriedade.');return;}
+  const files=[...($('onboardPhotos').files||[])];
+  if(files.length>8||files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>8*1024*1024)){fail('Envie até 8 imagens JPG, PNG ou WebP de no máximo 8 MB.');return;}
+  const lat=$('onboardLat')?.value.trim(),lng=$('onboardLng')?.value.trim();
+  if(wantsHost&&((lat&&!lng)||(!lat&&lng))){fail('Informe latitude e longitude juntas.');return;}
+  b.disabled=true;b.textContent='Protegendo seus dados…';fail('');
+  try{
+   const identity=await sb.rpc('register_my_cpf',{p_cpf:$('onboardCpf').value.trim()});if(identity.error)throw identity.error;
+   const roles=role.value==='both'?['traveler','host']:[role.value];
+   const upd=await sb.from('profiles').update({account_roles:roles}).eq('id',user.id);if(upd.error)throw upd.error;
+   if(wantsHost){
+    const urls=[];
+    for(const file of files){const safe=file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g,'-').slice(-80),path=user.id+'/host-properties/'+crypto.randomUUID()+'-'+safe;const up=await sb.storage.from('listing-images').upload(path,file,{cacheControl:'31536000',upsert:false,contentType:file.type});if(up.error)throw up.error;urls.push(sb.storage.from('listing-images').getPublicUrl(path).data.publicUrl);}
+    const prop=await sb.from('host_properties').insert({owner_id:user.id,property_type:$('onboardPropertyType').value,title:$('onboardPropertyTitle').value.trim(),address:$('onboardAddress').value.trim(),city:$('onboardCity').value.trim(),state:$('onboardState').value.trim()||null,country:$('onboardCountry').value.trim(),latitude:lat?Number(lat):null,longitude:lng?Number(lng):null,photo_urls:urls,publication_status:'pending'});
+    if(prop.error)throw prop.error;
+   }
+   const done=await sb.from('profiles').update({onboarding_completed:true,account_roles:roles}).eq('id',user.id);if(done.error)throw done.error;
+   await loadBase();await initNotificationRealtime();toast(wantsHost?'Cadastro concluído. Sua propriedade aguarda análise.':'Cadastro concluído. Bem-vindo ao SwapStay!');await go('home');
+  }catch(error){console.error('Onboarding SwapStay',error);const m=error?.message||'Não foi possível concluir.';fail(m.includes('cpf_invalid')?'CPF inválido. Confira os números.':m.includes('cpf_already_registered')?'Este CPF já está vinculado a outra conta. Entre na conta existente ou fale com o suporte.':m);}
+  finally{b.disabled=false;b.textContent='Concluir cadastro';}
+ });
+}
+
 function boot(){
  initLanguage();
  if(bootPromise)return bootPromise;
@@ -1884,6 +1916,7 @@ function boot(){
   }catch(profileError){console.warn('profile fallback',profileError);profile=fallbackProfile}
   $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
   try{await loadBase()}catch(dataError){console.error('loadBase',dataError);toast('Você entrou. Alguns dados ainda não carregaram; tente atualizar a página.')}
+  const cpfState=await sb.rpc('has_registered_cpf');if(cpfState.error)throw cpfState.error;if(!cpfState.data){await onboardingPage();return;}
   await initNotificationRealtime();
   let restorePage='home',restoreProfile=null;const pushChat=new URLSearchParams(location.search).get('openChat'),pushNotifications=new URLSearchParams(location.search).get('openNotifications');try{restorePage=sessionStorage.getItem('swapstay-current-page')||'home';restoreProfile=sessionStorage.getItem('swapstay-public-profile');selectedListing=sessionStorage.getItem('swapstay-selected-listing');selectedResortId=sessionStorage.getItem('swapstay-selected-resort');activeChat=sessionStorage.getItem('swapstay-active-chat');searchText=sessionStorage.getItem('swapstay-search-text')||''}catch(e){}
   try{if(pushChat){activeChat=pushChat;await go('chatroom');history.replaceState({},document.title,location.pathname)}else if(pushNotifications){await go('notifications');history.replaceState({},document.title,location.pathname)}else if(restorePage==='publicprofile'&&restoreProfile)await publicProfileModal(restoreProfile);else if(['home','dashboard','explore','socialsearch','saved','weeks','community','trips','chat','chatroom','profile','notifications','details','resort'].includes(restorePage))await go(restorePage);else await go('home')}catch(pageError){console.error('home',pageError);$('main').innerHTML='<section class="card"><h2>Você está conectado!</h2><p>A página inicial não carregou agora. Atualize a página para tentar novamente.</p><button class="primary" onclick="location.reload()">Recarregar</button></section>'}
@@ -3474,5 +3507,5 @@ aiUpdate();
  #swapAiPanel #swapAiStage .luma-orbit>img{object-fit:contain!important;object-position:center 24%!important}
 }
 </style>
-</body></html>
+<style id="swapstay-onboarding-v1">.onboarding-shell{max-width:760px;margin:36px auto;padding:0 18px 60px}.onboarding-intro{margin-bottom:22px}.onboarding-intro h1{font-size:clamp(28px,4vw,42px);margin:10px 0}.onboarding-card{background:#fff;border:1px solid #e5eaf2;border-radius:22px;padding:clamp(18px,4vw,32px);box-shadow:0 18px 55px rgba(16,37,69,.08)}.onboarding-card .label{display:block;margin:18px 0 7px;font-weight:700}.onboarding-card .muted{display:block;line-height:1.5}.onboarding-card h2{margin:8px 0}.onboarding-consent{display:flex;gap:10px;align-items:flex-start;margin:22px 0;font-size:13px;line-height:1.5;color:#53627a}.onboarding-consent input{margin-top:3px;flex:0 0 auto}</style></body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
