@@ -3368,5 +3368,32 @@ aiUpdate();
   #swapAiPanel #swapAiStage .luma-caption{display:none!important;}
 }
 </style>
+
+<style id="luma-portrait-composition-v2">
+/* Composição final: retrato inteiro, mão visível e identificação sobreposta à base. */
+#swapAiPanel{width:min(800px,calc(100vw - 40px))!important}
+#swapAiPanel #swapAiStage{position:relative!important;flex:0 0 270px!important;width:270px!important;height:100%!important;min-height:0!important;max-height:none!important;display:block!important;overflow:hidden!important;padding:0!important;background:#eef0f7!important;isolation:isolate!important}
+#swapAiPanel #swapAiStage:before,#swapAiPanel #swapAiStage:after{display:none!important}
+#swapAiPanel #swapAiStage .luma-orbit{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important;animation:none!important;transform:none!important;filter:none!important}
+#swapAiPanel #swapAiStage .luma-orbit>img{position:relative!important;inset:auto!important;display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center center!important;transform:none!important;transform-origin:center!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;filter:none!important;animation:none!important}
+#swapAiPanel #swapAiStage .luma-caption{display:grid!important;position:absolute!important;z-index:5!important;left:14px!important;right:14px!important;bottom:14px!important;width:auto!important;max-width:none!important;margin:0!important;padding:11px 13px!important;gap:4px!important;text-align:left!important;box-sizing:border-box!important;border:1px solid rgba(120,139,170,.2)!important;border-radius:15px!important;background:rgba(255,255,255,.94)!important;color:#17243b!important;box-shadow:0 8px 26px rgba(18,38,68,.13)!important;-webkit-backdrop-filter:blur(8px)!important;backdrop-filter:blur(8px)!important}
+#swapAiPanel #swapAiStage .luma-caption strong{display:block!important;color:#17243b!important;font-size:14px!important}
+#swapAiPanel #swapAiStage .luma-caption span{display:block!important;color:#65738b!important;font-size:10px!important;line-height:1.35!important}
+#swapAiPanel #swapAiStage .luma-status{display:inline-flex!important;justify-self:start!important;margin-top:3px!important;color:#315d54!important;background:#eaf7f0!important;border:1px solid #cdebdc!important;font-size:10px!important;padding:4px 8px!important}
+#swapAiPanel #swapAiStage .luma-glow,#swapAiPanel #swapAiStage .luma-suitcase{display:none!important}
+#swapAiPanel .swap-ai-chat{min-width:0!important}
+@media(max-width:760px){
+#swapAiPanel #swapAiStage{flex:0 0 190px!important;width:100%!important;height:190px!important;min-height:190px!important;max-height:190px!important}
+#swapAiPanel #swapAiStage .luma-orbit{inset:0!important;width:100%!important;height:190px!important}
+#swapAiPanel #swapAiStage .luma-orbit>img{width:100%!important;height:190px!important;object-fit:contain!important;object-position:center 42%!important;transform:none!important}
+#swapAiPanel #swapAiStage .luma-caption{left:auto!important;right:12px!important;bottom:12px!important;width:min(52%,240px)!important;padding:9px 10px!important}
+#swapAiPanel #swapAiStage .luma-caption span{font-size:9px!important}
+}
+@media(max-width:420px){
+#swapAiPanel #swapAiStage{flex-basis:176px!important;height:176px!important;min-height:176px!important;max-height:176px!important}
+#swapAiPanel #swapAiStage .luma-orbit,#swapAiPanel #swapAiStage .luma-orbit>img{height:176px!important}
+#swapAiPanel #swapAiStage .luma-caption{width:min(55%,210px)!important}
+}
+</style>
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
