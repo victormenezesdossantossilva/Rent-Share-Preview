@@ -1,6 +1,6 @@
 /* SwapStay service worker: offline app shell + push.
    Never cache authenticated Supabase/API responses or private user data. */
-const SHELL_CACHE = 'swapstay-shell-v23';
+const SHELL_CACHE = 'swapstay-shell-v24';
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon.svg', '/brand-wordmark.svg'];
 
 self.addEventListener('install', event => {
