@@ -1882,6 +1882,7 @@ async function onboardingPage(){
   try{
    const identity=await sb.rpc('register_my_cpf',{p_cpf:$('onboardCpf').value.trim()});if(identity.error)throw identity.error;
    const roles=role.value==='both'?['traveler','host']:[role.value];
+   const roleSave=await sb.rpc('set_my_account_roles',{p_roles:roles});if(roleSave.error)throw roleSave.error;
    if(wantsHost){
     const urls=[];
     for(const file of files){const safe=file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g,'-').slice(-80),path=user.id+'/host-properties/'+crypto.randomUUID()+'-'+safe;const up=await sb.storage.from('listing-images').upload(path,file,{cacheControl:'31536000',upsert:false,contentType:file.type});if(up.error)throw up.error;urls.push(sb.storage.from('listing-images').getPublicUrl(path).data.publicUrl);}
