@@ -168,13 +168,13 @@ Disponibilidade atualizada em ...
 ## 7. Arquitetura de notificações — diagnóstico e correção
 
 ### 7.1 Estado observado no projeto em 26/12/2026
-- Edge Function `push-dispatch` ativa na versão 9.
+- Edge Function `push-dispatch` ativa na versão 11.
 - Transporte atual: Web Push com VAPID e `web-push`; isso não é FCM/APNs nativo.
 - Tabela `push_subscriptions` guarda endpoint, p256dh e auth.
 - Preferências já existem em `notification_preferences`.
-- Worker atual faz claim na própria linha de `notifications`, mas o registro é por notificação, não por dispositivo.
-- Risco encontrado: sucesso parcial em múltiplos dispositivos pode ser tratado como envio global, sem histórico granular por endpoint.
-- Criada nesta evolução a tabela `push_delivery_attempts` para auditoria por dispositivo/canal. O worker ainda precisa ser atualizado para gravar nela e um scheduler/queue de retry precisa ser ativado.
+- Worker v11 usa claim de notificação e ledger por dispositivo em `push_delivery_attempts`, para tratar sucesso parcial sem reenviar aos dispositivos já aceitos.
+- `pgmq` mantém a fila durável `swapstay_push_dispatch`; Cron chama o consumidor a cada minuto. Falhas operacionais repetidas vão para `swapstay_push_dlq` após oito leituras.
+- Tentativas Web Push ficam registradas por subscription; endpoints 404/410 são removidos, erros transitórios recebem backoff, e quiet hours reagendam o job.
 - Não há evidência de aplicativo nativo configurado com FCM/APNs. Não afirmar que o projeto já entrega push nativo.
 
 ### 7.2 Arquitetura alvo
@@ -403,7 +403,7 @@ Alertas sugeridos:
 ## 12. Plano de implementação e aceite
 
 ### Fase A — publicada nesta evolução
-- [x] Inspecionado worker atual v9 e modelo de subscriptions.
+- [x] Inspecionado worker anterior e modelo de subscriptions; worker atualizado para v11.
 - [x] Confirmado que o transporte atual é Web Push/VAPID, não FCM/APNs nativo.
 - [x] Criada tabela de auditoria por tentativa/dispositivo `push_delivery_attempts`, com RLS e acesso exclusivo ao backend.
 - [x] Adaptar worker para gravar tentativas por dispositivo e tratar sucesso parcial.
