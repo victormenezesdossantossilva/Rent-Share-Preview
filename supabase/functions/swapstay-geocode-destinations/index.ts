@@ -14,6 +14,14 @@ const countryCodes: Record<string,string> = {
   "italy":"IT","italia":"IT","portugal":"PT","germany":"DE","alemanha":"DE",
   "united kingdom":"GB","uk":"GB","japan":"JP","australia":"AU"
 };
+const brazilStates: Record<string,string> = {
+  "AC":"Acre","AL":"Alagoas","AP":"Amapá","AM":"Amazonas","BA":"Bahia","CE":"Ceará",
+  "DF":"Distrito Federal","ES":"Espírito Santo","GO":"Goiás","MA":"Maranhão","MT":"Mato Grosso",
+  "MS":"Mato Grosso do Sul","MG":"Minas Gerais","PA":"Pará","PB":"Paraíba","PR":"Paraná",
+  "PE":"Pernambuco","PI":"Piauí","RJ":"Rio de Janeiro","RN":"Rio Grande do Norte",
+  "RS":"Rio Grande do Sul","RO":"Rondônia","RR":"Roraima","SC":"Santa Catarina",
+  "SP":"São Paulo","SE":"Sergipe","TO":"Tocantins"
+};
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -66,12 +74,17 @@ Deno.serve(async (req: Request) => {
       }
       const results = Array.isArray(geoData?.results) ? geoData.results : [];
       const wantedCountryCode = countryCodes[normalize(group.country)];
+      const expectedState = group.state && wantedCountryCode === "BR"
+        ? normalize(brazilStates[String(group.state).toUpperCase()] || group.state)
+        : normalize(group.state || "");
       const exact = results.find((item: any) => {
         const sameName = normalize(String(item.name || "")) === normalize(queryCity);
         const sameCountry = wantedCountryCode
           ? String(item.country_code || "").toUpperCase() === wantedCountryCode
           : normalize(String(item.country || "")) === normalize(group.country);
-        return sameName && sameCountry;
+        const actualState = normalize(String(item.admin1 || ""));
+        const sameState = !expectedState || !actualState || actualState === expectedState;
+        return sameName && sameCountry && sameState;
       });
       if (!exact || !Number.isFinite(exact.latitude) || !Number.isFinite(exact.longitude)) {
         skipped.push({ city: group.city, reason: "no_exact_city_country_match" });
