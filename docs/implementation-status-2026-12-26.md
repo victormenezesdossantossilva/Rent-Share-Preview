@@ -97,11 +97,11 @@ Também há alertas informativos de tabelas com RLS sem policies e aviso de prot
 
 ## Correção complementar de ciclo de vida Push — 26/12/2026
 - Criada migration push_delivery_lifecycle_audit: public.push_delivery_events, RLS restritivo, grants service_role, índices e trigger queued após INSERT de notificação.
-- Edge Function push-register v1 ACTIVE: valida JWT internamente, valida subscription Web Push e faz upsert pelo endpoint com service_role.
+- Edge Function push-register v3 ACTIVE: valida JWT internamente, valida subscription Web Push e faz upsert pelo endpoint com service_role.
 - Edge Function push-track v3 ACTIVE: valida JWT, verifica ownership da notificação e registra opened.
 - Frontend passou a chamar push-register em vez de escrever diretamente em push_subscriptions.
 - Service Worker envia evento de abertura à página ativa; frontend chama push-track.
-- Worker push-dispatch v12 ACTIVE registra processing, provider_accepted, invalid_token e retry_scheduled.
+- Worker push-dispatch v13 ACTIVE registra processing, provider_accepted, invalid_token e retry_scheduled.
 - Código versionado no GitHub. Ainda não foi realizado E2E autenticado nem teste de entrega/abertura real em dispositivo. FCM/APNs não configurados.
 - O tracking de clique depende de uma página SwapStay ativa/focada no momento do clique; abertura de nova janela precisa de validação E2E.
 - Migration e Edge Functions aplicadas/deployadas no Supabase. Frontend commitado no GitHub; deploy Cloudflare ainda precisa ser confirmado.
@@ -110,3 +110,23 @@ Também há alertas informativos de tabelas com RLS sem policies e aviso de prot
 - Criado docs/ROADMAP-SwapStay-Product-Execution.md com sprints S0–S8, backlog MoSCoW, User Stories, critérios de aceite, KPIs, dependências e Definition of Done.
 
 - Evolução adicional: public.push_device_states e push_subscriptions.device_id registram estado por instalação. push-register v3 persiste permissão negada/default e falha de registro; push-dispatch v13 marca instalação como unregistered em endpoint expirado 404/410.
+
+
+## Correção da Central de Push e navegação Club — 26/12/2026
+- Diagnóstico do fluxo: o formulário de preferências podia salvar `push_enabled=true` após a permissão do navegador sem criar/confirmar a inscrição Web Push real. Agora o salvamento chama o fluxo completo de registro do dispositivo.
+- `index.html`: botão **Configurar notificações** na central de notificações; painel de recuperação abre de forma síncrona por listener delegado na fase de captura; apresenta estado `default/granted/denied/unsupported` e instruções para Chrome/Edge.
+- `Notification.requestPermission()`, Service Worker, leitura/criação de subscription e registro no backend têm timeouts e mensagens de fallback. A página não tenta forçar navegação para páginas internas do navegador, algo que Web APIs não permitem.
+- A aplicação atual é HTML/JavaScript estático com event delegation; não há React no frontend principal.
+- Club foi adicionado como quarto item do menu lateral e também da navegação móvel. O destino abre a página inicial e rola até a seção de Clubs.
+- Commits frontend: `aaa64193eeedf12bb99808ae5a5bce460e992404`, `18e00ee5f4025a166e225adbf48df7d31ee5dfa1`, `512a0043566e455aabc89348251238e49aef15c2`.
+- Validação Push no banco: no momento da checagem, `push_subscriptions`, `push_device_states` e `notification_preferences` estavam vazias. Portanto, não foi possível enviar um teste real ao navegador/conta; a entrega física e abertura continuam pendentes de inscrição e E2E autenticado.
+- O commit GitHub foi confirmado; o deploy público Cloudflare e o teste visual autenticado ainda não foram confirmados.
+
+## Luma — pesquisa autônoma de conhecimento de baixo risco a cada 5 minutos
+- Nova Edge Function `luma-autonomous-research` v4 ACTIVE, separada do Gemini e sem acesso a dados de membros.
+- Cron `luma-autonomous-web-research`, jobid 6, ativo em `*/5 * * * *`.
+- O ciclo alterna fontes públicas allowlisted: Ministério do Turismo, ADIT, Caio Calfat, Airbnb News e Wyndham Corporate News. Só captura título/descrição pública curta e URL; não copia artigos completos.
+- Conteúdo fora do escopo de conhecimento de atendimento (preços, investimentos, contratos, litígios, regulação, fraude) é descartado. Conteúdo aceito é publicado automaticamente como conhecimento de referência com fonte, autoridade e revisão futura.
+- A ingestão usa `luma_knowledge_documents`; o teste de recuperação por `luma_search_knowledge` retornou documentos recém-publicados de Caio Calfat, Airbnb e Wyndham. Nenhuma informação pessoal foi usada.
+- A autonomia pode incorporar conhecimento público de baixo risco; alterações de código, políticas, permissões, dados privados, mensagens, reservas, pagamentos ou ações em nome de membros continuam fora do escopo automático e exigem autorização.
+- O scheduler de avaliação comportamental baseado em Gemini permanece separado no intervalo anterior; este novo ciclo de pesquisa web roda independentemente dele.
