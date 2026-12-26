@@ -40,6 +40,7 @@ Deno.serve(async (req: Request) => {
       select: "id,city,state,country",
       is_catalog: "eq.true",
       latitude: "is.null",
+      geo_status: "is.null",
       limit: "250",
     }).toString();
     const listResponse = await fetch(listUrl, { headers });
@@ -87,7 +88,14 @@ Deno.serve(async (req: Request) => {
         return sameName && sameCountry && sameState;
       });
       if (!exact || !Number.isFinite(exact.latitude) || !Number.isFinite(exact.longitude)) {
-        skipped.push({ city: group.city, reason: "no_exact_city_country_match" });
+        const failedUrl = new URL(supabaseUrl + "/rest/v1/resorts");
+        failedUrl.search = new URLSearchParams({ id: "in.(" + group.ids.join(",") + ")" }).toString();
+        await fetch(failedUrl, {
+          method: "PATCH",
+          headers: { ...headers, Prefer: "return=minimal" },
+          body: JSON.stringify({ geo_status: "not_found", geo_attempted_at: new Date().toISOString() }),
+        });
+        skipped.push({ city: group.city, reason: "no_exact_city_country_state_match" });
         await wait(250);
         continue;
       }
@@ -102,6 +110,8 @@ Deno.serve(async (req: Request) => {
           longitude: exact.longitude,
           geo_precision: "city_center",
           geo_source: "open-meteo-geocoding",
+          geo_status: "verified",
+          geo_attempted_at: new Date().toISOString(),
           geo_updated_at: new Date().toISOString(),
         }),
       });
