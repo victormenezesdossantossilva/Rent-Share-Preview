@@ -4936,7 +4936,7 @@ aiUpdate();
  window.addEventListener('pageshow',event=>{
   if(event.persisted){restored=false;window.__swapstayRestoreSnapshot?.()}
  });
- save();
+ // Não gravar no carregamento inicial: isso sobrescreveria a posição salva antes do boot restaurar a tela.
 })();
 </script>
 </body></html>
