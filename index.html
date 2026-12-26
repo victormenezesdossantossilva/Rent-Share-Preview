@@ -3640,5 +3640,64 @@ aiUpdate();
  scan();new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.matches?.(citySelector))setup(n,'city');if(n.matches?.(countrySelector))setup(n,'country');scan(n)}}))).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+
+<style id="luma-original-photo-chat-match-v2">
+/* Usa a fotografia original integral. Nenhuma remoção, máscara ou recorte de fundo. */
+#swapAiPanel{
+ --luma-photo-bg:#d9dce0;
+ background:var(--luma-photo-bg)!important;
+}
+#swapAiPanel #swapAiStage,
+#swapAiPanel .luma-orbit,
+#swapAiPanel .swap-ai-chat,
+#swapAiPanel #swapAiMessages{
+ background:var(--luma-photo-bg)!important;
+}
+#swapAiPanel #swapAiStage{
+ overflow:hidden!important;
+}
+#swapAiPanel #swapAiStage .luma-orbit{
+ position:absolute!important;inset:0!important;
+ width:100%!important;height:100%!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ overflow:hidden!important;
+}
+#swapAiPanel #swapAiStage .luma-orbit>img{
+ display:block!important;width:100%!important;height:100%!important;
+ max-width:100%!important;max-height:100%!important;
+ object-fit:contain!important;object-position:center center!important;
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+ filter:none!important;opacity:1!important;transform:none!important;
+}
+#swapAiPanel .swap-ai-chat,
+#swapAiPanel #swapAiMessages{background:var(--luma-photo-bg)!important}
+#swapAiPanel #swapAiHeader{background:var(--luma-photo-bg)!important}
+#swapAiPanel .luma-caption{background:transparent!important}
+</style>
+<script id="luma-sample-original-photo-background-v2">
+(()=>{
+ const apply=()=>{
+  const panel=document.getElementById('swapAiPanel');
+  const img=panel?.querySelector('#swapAiStage .luma-orbit img');
+  if(!panel||!img)return;
+  const sample=()=>{
+   try{
+    const w=img.naturalWidth,h=img.naturalHeight;
+    if(!w||!h)return;
+    const canvas=document.createElement('canvas');canvas.width=12;canvas.height=12;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,12,12);
+    const data=ctx.getImageData(0,0,12,12).data,points=[[0,0],[11,0],[0,11],[11,11],[1,1],[10,1],[1,10],[10,10]];
+    let r=0,g=0,b=0,n=0;
+    for(const [x,y] of points){const i=(y*12+x)*4;if(data[i+3]>220){r+=data[i];g+=data[i+1];b+=data[i+2];n++}}
+    if(n){const color='rgb('+Math.round(r/n)+','+Math.round(g/n)+','+Math.round(b/n)+')';panel.style.setProperty('--luma-photo-bg',color)}
+   }catch(e){/* Mantém a fotografia intacta mesmo se o navegador bloquear a leitura de pixels. */}
+  };
+  if(img.complete)sample();else img.addEventListener('load',sample,{once:true});
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();
+ const observer=new MutationObserver(apply);observer.observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
