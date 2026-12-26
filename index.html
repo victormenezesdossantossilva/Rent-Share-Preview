@@ -2510,7 +2510,7 @@ async function renderClubsWorldMap(){
 }
 
 async function community(){
- if(user){try{await refreshMarket()}catch(marketError){console.warn('Marketplace indisponível temporariamente nos Clubs:',marketError)}}
+ if(user){try{await refreshMarket()}catch(marketError){console.warn('Marketplace indisponível temporariamente nos Clubs:',marketError)}}else{try{const publicMarket=await sb.rpc('swapstay_public_flash_swaps');if(publicMarket.error)throw publicMarket.error;market=publicMarket.data||[]}catch(marketError){console.warn('Ofertas públicas indisponíveis temporariamente nos Clubs:',marketError);market=[]}}
  const [pr,lr,cr,fr,sr,ur,nr,mr,per,ev]=await Promise.all([
   sb.from('posts').select('id,author_id,resort_id,club_id,hashtags,content,media_url,created_at,location,tagged_user_ids,profiles!posts_author_id_fkey(full_name,username,avatar_url)').order('created_at',{ascending:false}).limit(100),
   sb.from('post_media').select('id,post_id,media_url,media_type,position').order('position'),
