@@ -3089,5 +3089,165 @@ aiUpdate();
 #swapAiPanel #swapAiStage .luma-orbit img,#swapAiPanel #swapAiStage:not(.luma-bg-removed) .luma-orbit img,#swapAiPanel #swapAiStage.luma-bg-removed-fallback .luma-orbit img{opacity:1!important;visibility:visible!important;display:block!important;mix-blend-mode:normal!important;}
 #swapAiPanel #swapAiStage .luma-orbit{opacity:1!important;visibility:visible!important;}
 </style>
+
+<style id="luma-photo-tone-chat-refinement">
+/* Luma + chat: fundo contínuo no mesmo tom frio e claro da fotografia original. */
+#swapAiPanel,
+#swapAiPanel .swap-ai-chat,
+#swapAiPanel #swapAiStage,
+#swapAiPanel #swapAiHeader,
+#swapAiPanel #swapAiTools,
+#swapAiPanel #swapAiMessages,
+#swapAiPanel #swapAiComposer{
+  background:#eef0f7!important;
+}
+#swapAiPanel{
+  border:1px solid rgba(107,124,158,.20)!important;
+  border-radius:26px!important;
+  overflow:hidden!important;
+  box-shadow:0 28px 90px rgba(13,30,61,.24)!important;
+}
+#swapAiPanel .swap-ai-chat{color:#17243b!important;}
+#swapAiPanel #swapAiStage{
+  background:#eef0f7!important;
+  color:#17243b!important;
+}
+#swapAiPanel #swapAiStage:before,
+#swapAiPanel #swapAiStage:after{display:none!important;}
+#swapAiPanel #swapAiStage .luma-orbit{
+  background:transparent!important;
+  filter:none!important;
+}
+#swapAiPanel #swapAiStage .luma-orbit img{
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  filter:none!important;
+  mix-blend-mode:normal!important;
+  max-width:100%!important;
+  max-height:100%!important;
+}
+#swapAiPanel #swapAiStage .luma-caption strong{color:#17243b!important;}
+#swapAiPanel #swapAiStage .luma-caption span{color:#65738b!important;}
+#swapAiPanel #swapAiStage .luma-status{
+  color:#315d54!important;
+  background:rgba(255,255,255,.68)!important;
+  border:1px solid rgba(70,135,112,.22)!important;
+}
+#swapAiPanel #swapAiStage .luma-status:before{
+  background:#31a879!important;box-shadow:0 0 8px rgba(49,168,121,.35)!important;
+}
+#swapAiPanel #swapAiHeader{
+  color:#17243b!important;
+  border-bottom:1px solid rgba(107,124,158,.16)!important;
+}
+#swapAiPanel #swapAiHeader .copy strong{color:#17243b!important;}
+#swapAiPanel #swapAiHeader .copy small{color:#738099!important;}
+#swapAiPanel #swapAiHeader button{
+  color:#52617b!important;
+  background:rgba(255,255,255,.72)!important;
+  border:1px solid rgba(107,124,158,.16)!important;
+  border-radius:12px!important;
+}
+#swapAiPanel #swapAiTools{
+  background:#eef0f7!important;
+  border-bottom:1px solid rgba(107,124,158,.14)!important;
+}
+#swapAiPanel #swapAiTools .small,
+#swapAiPanel #swapAiTools .muted{color:#718099!important;}
+#swapAiPanel #swapAiTools button{
+  border-radius:10px!important;
+  transition:background .18s ease,transform .18s ease!important;
+}
+#swapAiPanel #swapAiTools button:hover{background:rgba(255,255,255,.8)!important;}
+#swapAiPanel #swapAiMessages{
+  background:#eef0f7!important;
+  padding:20px!important;
+  gap:13px!important;
+}
+#swapAiPanel #swapAiMessages .swap-ai-msg{
+  max-width:min(88%,560px)!important;
+  border-radius:18px!important;
+  padding:12px 15px!important;
+  line-height:1.58!important;
+  box-shadow:0 3px 12px rgba(29,47,78,.045)!important;
+}
+#swapAiPanel #swapAiMessages .swap-ai-msg.assistant{
+  align-self:flex-start!important;
+  color:#26354c!important;
+  background:rgba(255,255,255,.92)!important;
+  border:1px solid rgba(119,137,169,.16)!important;
+  border-bottom-left-radius:6px!important;
+}
+#swapAiPanel #swapAiMessages .swap-ai-msg.user{
+  align-self:flex-end!important;
+  color:#fff!important;
+  background:#183b68!important;
+  border:1px solid rgba(15,46,84,.12)!important;
+  border-bottom-right-radius:6px!important;
+}
+#swapAiPanel #swapAiMessages .swap-ai-msg.user span{color:#fff!important;}
+#swapAiPanel #swapAiMessages .swap-ai-speak{
+  color:#58739a!important;background:transparent!important;
+}
+#swapAiPanel #swapAiMessages .swap-ai-hero{
+  background:rgba(255,255,255,.72)!important;
+  border:1px solid rgba(119,137,169,.15)!important;
+  border-radius:18px!important;
+  padding:13px!important;
+}
+#swapAiPanel #swapAiMessages .swap-ai-hero-copy strong{color:#1b3558!important;}
+#swapAiPanel #swapAiMessages .swap-ai-hero-copy span{color:#6c7b91!important;}
+#swapAiPanel #swapAiMessages .swap-ai-suggestions button{
+  color:#294c78!important;
+  background:rgba(255,255,255,.78)!important;
+  border:1px solid rgba(92,119,160,.2)!important;
+  border-radius:999px!important;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease!important;
+}
+#swapAiPanel #swapAiMessages .swap-ai-suggestions button:hover{
+  background:#fff!important;border-color:rgba(56,103,165,.4)!important;transform:translateY(-1px)!important;
+}
+#swapAiPanel #swapAiComposer{
+  border-top:1px solid rgba(107,124,158,.16)!important;
+  padding:14px 16px!important;
+}
+#swapAiPanel #swapAiInput{
+  color:#24344d!important;
+  background:rgba(255,255,255,.96)!important;
+  border:1px solid rgba(111,132,168,.24)!important;
+  border-radius:17px!important;
+  box-shadow:0 3px 12px rgba(29,47,78,.045)!important;
+}
+#swapAiPanel #swapAiInput::placeholder{color:#98a3b5!important;}
+#swapAiPanel #swapAiInput:focus{
+  outline:none!important;border-color:#7798c4!important;
+  box-shadow:0 0 0 3px rgba(83,126,184,.13)!important;
+}
+#swapAiPanel #swapAiComposer .compose small{color:#8490a4!important;}
+#swapAiPanel #swapAiComposer .compose button{
+  border-radius:13px!important;
+  transition:transform .18s ease,filter .18s ease!important;
+}
+#swapAiPanel #swapAiComposer .compose button:hover{transform:translateY(-1px)!important;filter:brightness(1.04)!important;}
+@media(max-width:760px){
+  #swapAiPanel{
+    background:#eef0f7!important;
+    border-radius:22px 22px 0 0!important;
+  }
+  #swapAiPanel .swap-ai-chat,
+  #swapAiPanel #swapAiHeader,
+  #swapAiPanel #swapAiTools,
+  #swapAiPanel #swapAiMessages,
+  #swapAiPanel #swapAiComposer{background:#eef0f7!important;}
+  #swapAiPanel #swapAiStage{background:#eef0f7!important;}
+  #swapAiPanel #swapAiMessages{padding:15px!important;}
+  #swapAiPanel #swapAiMessages .swap-ai-msg{max-width:91%!important;}
+}
+@media(prefers-reduced-motion:reduce){
+  #swapAiPanel *{scroll-behavior:auto!important;transition:none!important;}
+}
+</style>
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
