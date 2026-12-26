@@ -54,7 +54,7 @@ as $$
   left join public.weeks w on w.ownership_id=o.id and w.status='available'
   left join public.listings l on l.week_id=w.id and l.owner_id=o.owner_id and l.status='active'
   left join public.posts p on p.resort_id=r.id and p.visibility='public'
-  where r.is_catalog=true and r.latitude is not null and r.longitude is not null
+  where (r.is_catalog=true or l.id is not null) and r.latitude is not null and r.longitude is not null
   group by r.id,r.name,r.city,r.state,r.country,r.latitude,r.longitude
   order by count(distinct l.id) desc,count(distinct p.id) desc,r.name
   limit 200;
