@@ -108,3 +108,5 @@ Também há alertas informativos de tabelas com RLS sem policies e aviso de prot
 
 ## Roadmap do produto
 - Criado docs/ROADMAP-SwapStay-Product-Execution.md com sprints S0–S8, backlog MoSCoW, User Stories, critérios de aceite, KPIs, dependências e Definition of Done.
+
+- Evolução adicional: public.push_device_states e push_subscriptions.device_id registram estado por instalação. push-register v3 persiste permissão negada/default e falha de registro; push-dispatch v13 marca instalação como unregistered em endpoint expirado 404/410.
