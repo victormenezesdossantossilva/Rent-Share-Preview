@@ -37,22 +37,17 @@ for (const viewport of [
   });
 }
 
-test('hotel discovery is public, responsive and does not load affiliate code before consent', async ({ page }) => {
+test('hotel discovery is public, responsive and Travelpayouts Drive loads from the global head', async ({ page }) => {
   await page.route('https://tp-em.com/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.__tp_smoke_loaded = true;' }));
   const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   expect(response?.status()).toBeLessThan(400);
-  await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+  await expect.poll(() => page.evaluate(() => window.__tp_smoke_loaded)).toBe(true);
+  expect(await page.locator('head script[nowprocket][data-cmp-ab="2"]').count()).toBe(1);
   await page.locator('[data-page="stays"]').first().click();
   await expect(page.getByRole('heading', { name: /O mundo está esperando por você/i })).toBeVisible();
   await expect(page.locator('#staysSearchForm')).toBeVisible();
   await expect(page.locator('#staysDestination')).toBeVisible();
-  await expect(page.locator('#enableTravelpayouts')).toBeVisible();
-  expect(await page.locator('script[src*="tp-em.com"]').count()).toBe(0);
-
-  await page.locator('#staysAffiliateConsent').check();
-  await page.locator('#enableTravelpayouts').click();
-  await expect.poll(() => page.evaluate(() => window.__tp_smoke_loaded)).toBe(true);
-
+  await expect(page.locator('#staysPartnerStatus')).toContainText(/instalado no cabeçalho/i);
   await page.locator('#staysDestination').fill('Gramado');
   await page.locator('#staysCheckin').fill('2027-01-10');
   await page.locator('#staysCheckout').fill('2027-01-09');
