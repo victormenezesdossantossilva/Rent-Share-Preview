@@ -40,6 +40,10 @@ self.addEventListener('notificationclick', event => {
         return;
       }
     }
-    if (self.clients.openWindow) await self.clients.openWindow(target.href);
+    if (self.clients.openWindow) {
+      const notificationId = event.notification.data?.notificationId;
+      if (notificationId) target.searchParams.set('pushNotificationId', notificationId);
+      await self.clients.openWindow(target.href);
+    }
   })());
 });
