@@ -15,11 +15,15 @@
 
 ### 2. Push
 - Adicionada coluna `notifications.push_skipped_at` e índice parcial para notificações push ainda não processadas.
-- `push-dispatch` implantada na versão 8.
+- `push-dispatch` implantada na versão 9.
+- Trigger de match em `listings` respeita `match_alerts_enabled` (default compatível com membros antigos: true quando não há registro).
+- Trigger de posts em Clubs respeita `in_app_enabled` e o opt-in do próprio Club.
 - Se o membro tiver registro de preferências e push estiver desligado, a função marca o push como ignorado sem enviá-lo.
 - Limite configurado é aplicado como teto móvel de 24 horas.
+- Push de `listing_match` também respeita o opt-out específico de alertas de match.
 - Contas sem registro de preferências preservam o comportamento anterior.
 - Horário silencioso ainda está salvo na central, mas não é aplicado no worker. Requer mecanismo de reprogramação/retry para não descartar alertas durante o silêncio.
+- Preferência in-app é aplicada ao disparo de posts dos Clubs; notificações transacionais continuam disponíveis.
 
 ### 3. Luma proativa
 - Home já recomendava resorts usando preferências de viagem autorizadas.
