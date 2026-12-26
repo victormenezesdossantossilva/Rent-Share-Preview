@@ -4,11 +4,12 @@
 
 ## 1. O que já está no site
 
-- O script Travelpayouts Drive fornecido pelo proprietário permanece instalado globalmente no `<head>`.
-- A página Hospedagens agora começa pela pesquisa de diárias com destino, check-in, check-out e hóspedes.
-- A pesquisa abre uma página de resultados Booking.com com os parâmetros informados.
-- O Drive pode converter links de marcas conectadas ao projeto em links afiliados; isso depende de Booking.com estar conectado e habilitado no projeto Travelpayouts.
-- A busca não afirma ter inventário próprio, preço garantido ou disponibilidade consultada dentro do SwapStay. A consulta e a reserva final ocorrem no parceiro.
+- O script Travelpayouts Drive fornecido pelo proprietário permanece instalado globalmente no `<head>`; não duplicar sua instalação.
+- A página Hospedagens foi ampliada para uma Central de Viagens com nove categorias de serviço: voos (Trip.com), passeios (Viator e GetYourGuide), atrações (Klook), transfers (Kiwitaxi), aluguel de carros (GetRentacar), eSIM (Airalo), seguro viagem (VisitorsCoverage) e transporte terrestre (12Go).
+- Os cartões levam aos sites oficiais dos fornecedores. O Drive pode converter links de marcas conectadas e habilitadas no projeto, mas isso precisa ser comprovado por teste e relatório de cliques/conversões.
+- A pesquisa de diárias Booking.com foi retirada como fluxo monetizado porque não há programa hoteleiro conectado/ativo confirmado na conta. A seção de hospedagens permanece sinalizada como “Parceiro em configuração”.
+- A interface registra cliques de saída por serviço via função de analytics existente. Essa métrica interna mede interesse, não comprova atribuição nem comissão Travelpayouts.
+- A página informa expressamente que a presença de um fornecedor não significa que a comissão esteja ativa. Não prometer ganhos antes da confirmação no painel Travelpayouts.
 
 ## 2. Drive não é um widget de busca
 
