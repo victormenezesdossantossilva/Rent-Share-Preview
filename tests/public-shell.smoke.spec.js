@@ -81,11 +81,16 @@ test('Club travel preference categories are searchable and filterable for guests
 });
 
 test('Club opens an interactive internal room without leaving the community page', async ({ page }) => {
+  page.on('pageerror', error => console.log('CLUB_ROOM_PAGE_ERROR', error.message));
+  page.on('console', message => { if (message.type() === 'error') console.log('CLUB_ROOM_CONSOLE_ERROR', message.text()); });
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.locator('[data-page="clubs"]').first().click();
   await expect(page.locator('#clubCategorySearch')).toBeVisible({ timeout: 20000 });
   const firstCard = page.locator('.swap-club-card').first();
+  console.log('CLUB_ROOM_BEFORE_CLICK', JSON.stringify(await page.evaluate(() => ({ online: navigator.onLine, button: document.querySelector('[data-club-discuss]')?.getAttribute('data-club-discuss'), body: document.body.innerText.slice(0,300) }))));
   await firstCard.locator('[data-club-discuss]').click();
+  await page.waitForTimeout(1500);
+  console.log('CLUB_ROOM_AFTER_CLICK', JSON.stringify(await page.evaluate(() => ({ dialog: !!document.querySelector('#ssClubRoom'), body: document.body.innerText.slice(-500) }))));
   const room = page.locator('#ssClubRoom[role="dialog"]');
   await expect(room).toBeVisible({ timeout: 20000 });
   await expect(room.locator('.ss-club-room-header h2')).toBeVisible();
