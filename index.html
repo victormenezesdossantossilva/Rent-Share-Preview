@@ -3249,5 +3249,33 @@ aiUpdate();
   #swapAiPanel *{scroll-behavior:auto!important;transition:none!important;}
 }
 </style>
+
+<style id="luma-face-focus-refinement">
+/* Enquadramento de retrato: prioriza o rosto; o corte inferior do corpo é intencional. */
+#swapAiPanel #swapAiStage{overflow:hidden!important;}
+#swapAiPanel #swapAiStage .luma-orbit{
+  overflow:hidden!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
+#swapAiPanel #swapAiStage .luma-orbit>img{
+  width:100%!important;
+  height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  object-fit:contain!important;
+  object-position:center 16%!important;
+  transform:scale(1.42)!important;
+  transform-origin:50% 17%!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+@media(max-width:760px){
+  #swapAiPanel #swapAiStage .luma-orbit>img{
+    transform:scale(1.48)!important;
+    transform-origin:50% 17%!important;
+  }
+}
+</style>
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
