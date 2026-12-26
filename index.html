@@ -3836,10 +3836,11 @@ aiUpdate();
 (()=>{'use strict';
  const ENDPOINT='https://zefkspyjhpdcsqtyobck.supabase.co/functions/v1/luma-analytics';
  let sid='';try{sid=sessionStorage.getItem('ss_luma_sid')||'';if(!sid){sid=crypto.randomUUID();sessionStorage.setItem('ss_luma_sid',sid)}}catch(e){sid=crypto.randomUUID()}
- const send=(event,metadata={})=>{try{const payload={event_name:event,session_id:sid,page_path:location.pathname.slice(0,240)||'/',referrer_host:(()=>{try{return document.referrer?new URL(document.referrer).hostname:''}catch(e){return''}})(),metadata};fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),keepalive:true}).catch(()=>{})}catch(e){}};
+ const send=(event,metadata={})=>{try{const payload={event_name:event,session_id:sid,page_path:location.pathname.slice(0,240)||'/',referrer_host:(()=>{try{return document.referrer?new URL(document.referrer).hostname:''}catch(e){return''}})(),metadata};(async()=>{const headers={'Content-Type':'application/json'};try{const client=window.__swapstaySupabase;if(client){const {data}=await client.auth.getSession();if(data?.session?.access_token)headers.Authorization='Bearer '+data.session.access_token}}catch(e){}await fetch(ENDPOINT,{method:'POST',headers,body:JSON.stringify(payload),keepalive:true})})().catch(()=>{})}catch(e){}};
  let lastPath='';
  const page=()=>{const path=location.pathname;if(path!==lastPath){lastPath=path;send('page_view')}};
  page();
+ try{window.__swapstaySupabase?.auth?.onAuthStateChange((event)=>{if(event==='SIGNED_IN')send('login',{source:'auth'})})}catch(e){}
  window.addEventListener('popstate',page);window.addEventListener('hashchange',page);
  const originalPush=history.pushState;history.pushState=function(){const r=originalPush.apply(this,arguments);setTimeout(page,0);return r};
  const originalReplace=history.replaceState;history.replaceState=function(){const r=originalReplace.apply(this,arguments);setTimeout(page,0);return r};
