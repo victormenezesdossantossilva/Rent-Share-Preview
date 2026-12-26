@@ -2718,6 +2718,13 @@ async function disablePushNotifications(){
  await renderNotifications();toast('Notificações push desativadas neste dispositivo.');
 }
 async function refreshUnreadMessageCount(){if(!user){unreadMessageCount=0;drawNav();return}const r=await sb.from('messages').select('id',{count:'exact',head:true}).neq('sender_id',user.id).is('read_at',null);if(r.error)throw r.error;unreadMessageCount=r.count||0;drawNav()}async function initNotificationRealtime(){
+ const openedPushId=new URL(location.href).searchParams.get('pushNotificationId');
+ if(openedPushId&&user){
+  const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('pushNotificationId');
+  history.replaceState({},'',cleanUrl.pathname+cleanUrl.search+cleanUrl.hash);
+  sb.functions.invoke('push-track',{body:{notification_id:openedPushId}})
+   .then(({error})=>{if(error)console.warn('push open tracking failed',error.message)});
+ }
  if(!window.__swapstayPushClickBound){
   navigator.serviceWorker?.addEventListener('message',event=>{
    if(event.data?.type==='SWAPSTAY_PUSH_OPENED'&&event.data.notificationId&&user){
