@@ -359,14 +359,36 @@ Deno.serve(async (req: Request) => {
         const result = await processNotification(String(notificationId), id);
         results.push({ msg_id: id, ...result });
       } catch (err: any) {
-        const delay = RETRY_SECONDS[Math.min(Number(item.read_ct || 1) - 1, RETRY_SECONDS.length - 1)];
-        await admin.rpc("push_queue_set_vt", { p_msg_id: id, p_vt: delay });
-        console.error("push_queue_item_failed", {
-          msg_id: id,
-          notification_id: String(notificationId),
-          error: String(err?.message || err).slice(0, 300),
-        });
-        results.push({ msg_id: id, status: "worker_error_retry_scheduled", retry_in_seconds: delay });
+        const safeError = String(err?.message || err).slice(0, 300);
+        if (Number(item.read_ct || 1) >= 8) {
+          await admin.from("push_delivery_attempts").update({
+            status: "permanent_failure",
+            error_code: "worker_retry_exhausted",
+            error_message: safeError,
+            updated_at: new Date().toISOString(),
+          }).eq("notification_id", String(notificationId)).in("status", ["retry", "sending"]);
+          await admin.from("notifications").update({
+            push_claimed_at: null,
+            push_skipped_at: new Date().toISOString(),
+          }).eq("id", String(notificationId));
+          const { error: dlqError } = await admin.rpc("push_queue_dead_letter", {
+            p_msg_id: id,
+            p_payload: { notification_id: String(notificationId), reason: "worker_retry_exhausted", error: safeError },
+          });
+          if (dlqError) throw dlqError;
+          console.error("push_queue_dead_letter", { msg_id: id, notification_id: String(notificationId), error: safeError });
+          results.push({ msg_id: id, status: "dead_lettered" });
+        } else {
+          const delay = RETRY_SECONDS[Math.min(Number(item.read_ct || 1) - 1, RETRY_SECONDS.length - 1)];
+          const { error: retryError } = await admin.rpc("push_queue_set_vt", { p_msg_id: id, p_vt: delay });
+          if (retryError) throw retryError;
+          console.error("push_queue_item_failed", {
+            msg_id: id,
+            notification_id: String(notificationId),
+            error: safeError,
+          });
+          results.push({ msg_id: id, status: "worker_error_retry_scheduled", retry_in_seconds: delay });
+        }
       }
     }
     return json({ processed: results.length, results });
