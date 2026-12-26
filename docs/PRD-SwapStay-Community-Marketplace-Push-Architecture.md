@@ -453,3 +453,14 @@ Alertas sugeridos:
 - Testes de trigger/fila, caminho sem subscription, invocação HTTP do worker e DLQ foram realizados sem enviar push real.
 - A semântica é at-least-once com deduplicação por tentativa registrada; não existe exactly-once absoluto entre gateway externo e banco.
 - Entrega real, confirmação de abertura, FCM/APNs nativos e provedor de e-mail seguem pendentes.
+
+
+## 12. Complemento de auditoria e tracking — 26/12/2026
+- A versão ativa do worker foi evoluída para push-dispatch v12.
+- A tabela public.push_delivery_events registra queued, processing, provider_accepted, invalid_token, retry_scheduled e opened.
+- A Edge Function push-register valida a sessão e registra Web Push no backend, substituindo a escrita direta do frontend na tabela de subscriptions.
+- A Edge Function push-track valida ownership da notificação antes de registrar opened.
+- O Service Worker envia evento de abertura para uma página SwapStay ativa.
+- A tabela de eventos tem RLS e acesso operacional restrito ao service_role.
+- A implementação não declara delivered a partir da resposta positiva do gateway: provider_accepted continua sendo o estado correto.
+- Abertura em nova janela, E2E autenticado, entrega real em dispositivo e FCM/APNs permanecem pendentes de teste/configuração.
