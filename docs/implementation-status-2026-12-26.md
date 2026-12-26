@@ -164,3 +164,18 @@ Também há alertas informativos de tabelas com RLS sem policies e aviso de prot
 - O frontend passou novamente pelo parser após a inclusão dos cartões do catálogo; 7 scripts inline sem erros. A Edge Function está ACTIVE v12 e seu código atualizado foi sincronizado ao GitHub.
 
 - Luma visitante v13: quando não há semana ativa correspondente, ainda apresenta resorts do catálogo público com fotos reais e links para detalhes, deixando explícito que catálogo não é disponibilidade. Se o empreendimento exato não existe no catálogo, deve dizer isso e mostrar apenas alternativas retornadas na mesma região. Código sincronizado no GitHub.
+
+
+## Continuidade — mapa geográfico e match bilateral (26/12/2026)
+- Preservada a implementação anterior de Clubs, Luma, Push e proteção de sintaxe.
+- Banco atualizado com colunas `resorts.latitude/longitude/geo_precision/geo_source/geo_updated_at` e `listings.desired_resort_ids/desired_regions/date_flexibility_days`; índices para consulta geográfica e preferências de match.
+- Criado RPC agregado `swapstay_public_destination_map`, com retorno público apenas de resort/cidade/coordenadas e contagens agregadas de anúncios ativos e publicações públicas. Não retorna IDs de membros, localização de pessoas, reservas ou propostas.
+- Criada Edge Function `swapstay-geocode-destinations` ACTIVE v3. Ela consulta apenas resorts do catálogo sem coordenadas, processa até seis cidades por chamada e grava centro da cidade apenas quando cidade, país e estado correspondem exatamente ao resultado Open-Meteo/GeoNames. Não representa a entrada exata do resort. A interface chama a função ao abrir Clubs e vai preenchendo o mapa progressivamente.
+- O mapa Leaflet/OpenStreetMap está integrado ao Command Center dos Clubs, com pins agregados por cidade, contagem de resorts/ofertas/publicações, legenda e lista acessível de destinos. Se o mapa externo não carregar, a interface mantém o radar em lista.
+- Estado dos dados no momento da implementação: ainda não há coordenadas preenchidas; o RPC foi testado e respondeu corretamente com zero destinos, como esperado antes da primeira chamada geocodificadora pelo navegador. Não declarar o mapa populado até o primeiro carregamento real.
+- Publicação de semanas: o fluxo já existente foi preservado. A publicação de ofertas de troca agora coleta destinos desejados e flexibilidade de datas; aluguel continua sem exigir preferências de troca.
+- Criado RPC `swapstay_find_exchange_matches` para match bilateral. Só retorna oportunidades quando ambas as partes desejam o destino uma da outra, as semanas estão disponíveis, os anúncios estão ativos e as datas respeitam a flexibilidade declarada. O resultado traz score e motivos explicáveis, sem expor dados privados do outro cotista.
+- Em “Minhas semanas”, ofertas de troca ativas passam a exibir “Ver matches”. Resultados são apresentados em modal; não envia proposta automaticamente.
+- Helpers privilegiados ficam em `app_private`; wrappers públicos são SECURITY INVOKER. Security Advisor deixou de reportar os dois novos RPCs como SECURITY DEFINER expostos. Os avisos anteriores do projeto continuam existentes e não foram alterados.
+- Migration espelhada em `supabase/migrations/20261226193000_clubs_map_and_reciprocal_exchange_match.sql`; fonte da Edge Function versionada em `supabase/functions/swapstay-geocode-destinations/index.ts`.
+- Parser dos 7 scripts inline passou após as alterações. Ainda falta teste E2E com duas contas e semanas de teste autorizadas, smoke test visual desktop/mobile e confirmação do deploy Cloudflare Pages.
