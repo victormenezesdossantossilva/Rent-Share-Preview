@@ -35,7 +35,7 @@ Princípios:
 - Criada public.push_delivery_events com RLS restritivo, índices e acesso de serviço.
 - Trigger registra queued quando uma notificação é criada.
 - Edge Function push-register v3: valida sessão, valida subscription Web Push e persiste via backend privilegiado.
-- Edge Function push-track v1: valida sessão, confirma que a notificação pertence ao usuário e registra abertura.
+- Edge Function push-track v3: valida sessão, confirma que a notificação pertence ao usuário e registra abertura.
 - Frontend atualizado para registrar subscription via push-register.
 - sw.js envia evento de abertura para a página ativa.
 - push-dispatch v13 registra processing, provider_accepted, invalid_token e retry_scheduled.
