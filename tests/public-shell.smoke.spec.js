@@ -80,6 +80,48 @@ test('Club travel preference categories are searchable and filterable for guests
   await expect.poll(() => visibleCards.count()).toBe(initialCount);
 });
 
+test('Club opens an interactive internal room without leaving the community page', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.locator('[data-page="clubs"]').first().click();
+  await expect(page.locator('#clubCategorySearch')).toBeVisible({ timeout: 20000 });
+  const firstCard = page.locator('.swap-club-card').first();
+  await firstCard.locator('[data-club-discuss]').click();
+  const room = page.locator('#ssClubRoom[role="dialog"]');
+  await expect(room).toBeVisible({ timeout: 20000 });
+  await expect(room.locator('.ss-club-room-header h2')).toBeVisible();
+  await room.locator('[data-room-tab="members"]').click();
+  await expect(room.locator('[data-room-panel="members"]')).toBeVisible();
+  await room.locator('[data-room-tab="offers"]').click();
+  await expect(room.locator('[data-room-panel="offers"]')).toBeVisible();
+  await room.locator('[data-room-close]').click();
+  await expect(room).toHaveCount(0);
+  await expect(page.locator('#clubCategorySearch')).toBeVisible();
+});
+
+test('Brazil vacation club directory and five-region resort highlights are visible', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await expect(page.locator('.home-destinations .home-destination')).toHaveCount(5, { timeout: 20000 });
+  await page.locator('[data-page="clubs"]').first().click();
+  await expect(page.getByRole('heading', { name: 'Clubes de férias e redes de intercâmbio' })).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.ss-vacation-club-card').count()).resolves.toBeGreaterThan(0);
+  await expect(page.locator('.ss-exchange-links a')).toHaveCount(2);
+});
+
+test('iPhone Safari receives the Add to Home Screen installation guide', async ({ browser }) => {
+  const page = await browser.newPage({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+    viewport: { width: 390, height: 844 },
+  });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
+  await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes');
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-touch-icon.svg');
+  await expect(page.locator('#swapstay-install-invite')).toBeVisible({ timeout: 15000 });
+  await page.locator('#swapstay-install-invite [data-install-action]').click();
+  await expect(page.locator('#swapstay-install-invite')).toContainText('Adicionar à Tela de Início');
+  await page.close();
+});
+
 test('Luma shows a retry action when the visitor AI endpoint is temporarily unavailable', async ({ page }) => {
   await page.route('**/functions/v1/swapstay-luma-visitor', route => route.fulfill({
     status: 503,
