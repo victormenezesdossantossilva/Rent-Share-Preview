@@ -2682,9 +2682,14 @@ async function enablePushNotifications(){
  if(!user){toast('Entre na sua conta para ativar as notificações.');return}
  if(!window.isSecureContext){throw new Error('As notificações push exigem uma conexão segura HTTPS. Abra o SwapStay pelo endereço oficial.')}
  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){throw new Error('Este navegador não oferece suporte a notificações push. No iPhone, abra o SwapStay pela tela inicial; no computador, use Chrome ou Edge atualizado.')}
+ const deviceIdKey='swapstay_push_device_id';
+ let deviceId=localStorage.getItem(deviceIdKey);
+ if(!deviceId){deviceId=crypto.randomUUID();localStorage.setItem(deviceIdKey,deviceId)}
  let permission=Notification.permission;
  if(permission==='default')permission=await Notification.requestPermission();
  if(permission!=='granted'){
+  await sb.functions.invoke('push-register',{body:{provider:'webpush',platform:'web',device_id:deviceId,permission_state:permission,user_agent:navigator.userAgent}})
+   .catch(error=>console.warn('push permission state could not be saved',error));
   if(permission==='denied')throw new Error('A permissão foi bloqueada pelo navegador. Clique no cadeado ao lado do endereço, abra as permissões do site e permita Notificações; depois tente novamente.');
   throw new Error('Não foi possível obter a permissão de notificações. Verifique as configurações do navegador.');
  }
@@ -2704,7 +2709,7 @@ async function enablePushNotifications(){
  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(keyData.publicKey)});
  const raw=sub.toJSON(),keys=raw.keys||{};
  if(!raw.endpoint||!keys.p256dh||!keys.auth)throw new Error('O navegador criou uma assinatura incompleta. Tente novamente.');
- const saved=await sb.functions.invoke('push-register',{body:{provider:'webpush',platform:'web',subscription:raw,permission_state:'granted',user_agent:navigator.userAgent}});
+ const saved=await sb.functions.invoke('push-register',{body:{provider:'webpush',platform:'web',device_id:deviceId,subscription:raw,permission_state:'granted',user_agent:navigator.userAgent}});
  if(saved.error||!saved.data?.registered)throw new Error('O navegador autorizou, mas não foi possível registrar o dispositivo: '+(saved.data?.error||saved.error?.message||'erro desconhecido'));
  toast('Notificações push ativadas neste dispositivo!');
  await renderNotifications();
