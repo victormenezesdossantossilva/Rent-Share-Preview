@@ -15,7 +15,7 @@
 
 ### 2. Push
 - Adicionada coluna `notifications.push_skipped_at` e índice parcial para notificações push ainda não processadas.
-- `push-dispatch` implantada na versão 9.
+- `push-dispatch` permanece ativa na versão 9 (inspecionada nesta rodada).
 - Trigger de match em `listings` respeita `match_alerts_enabled` (default compatível com membros antigos: true quando não há registro).
 - Trigger de posts em Clubs respeita `in_app_enabled` e o opt-in do próprio Club.
 - Se o membro tiver registro de preferências e push estiver desligado, a função marca o push como ignorado sem enviá-lo.
@@ -23,6 +23,8 @@
 - Push de `listing_match` também respeita o opt-out específico de alertas de match.
 - Contas sem registro de preferências preservam o comportamento anterior.
 - Horário silencioso ainda está salvo na central, mas não é aplicado no worker. Requer mecanismo de reprogramação/retry para não descartar alertas durante o silêncio.
+- Criada `public.push_delivery_attempts` para registrar status/tentativas por notificação e dispositivo; RLS habilitado, sem grants para `anon`/`authenticated`, acesso `service_role`.
+- A tabela ainda não está conectada ao worker v9; não há retry automático nem telemetria de abertura implementados.
 - Preferência in-app é aplicada ao disparo de posts dos Clubs; notificações transacionais continuam disponíveis.
 
 ### 3. Luma proativa
@@ -48,7 +50,7 @@
   - `1b36df8fffb5c6e97d91c8f07141b939a8775f29` — Central de preferências.
   - `fcdacb1e93e6347b5c83ed9b414221a1ac43aabc` — declaração de cotista.
   - `d40a3375c43f7aede6f3c5fdbff5d041aa7d9356` — recomendações Luma para Clubs.
-- Supabase: tabela e coluna implantadas; `push-dispatch` v8 ACTIVE.
+- Supabase: tabela e coluna implantadas; `push-dispatch` v9 ACTIVE.
 - SHA atual do `index.html` no GitHub: `2a680145a45937cb1dd43a8a8c4c8e5bf0205aed`.
 - **Cloudflare Pages ainda não foi confirmado como atualizado.** O código no GitHub e o deploy público são estados separados.
 - Não foi realizado teste E2E autenticado em navegador nesta rodada.
@@ -71,3 +73,9 @@ ALTER TABLE app_private.swapstay_admin_emails ENABLE ROW LEVEL SECURITY;
 Antes de executar, definir e testar políticas/grants de acordo com os acessos internos reais.
 
 Também há alertas informativos de tabelas com RLS sem policies e aviso de proteção contra senhas vazadas desabilitada. Requer revisão de grants e acessos; não foram alterados nesta rodada.
+
+
+## Especificação complementar — 26/12/2026
+- Criado `docs/PRD-SwapStay-Community-Marketplace-Push-Architecture.md` com PRD de publicação de semanas, Clubes, feed unificado, matchmaking, Match-to-Conversion e arquitetura de notificações Web Push/FCM/APNs.
+- A especificação separa claramente o que está implantado do que depende de implementação futura. A tabela `push_delivery_attempts` é o único novo componente de auditoria já criado nesta etapa; worker, fila durável, retries, FCM/APNs e Cloudflare deploy seguem pendentes.
+- Verificado que `push_subscriptions` tem índice único em `endpoint` e policy RLS de ownership (`auth.uid() = user_id`).
