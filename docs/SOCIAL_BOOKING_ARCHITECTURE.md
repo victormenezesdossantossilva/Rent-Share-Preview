@@ -62,7 +62,7 @@ Scores are rule-based and bounded between 0 and 1. Matching is conservative: an 
 
 `app_private.club_offer_matches` stores one canonical relationship per Club/listing. The source listing remains canonical. When a listing or week is no longer eligible, its match is expired.
 
-Public read access is only through `public.swapstay_public_club_offer_feed(p_limit)`, which returns sanitized fields for active Clubs, active listings and available weeks. The underlying matching tables remain in `app_private`.
+Public read access is through `public.swapstay_public_club_offer_feed(p_limit)` and `public.swapstay_public_club_offers(p_club_id, p_limit)`. These are SECURITY INVOKER functions. A narrowly scoped RLS SELECT policy and column-level grants expose only the match identifiers, score and status needed by the sanitized read functions; there is no public write access to matching tables. A database trigger immediately expires matches when a listing is deactivated or a week becomes unavailable.
 
 ## 5. Credit security foundation
 
@@ -78,10 +78,13 @@ Rules:
 4. Earned credits must exactly match the approved conversion amount.
 5. A reversal must exactly compensate an existing earned entry.
 6. The ledger is immutable; corrections are compensating entries.
-7. All these tables have RLS enabled and no direct grants to `anon` or `authenticated`.
+7. All credit tables have RLS enabled and no direct client write access. Only the minimal match-read columns on `club_offer_matches` are exposed under an eligibility RLS policy; click, conversion and ledger data remain private.
+
+### Click endpoint implemented
+`public.swapstay_track_affiliate_click(p_listing_id, p_provider, p_idempotency_key)` is the authenticated click-recording entry point. It validates an active listing, rejects self-referrals, enforces a per-user limit of 20 clicks per minute, and returns the same click reference on an identical idempotent retry. Reusing an idempotency key for a different listing/provider is rejected. The public wrapper is SECURITY INVOKER and delegates to a private validated helper.
 
 ### Not yet connected
-The ledger foundation is in place, but the affiliate partner's signed conversion webhook has not been implemented. This requires the provider's exact webhook contract, signature algorithm and secret. Do not mark conversions as verified or award credits until that integration is complete and tested. A click is not a conversion, and a conversion is not necessarily an approved commission.
+The ledger foundation and authenticated click endpoint are in place, but the affiliate partner's signed conversion webhook has not been implemented. This requires the provider's exact webhook contract, signature algorithm and secret. Do not mark conversions as verified or award credits until that integration is complete and tested. A click is not a conversion, and a conversion is not necessarily an approved commission.
 
 ## 6. Mobile and PWA
 
