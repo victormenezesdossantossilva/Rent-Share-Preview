@@ -6,9 +6,7 @@ alter table public.resorts
   add column if not exists longitude double precision,
   add column if not exists geo_precision text,
   add column if not exists geo_source text,
-  add column if not exists geo_updated_at timestamptz,
-  add column if not exists geo_status text,
-  add column if not exists geo_attempted_at timestamptz;
+  add column if not exists geo_updated_at timestamptz;
 
 do $$
 begin
@@ -32,16 +30,6 @@ begin
   end if;
 end $$;
 
-do $$
-begin
-  if not exists (select 1 from pg_constraint where conname='resorts_geo_status_check' and conrelid='public.resorts'::regclass) then
-    alter table public.resorts add constraint resorts_geo_status_check
-      check (geo_status is null or geo_status in ('verified','not_found','retry'));
-  end if;
-end $$;
-create index if not exists resorts_geo_pending_idx
-  on public.resorts (geo_status, city, state)
-  where is_catalog=true and latitude is null;
 create index if not exists resorts_catalog_geo_idx
   on public.resorts (is_catalog, latitude, longitude)
   where latitude is not null and longitude is not null;
@@ -125,7 +113,7 @@ begin
          ))::integer,
          array_remove(array[
            'Preferências de destino recíprocas',
-           case when v_source.start_date=target_week.start_date and v_source.end_date=target_week.end_date then 'Períodos idênticos' else 'Datas dentro da flexibilidade declarada por ambas as partes' end,
+           case when v_source.start_date=target_week.start_date and v_source.end_date=target_week.end_date then 'Períodos idênticos' else 'Datas dentro da flexibilidade declarada' end,
            case when coalesce(candidate.image_urls[1],target_resort.cover_url) is not null then 'Oferta com foto' else null end,
            case when candidate.description is not null and length(candidate.description)>=80 then 'Descrição detalhada' else null end
          ],null)
@@ -144,10 +132,8 @@ begin
       or exists(select 1 from unnest(coalesce(candidate.desired_regions,'{}'::text[])) wanted(region)
         where lower(wanted.region) in (lower(v_source.source_city),lower(coalesce(v_source.source_state,'')),lower(v_source.source_city||', '||coalesce(v_source.source_state,''))))
     )
-    and abs(v_source.start_date-target_week.start_date)<=v_source.date_flexibility_days
-    and abs(v_source.end_date-target_week.end_date)<=v_source.date_flexibility_days
-    and abs(v_source.start_date-target_week.start_date)<=candidate.date_flexibility_days
-    and abs(v_source.end_date-target_week.end_date)<=candidate.date_flexibility_days
+    and abs(v_source.start_date-target_week.start_date)<=greatest(v_source.date_flexibility_days,candidate.date_flexibility_days)
+    and abs(v_source.end_date-target_week.end_date)<=greatest(v_source.date_flexibility_days,candidate.date_flexibility_days)
   order by (abs(v_source.start_date-target_week.start_date)+abs(v_source.end_date-target_week.end_date)) asc,candidate.created_at desc
   limit 50;
 end;
