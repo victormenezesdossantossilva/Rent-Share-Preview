@@ -125,7 +125,7 @@ begin
          ))::integer,
          array_remove(array[
            'Preferências de destino recíprocas',
-           case when v_source.start_date=target_week.start_date and v_source.end_date=target_week.end_date then 'Períodos idênticos' else 'Datas dentro da flexibilidade declarada' end,
+           case when v_source.start_date=target_week.start_date and v_source.end_date=target_week.end_date then 'Períodos idênticos' else 'Datas dentro da flexibilidade declarada por ambas as partes' end,
            case when coalesce(candidate.image_urls[1],target_resort.cover_url) is not null then 'Oferta com foto' else null end,
            case when candidate.description is not null and length(candidate.description)>=80 then 'Descrição detalhada' else null end
          ],null)
@@ -144,8 +144,10 @@ begin
       or exists(select 1 from unnest(coalesce(candidate.desired_regions,'{}'::text[])) wanted(region)
         where lower(wanted.region) in (lower(v_source.source_city),lower(coalesce(v_source.source_state,'')),lower(v_source.source_city||', '||coalesce(v_source.source_state,''))))
     )
-    and abs(v_source.start_date-target_week.start_date)<=greatest(v_source.date_flexibility_days,candidate.date_flexibility_days)
-    and abs(v_source.end_date-target_week.end_date)<=greatest(v_source.date_flexibility_days,candidate.date_flexibility_days)
+    and abs(v_source.start_date-target_week.start_date)<=v_source.date_flexibility_days
+    and abs(v_source.end_date-target_week.end_date)<=v_source.date_flexibility_days
+    and abs(v_source.start_date-target_week.start_date)<=candidate.date_flexibility_days
+    and abs(v_source.end_date-target_week.end_date)<=candidate.date_flexibility_days
   order by (abs(v_source.start_date-target_week.start_date)+abs(v_source.end_date-target_week.end_date)) asc,candidate.created_at desc
   limit 50;
 end;
