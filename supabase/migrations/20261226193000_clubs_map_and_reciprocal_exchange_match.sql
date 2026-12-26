@@ -6,7 +6,9 @@ alter table public.resorts
   add column if not exists longitude double precision,
   add column if not exists geo_precision text,
   add column if not exists geo_source text,
-  add column if not exists geo_updated_at timestamptz;
+  add column if not exists geo_updated_at timestamptz,
+  add column if not exists geo_status text,
+  add column if not exists geo_attempted_at timestamptz;
 
 do $$
 begin
@@ -30,6 +32,16 @@ begin
   end if;
 end $$;
 
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname='resorts_geo_status_check' and conrelid='public.resorts'::regclass) then
+    alter table public.resorts add constraint resorts_geo_status_check
+      check (geo_status is null or geo_status in ('verified','not_found','retry'));
+  end if;
+end $$;
+create index if not exists resorts_geo_pending_idx
+  on public.resorts (geo_status, city, state)
+  where is_catalog=true and latitude is null;
 create index if not exists resorts_catalog_geo_idx
   on public.resorts (is_catalog, latitude, longitude)
   where latitude is not null and longitude is not null;
