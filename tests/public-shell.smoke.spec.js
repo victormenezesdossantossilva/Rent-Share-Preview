@@ -65,6 +65,10 @@ test('Club travel preference categories are searchable and filterable for guests
   const cards = page.locator('.swap-club-card');
   const initialCount = await cards.count();
   expect(initialCount).toBeGreaterThan(0);
+  console.log('CLUB_FILTER_DEBUG', JSON.stringify(await cards.evaluateAll(nodes => nodes.map(node => ({name: node.querySelector('h3')?.textContent, search: node.dataset.clubSearch, categories: node.dataset.clubCategories, families: node.dataset.clubFamilies, hidden: node.hidden})))));
+  console.log('CATEGORY_CHIP_DEBUG', JSON.stringify(await page.locator('button[data-club-category]').evaluateAll(nodes => nodes.map(node => ({slug: node.dataset.clubCategory, disabled: node.disabled, count: node.textContent})).filter(x => !x.disabled))));
+  await search.fill('alma');
+  await expect.poll(() => page.locator('.swap-club-card:not([hidden])').count()).toBeGreaterThan(0);
   await search.fill('praia');
   await expect.poll(() => page.locator('.swap-club-card:not([hidden])').count()).toBeGreaterThan(0);
   expect(await page.locator('.swap-club-card:not([hidden])').count()).toBeLessThan(initialCount);
