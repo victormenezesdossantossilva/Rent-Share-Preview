@@ -500,7 +500,7 @@ textarea{line-height:1.55;resize:vertical}
 .intro-enter{margin-top:28px;min-width:190px;padding:13px 24px;border:1px solid #bfc8d5;border-radius:999px;background:#ffffff;color:#071735;font-size:13px;font-weight:850;letter-spacing:.5px;box-shadow:0 8px 28px #0003;cursor:pointer;opacity:0;transform:translateY(9px);animation:intro-rise .6s 2.25s ease forwards;transition:transform .2s,background .2s,box-shadow .2s}.intro-enter:hover{transform:translateY(-2px);background:#eaf0f7;box-shadow:0 12px 32px #0004}.intro-enter:focus-visible{outline:3px solid #bfc8d5;outline-offset:4px}@media(max-width:600px){.intro-enter{margin-top:24px;min-width:175px;padding:12px 20px}}
 .language-switch{display:flex;align-items:center;gap:2px;padding:3px;border:1px solid #ffffff35;border-radius:999px;background:#ffffff0d}.language-switch button{border:0;background:transparent;color:#dce6f5;font-size:10px;font-weight:800;padding:6px 7px;border-radius:999px}.language-switch button.active{background:#fff;color:#071735}.language-switch button:focus-visible{outline:2px solid #bfc8d5;outline-offset:2px}@media(max-width:520px){.top{gap:6px;padding:10px}.language-switch button{padding:5px;font-size:9px}}\n
 /* Refined profile editor */
-.modal:has(.profile-edit-form){width:min(720px,100%);padding:22px;max-height:92dvh}
+.modal:has(.profile-edit-form){width:min(720px,100%);padding:22px;max-height:calc(100dvh - 32px);min-height:0;display:flex;flex-direction:column;overflow:hidden}\n.modal:has(.profile-edit-form)>.modalhead,.modal:has(.profile-edit-form)>div[style]{flex:none}\n.modal:has(.profile-edit-form)>.profile-edit-form{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 3px 8px 0;scrollbar-gutter:stable}\n.modal:has(.profile-edit-form) .profile-edit-actions{position:sticky;bottom:0;z-index:3;flex:none;margin:0 -3px -8px;padding:14px 3px 10px;background:#fff;box-shadow:0 -8px 18px #17213a0d}
 .profile-edit-form{display:grid;gap:18px}
 .profile-edit-hero{display:flex;align-items:center;gap:17px;padding:17px;border:1px solid #e8eaf2;border-radius:18px;background:linear-gradient(135deg,#f7f8ff,#fff)}
 .profile-edit-avatar-wrap{width:88px;height:88px;flex:none;border-radius:50%;padding:4px;background:linear-gradient(135deg,#6572ed,#b9c0ff)}
@@ -524,12 +524,12 @@ textarea{line-height:1.55;resize:vertical}
 .profile-char-count b{font-variant-numeric:tabular-nums}
 .profile-photo-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .profile-upload-label{display:inline-flex;align-items:center;justify-content:center;margin:0;cursor:pointer}
-.profile-file-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.profile-file-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}\n.profile-photo-status{display:flex;align-items:center;gap:8px;margin:10px 0 4px;padding:10px 12px;border:1px solid #e4e8f2;border-radius:11px;background:#f8f9fd;color:#69738a;font-size:12px;font-weight:700}\n.profile-photo-status[data-state="selected"]{color:#805b16;background:#fff9e9;border-color:#f1dfae}\n.profile-photo-status[data-state="uploading"]{color:#3657bd;background:#f1f4ff;border-color:#dce3ff}\n.profile-photo-status[data-state="success"]{color:#18794e;background:#effaf4;border-color:#ccebd8}\n.profile-photo-status[data-state="error"]{color:#b42318;background:#fff3f1;border-color:#f5d0cb}\n.profile-photo-status:before{content:"•";font-size:18px;line-height:10px}
 .profile-remove-photo{display:flex;align-items:center;gap:8px;margin-top:13px;font-size:12px;color:#68718a;cursor:pointer}
 .profile-remove-photo input{accent-color:#5965e8;width:16px;height:16px}
 .profile-edit-actions{display:flex;justify-content:flex-end;gap:9px;position:sticky;bottom:-22px;padding:13px 0 2px;background:linear-gradient(180deg,#ffffffd9,#fff 35%)}
 .profile-edit-actions .btn{min-width:145px}
-@media(max-width:600px){.modal:has(.profile-edit-form){padding:15px}.profile-edit-section{padding:13px}.profile-edit-hero{padding:13px}.profile-edit-avatar-wrap{width:72px;height:72px}.profile-edit-avatar{width:64px;height:64px}.profile-edit-avatar[hidden]{display:none!important}.profile-edit-actions{bottom:-15px}.profile-edit-actions .btn{min-width:0;flex:1}}
+@media(max-width:600px){.modal:has(.profile-edit-form){padding:13px;max-height:calc(100dvh - 18px);width:100%;border-radius:16px}.modal:has(.profile-edit-form)>.profile-edit-form{padding-right:1px}.modal:has(.profile-edit-form) .profile-edit-actions{margin:0 -1px -8px;padding:12px 1px 9px}.profile-edit-section{padding:13px}.profile-edit-hero{padding:13px}.profile-edit-avatar-wrap{width:72px;height:72px}.profile-edit-avatar{width:64px;height:64px}.profile-edit-avatar[hidden]{display:none!important}.profile-edit-actions{bottom:-15px}.profile-edit-actions .btn{min-width:0;flex:1}}
 .intro-language{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:20px}.intro-language button{width:48px;height:48px;padding:0;border:2px solid #ffffff75;border-radius:50%;background:linear-gradient(145deg,#ffffff35,#ffffff08);cursor:pointer;overflow:hidden;box-shadow:0 5px 13px #0005,inset 0 1px 3px #ffffff85;transition:transform .2s,border-color .2s,box-shadow .2s}.intro-language button:hover{transform:translateY(-3px) scale(1.07)}.intro-language button.active{border:3px solid #fff;transform:scale(1.13);box-shadow:0 0 0 3px #ffffff35,0 7px 18px #0007,inset 0 1px 4px #ffffffaa}.intro-language button:focus-visible{outline:2px solid #fff;outline-offset:5px}.intro-language .flag-icon{display:block;width:100%;height:100%;border-radius:50%}
 
 /* Mobile layout refinement: compact header, scrollable navigation and touch-friendly cards */
@@ -3551,7 +3551,7 @@ async function profilePage(){const [r,d,ownPosts,ownStories,ownMedia,followers,f
    <label class="label" for="profileBio">Sobre você</label><textarea class="input" id="profileBio" name="bio" maxlength="500" rows="4" placeholder="Conte um pouco sobre você e suas experiências de viagem...">${esc(profile.bio||'')}</textarea><div class="profile-char-count"><span>Uma breve apresentação para a comunidade.</span><b id="profileBioCount">${(profile.bio||'').length}/500</b></div>
   </section>
   <section class="profile-edit-section"><div class="profile-edit-section-title"><span>02</span><div><b>Foto de perfil</b><small>Uma imagem ajuda as pessoas a reconhecerem você.</small></div></div>
-   <div class="profile-photo-controls"><label class="btn light profile-upload-label" for="profileAvatarFile">Escolher foto</label><input class="profile-file-input" id="profileAvatarFile" type="file" name="avatar_file" accept="image/jpeg,image/png,image/webp"><span class="profile-field-hint">JPG, PNG ou WEBP · até 8 MB.</span></div>
+   <div class="profile-photo-controls"><label class="btn light profile-upload-label" for="profileAvatarFile">Escolher foto</label><input class="profile-file-input" id="profileAvatarFile" type="file" name="avatar_file" accept="image/jpeg,image/png,image/webp"><span class="profile-field-hint">JPG, PNG ou WEBP · até 8 MB.</span></div><div id="profilePhotoStatus" class="profile-photo-status" role="status" aria-live="polite">${currentAvatar?'Foto atual carregada.':'Nenhuma foto selecionada.'}</div>
    <label class="label" for="profileAvatarUrl">Ou informe uma URL de imagem</label><input class="input" id="profileAvatarUrl" type="url" name="avatar_url" maxlength="1000" value="${esc(currentAvatar)}" placeholder="https://...">
    <label class="profile-remove-photo"><input type="checkbox" name="remove_avatar" value="yes"> Remover minha foto atual</label>
   </section>
@@ -3564,33 +3564,35 @@ async function profilePage(){const [r,d,ownPosts,ownStories,ownMedia,followers,f
   </section>
   <div class="profile-edit-actions"><button type="button" class="btn light" data-close>Cancelar</button><button type="submit" class="btn blue">Salvar alterações</button></div>
  </form>`);
- const form=$('profileform'),preview=$('profileEditPreview'),initial=$('profileEditInitial'),fileInput=$('profileAvatarFile'),urlInput=$('profileAvatarUrl'),bio=$('profileBio'),count=$('profileBioCount');let previewObjectUrl=null;
+ const form=$('profileform'),preview=$('profileEditPreview'),initial=$('profileEditInitial'),fileInput=$('profileAvatarFile'),urlInput=$('profileAvatarUrl'),bio=$('profileBio'),count=$('profileBioCount'),photoStatus=$('profilePhotoStatus'),saveButton=form.querySelector('button[type="submit"]');let previewObjectUrl=null;const setPhotoStatus=(message,state='')=>{photoStatus.textContent=message;photoStatus.dataset.state=state};
  wireLocationFields(form);
  const setPreview=(url,keepObjectUrl=false)=>{if(!keepObjectUrl&&previewObjectUrl){URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=null}if(url){preview.src=url;preview.hidden=false;initial.hidden=true;preview.onerror=()=>{preview.hidden=true;initial.hidden=false}}else{preview.removeAttribute('src');preview.hidden=true;initial.hidden=false}};
- fileInput.addEventListener('change',()=>{const file=fileInput.files&&fileInput.files[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024){toast('Escolha uma imagem JPG, PNG ou WEBP de até 8 MB.');fileInput.value='';return}if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=URL.createObjectURL(file);urlInput.value='';setPreview(previewObjectUrl,true);form.elements.remove_avatar.checked=false});
- urlInput.addEventListener('input',()=>{if(urlInput.value.trim()){fileInput.value='';setPreview(urlInput.value.trim())}});
- form.elements.remove_avatar.addEventListener('change',()=>{if(form.elements.remove_avatar.checked){fileInput.value='';urlInput.value='';setPreview('')}else setPreview(currentAvatar)});
+ fileInput.addEventListener('change',()=>{const file=fileInput.files&&fileInput.files[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024){toast('Escolha uma imagem JPG, PNG ou WEBP de até 8 MB.');fileInput.value='';setPhotoStatus('Arquivo inválido. Escolha JPG, PNG ou WEBP de até 8 MB.','error');return}if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=URL.createObjectURL(file);urlInput.value='';setPreview(previewObjectUrl,true);form.elements.remove_avatar.checked=false;setPhotoStatus('Prévia pronta. A foto ainda não foi enviada — clique em Salvar alterações.','selected')});
+ urlInput.addEventListener('input',()=>{if(urlInput.value.trim()){fileInput.value='';setPreview(urlInput.value.trim());setPhotoStatus('URL informada. A imagem será validada ao salvar.','selected')}else setPhotoStatus(currentAvatar?'Foto atual carregada.':'Nenhuma foto selecionada.')});
+ form.elements.remove_avatar.addEventListener('change',()=>{if(form.elements.remove_avatar.checked){fileInput.value='';urlInput.value='';setPreview('');setPhotoStatus('A foto será removida ao salvar.','selected')}else{setPreview(currentAvatar);setPhotoStatus(currentAvatar?'Foto atual carregada.':'Nenhuma foto selecionada.')}});
  bio.addEventListener('input',()=>{count.textContent=bio.value.length+'/500'});
  form.addEventListener('submit',async e=>{
-  e.preventDefault();
+  e.preventDefault();if(form.dataset.saving==='true')return;form.dataset.saving='true';saveButton.disabled=true;saveButton.textContent='Salvando…';
   const data=new FormData(form),file=data.get('avatar_file'),username=String(data.get('username')||'').trim().replace(/^@/,'').replace(/\s+/g,'').toLowerCase();
-  if(!/^[a-zA-Z0-9._]{3,30}$/.test(username)){toast('Use de 3 a 30 caracteres no nome de usuário: letras, números, ponto ou underline.');return}
+  if(!/^[a-zA-Z0-9._]{3,30}$/.test(username)){toast('Use de 3 a 30 caracteres no nome de usuário: letras, números, ponto ou underline.');form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações';return}
   let avatarUrl=form.elements.remove_avatar.checked?null:(String(data.get('avatar_url')||'').trim()||currentAvatar||null),uploadedPath=null;
-  if(avatarUrl&&!/^https?:\/\//i.test(avatarUrl)){toast('A URL da foto precisa começar com http:// ou https://.');return}
+  if(avatarUrl&&!/^https?:\/\//i.test(avatarUrl)){toast('A URL da foto precisa começar com http:// ou https://.');form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações';return}
   try{
    if(file&&file.size){
     if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Use uma foto JPG, PNG ou WEBP.');
     if(file.size>8*1024*1024)throw new Error('A foto de perfil precisa ter até 8 MB.');
     uploadedPath=user.id+'/avatars/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');
+    setPhotoStatus('Enviando sua foto… não feche esta janela.','uploading');
     const upload=await uploadFileWithProgress('listing-images',uploadedPath,file);
     if(upload.error)throw new Error('Não foi possível enviar sua foto: '+upload.error.message);
     avatarUrl=sb.storage.from('listing-images').getPublicUrl(uploadedPath).data.publicUrl;
+    setPhotoStatus('Upload concluído. Salvando a foto no seu perfil…','uploading');
    }
    const values={full_name:String(data.get('full_name')||'').trim(),username,avatar_url:avatarUrl,city:String(data.get('city')||'').trim(),state:String(data.get('state')||'').trim(),country:String(data.get('country')||'').trim()||'BR',bio:String(data.get('bio')||'').trim(),updated_at:new Date().toISOString()};
    const saved=await sb.from('profiles').update(values).eq('id',user.id).select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at,account_roles,onboarding_completed').single();
    if(saved.error){if(saved.error.code==='23505')throw new Error('Esse @ já está sendo usado. Escolha outro nome de usuário.');if(saved.error.code==='23514')throw new Error('Use de 3 a 30 caracteres: letras, números, ponto ou underline.');throw saved.error}
-   profile=saved.data;closeModal();toast('Perfil atualizado com sucesso.');await go('profile');
-  }catch(error){if(uploadedPath)await sb.storage.from('listing-images').remove([uploadedPath]).catch(()=>{});err(error)}
+   profile=saved.data;if(avatarUrl){setPhotoStatus('Foto salva e publicada no seu perfil!','success')}else setPhotoStatus('Foto removida do perfil.','success');closeModal();toast(avatarUrl?'Perfil atualizado. Foto confirmada!':'Perfil atualizado com sucesso.');await go('profile');
+  }catch(error){if(uploadedPath)await sb.storage.from('listing-images').remove([uploadedPath]).catch(()=>{});setPhotoStatus('Não foi possível salvar. '+(error.message||'Tente novamente.'),'error');err(error)}finally{form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações'}
  });
 }
 async function verification(){try{const existing=await sb.from('verification_requests').select('id,status').eq('user_id',user.id).eq('status','pending').limit(1);if(existing.error)throw existing.error;if(existing.data&&existing.data.length){toast('Você já tem uma solicitação aguardando análise.');await go('profile');return}const r=await sb.from('verification_requests').insert({user_id:user.id,status:'pending',notes:'Solicitação enviada pelo aplicativo.'});if(r.error)throw r.error;toast('Solicitação de verificação registrada.');await go('profile')}catch(e){err(e)}}
