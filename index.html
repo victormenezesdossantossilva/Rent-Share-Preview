@@ -2172,7 +2172,8 @@ async function staysPage(){
   resultLink.href=target.toString();
   resultLink.textContent='Ver diárias para '+destination+' →';
   resultLink.hidden=false;
-  feedback.textContent='Sua pesquisa está pronta. Abra o parceiro para ver hotéis, disponibilidade e preços atualizados.';
+  feedback.textContent='Abrindo a busca do parceiro em uma nova aba. Se ela não abrir, use o link abaixo.';
+  resultLink.click();
  });
  const today=new Date();const local=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
  const inEl=$('staysCheckin'),outEl=$('staysCheckout');
