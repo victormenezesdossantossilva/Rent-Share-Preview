@@ -115,6 +115,22 @@ function classifyError(err: any): { status: "retry" | "invalid_subscription" | "
   return { status: "permanent_failure", code: http ? "http_" + http : "permanent_error", http, message };
 }
 
+async function recordPushEvent(notificationId,userId,subscriptionId,eventType,metadata={}) {
+  try {
+    const { error } = await admin.from("push_delivery_events").insert({
+      notification_id: notificationId,
+      user_id: userId,
+      subscription_id: subscriptionId,
+      provider: "webpush",
+      event_type: eventType,
+      metadata,
+    });
+    if (error) console.error("push_event_audit_failed", { code: error.code, event_type: eventType });
+  } catch (error) {
+    console.error("push_event_audit_exception", String(error).slice(0, 180));
+  }
+}
+
 async function processNotification(notificationId: string, queueMessageId: number | null) {
   const now = new Date().toISOString();
   const { data: notification, error: nError } = await admin.from("notifications")
@@ -125,6 +141,7 @@ async function processNotification(notificationId: string, queueMessageId: numbe
     if (queueMessageId !== null) await admin.rpc("push_queue_delete", { p_msg_id: queueMessageId });
     return { status: "missing" };
   }
+  await recordPushEvent(notificationId, notification.user_id, null, "processing");
   if (notification.push_sent_at || notification.push_skipped_at) {
     if (queueMessageId !== null) await admin.rpc("push_queue_delete", { p_msg_id: queueMessageId });
     return { status: "already_final" };
@@ -267,12 +284,14 @@ async function processNotification(notificationId: string, queueMessageId: numbe
           error_message: null,
           updated_at: new Date().toISOString(),
         }).eq("notification_id", notificationId).eq("subscription_id", sub.id);
+        await recordPushEvent(notificationId, notification.user_id, sub.id, "provider_accepted", { http_status: responseStatus });
         accepted++;
       } catch (err: any) {
         const classified = classifyError(err);
         const safeMessage = classified.message.replaceAll(sub.endpoint, "[endpoint-redacted]");
         if (classified.status === "invalid_subscription") {
           await admin.from("push_subscriptions").delete().eq("id", sub.id);
+          await recordPushEvent(notificationId, notification.user_id, sub.id, "invalid_token", { code: classified.code, http_status: classified.http });
         }
         const finalStatus = classified.status === "retry" && nextAttempt >= MAX_DEVICE_ATTEMPTS
           ? "permanent_failure"
@@ -300,6 +319,7 @@ async function processNotification(notificationId: string, queueMessageId: numbe
       const delay = RETRY_SECONDS[Math.min(maxSeen - 1, RETRY_SECONDS.length - 1)];
       await admin.from("notifications").update({ push_claimed_at: null }).eq("id", notificationId);
       if (queueMessageId !== null) await admin.rpc("push_queue_set_vt", { p_msg_id: queueMessageId, p_vt: delay });
+      await recordPushEvent(notificationId, notification.user_id, null, "retry_scheduled", { retry_in_seconds: delay });
       return { status: "retry_scheduled", retry_in_seconds: delay, accepted };
     }
 
