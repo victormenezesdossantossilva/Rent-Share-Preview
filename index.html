@@ -961,6 +961,7 @@ if(!window.supabase?.createClient){
 const SUPA_URL='https://zefkspyjhpdcsqtyobck.supabase.co';
 const SUPA_KEY='sb_publishable_dcCHrPRnjKNHjkN4HdGcag_g1OWSVjq';
 const sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+window.__swapstaySupabase=sb;
 const $=id=>document.getElementById(id);
 function showStartupRecovery(){
  const main=$('main'),app=$('app');
