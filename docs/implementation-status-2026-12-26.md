@@ -93,3 +93,18 @@ Também há alertas informativos de tabelas com RLS sem policies e aviso de prot
 - Código-fonte versionado em `supabase/functions/push-dispatch/index.ts`.
 - Testes realizados: enqueue por trigger dentro de transação (rollback), fluxo de notificação sintética sem subscription, chamada do worker HTTP 200 e fluxo de DLQ dentro de transação (rollback). Nenhum push real foi enviado durante os testes.
 - Sem teste real de entrega/abertura em dispositivo inscrito; FCM/APNs nativos e e-mail continuam fora do escopo implementado.
+
+
+## Correção complementar de ciclo de vida Push — 26/12/2026
+- Criada migration push_delivery_lifecycle_audit: public.push_delivery_events, RLS restritivo, grants service_role, índices e trigger queued após INSERT de notificação.
+- Edge Function push-register v1 ACTIVE: valida JWT internamente, valida subscription Web Push e faz upsert pelo endpoint com service_role.
+- Edge Function push-track v1 ACTIVE: valida JWT, verifica ownership da notificação e registra opened.
+- Frontend passou a chamar push-register em vez de escrever diretamente em push_subscriptions.
+- Service Worker envia evento de abertura à página ativa; frontend chama push-track.
+- Worker push-dispatch v12 ACTIVE registra processing, provider_accepted, invalid_token e retry_scheduled.
+- Código versionado no GitHub. Ainda não foi realizado E2E autenticado nem teste de entrega/abertura real em dispositivo. FCM/APNs não configurados.
+- O tracking de clique depende de uma página SwapStay ativa/focada no momento do clique; abertura de nova janela precisa de validação E2E.
+- Migration e Edge Functions aplicadas/deployadas no Supabase. Frontend commitado no GitHub; deploy Cloudflare ainda precisa ser confirmado.
+
+## Roadmap do produto
+- Criado docs/ROADMAP-SwapStay-Product-Execution.md com sprints S0–S8, backlog MoSCoW, User Stories, critérios de aceite, KPIs, dependências e Definition of Done.
