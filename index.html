@@ -2493,7 +2493,7 @@ async function renderClubsWorldMap(){
   paintList(places);
   if(!places.length){mapNode.hidden=true;status.textContent='O mapa está sendo preparado. Enquanto isso, explore os destinos pelo radar abaixo.';return}
   mapNode.hidden=false;
-  status.textContent=places.length+' destinos com localização geográfica de cidade confirmada. O pin indica o centro do município, não a entrada exata do resort.';
+  status.textContent=places.length+' destinos com localização geográfica de cidade confirmada. Pins indicam centro do município, não a entrada exata do resort. Geocodificação: Open-Meteo/GeoNames · mapa: OpenStreetMap.';
   const L=await ensureClubsLeaflet();
   if(clubsMapInstance){clubsMapInstance.remove();clubsMapInstance=null}
   clubsMapInstance=L.map(mapNode,{scrollWheelZoom:false,worldCopyJump:true}).setView([18,-20],2);
