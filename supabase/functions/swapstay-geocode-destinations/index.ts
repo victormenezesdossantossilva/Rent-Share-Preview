@@ -83,7 +83,7 @@ Deno.serve(async (req: Request) => {
           ? String(item.country_code || "").toUpperCase() === wantedCountryCode
           : normalize(String(item.country || "")) === normalize(group.country);
         const actualState = normalize(String(item.admin1 || ""));
-        const sameState = !expectedState || !actualState || actualState === expectedState;
+        const sameState = !expectedState || actualState === expectedState;
         return sameName && sameCountry && sameState;
       });
       if (!exact || !Number.isFinite(exact.latitude) || !Number.isFinite(exact.longitude)) {
