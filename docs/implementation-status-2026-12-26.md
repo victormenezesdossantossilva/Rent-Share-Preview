@@ -140,3 +140,19 @@ Também há alertas informativos de tabelas com RLS sem policies e aviso de prot
 - Rota `clubs` agora abre diretamente a experiência de comunidades em `community()`; corrige o destino anterior que tentava rolar até um painel inexistente na Home.
 - A tela de comunidade consulta o catálogo `swapstay_clubs` ativo sem depender de consentimento de personalização da Luma nem de flags de perfil. Personalização continua opcional e separada da descoberta pública.
 - Testes estáticos de código confirmaram atalho global, banner, comportamento fail-open, rota e consulta do catálogo. Não foi executado teste visual/browser autenticado nem confirmado deploy Cloudflare.
+
+
+## Continuidade — tela em branco, Luma visitante e Clubs 2.0 (26/12/2026)
+- Criada branch isolada `fix/blank-screen-luma-clubs-2026-12-26`; nenhuma alteração foi sobrescrita diretamente em `main`.
+- **Causa raiz confirmada da tela em branco:** erro de sintaxe `SyntaxError: Unexpected token 'else'` no encadeamento da rota `clubs` em `go(p)`. A chamada `await community()` não estava delimitada corretamente antes do próximo `else if`; o script principal inteiro falhava ao compilar. Corrigido com bloco explícito.
+- Corrigida também a permissão de navegação para visitante na rota `clubs` e a restauração da rota após reload.
+- Criado Command Center dos Clubs: indicadores reais, radar de destinos com base em publicações/ofertas, destaques de contribuição calculados por curtidas/comentários, Flash Swaps com anúncios ativos disponíveis ao membro e ofertas contextuais abaixo de publicações compatíveis.
+- Realtime dos Clubs agora atualiza para novas publicações, stories, comentários, anúncios e memberships; callbacks usam debounce e consideram as rotas `clubs` e `community`.
+- O radar atual é uma lista/chips, não um mapa geográfico. O schema atual tem `posts.location` como texto e não tem coordenadas em `resorts`; o mapa real exige geocodificação de destinos verificados e agregação sem rastrear a localização física dos membros.
+- A Luma visitante foi atualizada para consultar apenas anúncios públicos com `status=active`, devolver fotos/links/datas que existirem e exibir cartões de oferta no chat. O backend não fornece dados de proprietários, reservas privadas, CRM ou mensagens.
+- Edge Function `swapstay-luma-visitor` está ACTIVE v11. A consulta de marketplace é filtrada pelo destino mais recentemente mencionado no histórico; quando não há correspondência, não inventa ofertas.
+- Estado real do marketplace consultado durante a implementação: 1 anúncio ativo, Porto Alto Resort / Porto de Galinhas–PE, sem datas publicadas e sem fotos cadastradas. A Luma deve apresentar o anúncio sem inventar datas ou imagem; disponibilidade final precisa ser confirmada na página do anúncio.
+- Adicionado `scripts/validate-inline-js.mjs` e workflow `.github/workflows/validate-swapstay.yml` para impedir commits com erro de sintaxe nos scripts inline.
+- Validação manual desta branch: os 7 scripts inline foram parseados com sucesso; marcadores da rota pública, restauração, Command Center, ofertas contextuais e realtime foram encontrados.
+- PRD completo criado em `docs/PRD-SwapStay-Clubs-2.0-Command-Center.md`, incluindo mapa geográfico, Flash Swaps, reputação, desafios, match engine, publicação de semanas, segurança, performance, métricas e prompt mestre.
+- **Não foi feito teste E2E visual em navegador nem deploy Cloudflare nesta rodada.** A branch precisa passar o workflow e o smoke test antes de ser incorporada/publicada. Supabase Edge Function foi deployada separadamente.
