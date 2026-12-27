@@ -2563,7 +2563,7 @@ async function profilePage(){const [r,d,ownPosts,ownStories,ownMedia,followers,f
   if(button?.disabled)return;
   if(button){button.disabled=true;button.textContent='Cadastrando…';}
   try{
-   const cpf=String(form.elements.cpf.value||'').replace(/\\D/g,'');
+   const cpf=String(form.elements.cpf.value||'').replace(/\D/g,'');
    const result=await sb.rpc('register_my_cpf_with_consent',{
     p_cpf:cpf,p_consent:form.elements.cpfConsent.checked,p_consent_version:'swapstay-cpf-v1'
    });
