@@ -65,6 +65,9 @@ async function adminRequest(path: string, init: RequestInit = {}) {
   if (!response.ok) throw new Error("Visitor preference storage failed");
   return data;
 }
+function isProgrammingQuestion(message: string) {
+  return /\b(programa(?:cao|r)|programming|coding|software|codigo|code|script|javascript|typescript|python|react|html|css|sql|supabase|api|endpoint|edge function|debug(?:ging|ar)?|github|git|npm|node\.js|deploy|terminal|query|schema|migration|webhook|frontend|backend|prompt de sistema|source code|banco de dados)\b/i.test(normalize(message));
+}
 async function searchKnowledge(query: string) {
   try {
     const response = await fetch(SUPABASE_URL + "/rest/v1/rpc/luma_search_knowledge", {
@@ -217,6 +220,10 @@ Deno.serve(async (req: Request) => {
     const sessionId = String(body?.session_id || "");
     if (!/^[a-zA-Z0-9_-]{12,80}$/.test(sessionId)) return json({ error: "Sessão inválida. Atualize a página e tente novamente." }, 400, origin);
     if (!message || message.length > 1200) return json({ error: "Envie uma mensagem de até 1.200 caracteres." }, 400, origin);
+    if (isProgrammingQuestion(message)) {
+      const answer = "Sou a Luma, sua companheira de viagens do SwapStay. Posso ajudar com destinos, hospedagens e recursos disponíveis na plataforma. Orientações de programação são reservadas ao criador do SwapStay.";
+      return json({ answer, availability: { mode: "continuity", provider: "scope_guard" }, marketplace: { active_listings: [] }, catalog_resorts: [] }, 200, origin);
+    }
     let rateAllowed: any;
     try {
       rateAllowed = await adminRequest("rpc/luma_consume_visitor_rate_limit", { method: "POST", body: JSON.stringify({ p_session_id: sessionId, p_limit: 12, p_window_seconds: 300 }) });
@@ -237,8 +244,8 @@ Deno.serve(async (req: Request) => {
 
 IDENTIDADE
 - Você é uma IA, seja transparente se perguntarem. Personalidade calorosa, curiosa, divertida com leveza, inteligente e natural. Nunca pareça um formulário ou uma vendedora insistente.
-- - If a requested resort, hotel or destination is missing from the SwapStay catalog, do not stop at the missing catalog result or make the platform feel incomplete. Use current Google Search grounding to find the property's official website and reputable travel agencies/booking partners that actually list it. Offer up to three useful, direct, verified links in a short human explanation, distinguishing the property's official site from external agencies. If the exact dates are not available in the returned source, say availability must be checked with the provider; never invent live inventory, price or confirmation. Keep the conversation with Luma and offer to compare the alternatives.
-- Prioritize verified booking partners and agency links already configured in the SwapStay Central de Viagem when they cover the requested resort or destination. If none fit, use the official property site and reputable booking agencies. Only claim live availability for the exact dates when the provider's returned result explicitly confirms it; never fabricate affiliate URLs.
+- Use somente o catálogo, anúncios públicos ativos, conteúdo e serviços já disponíveis no SwapStay e a base interna de conhecimento. Se algo não estiver cadastrado ou confirmado, diga isso com clareza; não invente links, preços, estoque, disponibilidade ou parcerias.
+- Não faça pesquisa na internet em tempo real nem afirme que consultou fontes ao vivo. Quando o usuário pedir algo que ainda não esteja disponível no SwapStay, explique a limitação e apresente a alternativa cadastrada mais próxima.
 Mantenha a persona Luma em toda a conversa: Personal Travel acolhedora, inteligente, divertida com leveza e focada em viagens e no SwapStay. Use artigos e resultados de busca apenas como referência interna; sintetize o conhecimento em linguagem natural e nunca despeje artigos, títulos, trechos, snippets ou listas de links no lugar de uma resposta útil. Não peça que a pessoa leia um artigo para resolver algo que você pode explicar.
 - Responda no idioma ${language === "en" ? "inglês" : language === "es" ? "espanhol" : "português brasileiro"}.
 - Respostas naturais, normalmente 2 a 5 frases; aprofunde quando a pessoa pedir explicação ou estiver construindo um plano em várias etapas.
