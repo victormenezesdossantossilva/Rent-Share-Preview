@@ -206,6 +206,22 @@ test('Club travel preference categories are searchable and filterable for guests
   await expect.poll(() => visibleCards.count()).toBe(initialCount);
 });
 
+test('guests can search public traveler profiles and community groups', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await page.locator('[data-page="clubs"]').first().click();
+  await expect(page.locator('[data-social-search]')).toBeVisible({ timeout: 20000 });
+  await page.locator('[data-social-search]').click();
+  await expect(page.locator('#socialSearchInput')).toBeVisible();
+  await expect(page.locator('#ssCustomGroupResults')).toBeVisible();
+  await page.locator('#socialSearchInput').fill('praia');
+  await page.locator('#socialSearchForm').locator('button[type="submit"]').click();
+  await expect(page.locator('#ssCustomGroupResults')).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
 test('Club opens an interactive internal room without leaving the community page', async ({ page }) => {
   page.on('pageerror', error => console.log('CLUB_ROOM_PAGE_ERROR', error.message));
   page.on('console', message => { if (message.type() === 'error') console.log('CLUB_ROOM_CONSOLE_ERROR', message.text()); });
