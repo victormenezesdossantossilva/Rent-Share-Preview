@@ -948,22 +948,9 @@ let bootPromise=null;
 
 async function onboardingPage(){
  page='onboarding';
- $('main').innerHTML='<section class="onboarding-shell"><div class="onboarding-intro"><span class="home-overline">BEM-VINDO AO SWAPSTAY</span><h1>Vamos preparar seu perfil</h1><p>Uma conta por pessoa. O CPF não aparece publicamente.</p></div><form id="onboardingForm" class="onboarding-card"><label class="label">CPF</label><input class="input" id="onboardCpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required><label class="label">Como você vai usar o SwapStay?</label><select class="input" id="onboardRole"><option value="traveler">Viajante</option><option value="host">Anfitrião</option><option value="both">Ambos</option></select><div id="onboardHostFields" class="hidden"><div class="divider"></div><h2>Sua primeira propriedade</h2><label class="label">Tipo</label><select class="input" id="onboardPropertyType"><option value="multiproperty">Multipropriedade / time share</option><option value="room">Quarto</option><option value="house">Casa / apartamento</option><option value="hotel">Hotel / resort</option><option value="inn">Pousada</option></select><label class="label">Nome</label><input class="input" id="onboardPropertyTitle" maxlength="120"><label class="label">Descrição</label><textarea class="input" id="onboardPropertyDescription" maxlength="1500" rows="3" placeholder="Descreva a estrutura, capacidade e diferenciais"></textarea><label class="label">Endereço</label><input class="input" id="onboardAddress" maxlength="240"><div class="formgrid"><div><label class="label">Cidade</label><input class="input" id="onboardCity" maxlength="80"></div><div><label class="label">Estado / região</label><input class="input" id="onboardState" maxlength="80"></div></div><label class="label">País</label><input class="input" id="onboardCountry" value="Brasil" maxlength="80"><label class="label">Vincular a um resort do catálogo (opcional)</label><select class="input" id="onboardResort"><option value="">Não vincular a um resort</option>'+(resorts||[]).filter(r=>r.is_catalog).map(r=>'<option value="'+r.id+'">'+esc(r.name+' · '+[r.city,r.country].filter(Boolean).join(', '))+'</option>').join('')+'</select><div class="formgrid"><div><label class="label">Latitude (opcional)</label><input class="input" id="onboardLat" type="number" step="any" min="-90" max="90"></div><div><label class="label">Longitude (opcional)</label><input class="input" id="onboardLng" type="number" step="any" min="-180" max="180"></div></div><button type="button" class="btn light sm" id="onboardUseLocation">Usar localização deste dispositivo</button><label class="label">Fotos</label><input class="input" id="onboardPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Envie pelo menos 1 e até 8 imagens JPG, PNG ou WebP de 8 MB cada.</small></div><label class="onboarding-consent"><input type="checkbox" id="onboardConsent" required><span>Confirmo que os dados são meus e concordo com o uso do CPF para prevenção de contas duplicadas, conforme a política de privacidade.</span></label><div id="onboardError" class="auth-feedback" role="alert"></div><button class="btn blue block" id="onboardSubmit" type="submit">Concluir cadastro</button></form></section>';
+ $('main').innerHTML='<section class="onboarding-shell"><div class="onboarding-intro"><span class="home-overline">BEM-VINDO AO SWAPSTAY</span><h1>Vamos preparar seu perfil</h1><p>Seu perfil começa agora. Você pode completar seus dados e cadastrar sua hospedagem depois.</p></div><form id="onboardingForm" class="onboarding-card"><label class="label">Como você vai usar o SwapStay?</label><select class="input" id="onboardRole"><option value="traveler">Viajante</option><option value="host">Anfitrião</option><option value="both">Ambos</option></select><div id="onboardHostFields" class="hidden"><div class="divider"></div><h2>Sua primeira propriedade</h2><label class="label">Tipo</label><select class="input" id="onboardPropertyType"><option value="multiproperty">Multipropriedade / time share</option><option value="room">Quarto</option><option value="house">Casa / apartamento</option><option value="hotel">Hotel / resort</option><option value="inn">Pousada</option></select><label class="label">Nome</label><input class="input" id="onboardPropertyTitle" maxlength="120"><label class="label">Descrição</label><textarea class="input" id="onboardPropertyDescription" maxlength="1500" rows="3" placeholder="Descreva a estrutura, capacidade e diferenciais"></textarea><label class="label">Endereço</label><input class="input" id="onboardAddress" maxlength="240"><div class="formgrid"><div><label class="label">Cidade</label><input class="input" id="onboardCity" maxlength="80"></div><div><label class="label">Estado / região</label><input class="input" id="onboardState" maxlength="80"></div></div><label class="label">País</label><input class="input" id="onboardCountry" value="Brasil" maxlength="80"><label class="label">Vincular a um resort do catálogo (opcional)</label><select class="input" id="onboardResort"><option value="">Não vincular a um resort</option>'+(resorts||[]).filter(r=>r.is_catalog).map(r=>'<option value="'+r.id+'">'+esc(r.name+' · '+[r.city,r.country].filter(Boolean).join(', '))+'</option>').join('')+'</select><div class="formgrid"><div><label class="label">Latitude (opcional)</label><input class="input" id="onboardLat" type="number" step="any" min="-90" max="90"></div><div><label class="label">Longitude (opcional)</label><input class="input" id="onboardLng" type="number" step="any" min="-180" max="180"></div></div><button type="button" class="btn light sm" id="onboardUseLocation">Usar localização deste dispositivo</button><label class="label">Fotos</label><input class="input" id="onboardPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Fotos são opcionais nesta etapa. Você pode adicionar imagens ao publicar sua hospedagem.</small></div><p class="muted small">A verificação de identidade poderá ser solicitada posteriormente, quando necessária para uma operação.</p><div id="onboardError" class="auth-feedback" role="alert"></div><button class="btn blue block" id="onboardSubmit" type="submit">Concluir cadastro</button></form></section>';
  const form=$('onboardingForm'),role=$('onboardRole'),host=$('onboardHostFields');
  role.addEventListener('change',()=>host.classList.toggle('hidden',role.value==='traveler'));
- const cpfField=$('onboardCpf');
- const onlyCpfDigits=value=>String(value||'').replace(/\D/g,'').slice(0,11);
- const formatCpf=value=>{const d=onlyCpfDigits(value);return d.replace(/^(\d{3})(\d)/,'$1.$2').replace(/^(\d{3}\.\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');};
- cpfField.addEventListener('input',()=>{
-  const pos=cpfField.selectionStart||cpfField.value.length;
-  const digitsBefore=onlyCpfDigits(cpfField.value.slice(0,pos)).length;
-  cpfField.value=formatCpf(cpfField.value);
-  let next=0,count=0;
-  while(next<cpfField.value.length&&count<digitsBefore){if(/\d/.test(cpfField.value[next]))count++;next++;}
-  cpfField.setSelectionRange(next,next);
- });
- cpfField.addEventListener('blur',()=>{cpfField.value=formatCpf(cpfField.value);});
-
 
  const locate=$('onboardUseLocation');
  locate?.addEventListener('click',()=>{
@@ -978,12 +965,10 @@ async function onboardingPage(){
   const status=m=>{errorBox.textContent=m;errorBox.classList.add('success');};
   const wantsHost=role.value!=='traveler';
   if(b.dataset.busy==='1')return;
-  const cpfDigits=onlyCpfDigits($('onboardCpf').value);
-  if(cpfDigits.length!==11){fail('Digite os 11 números do CPF.');$('onboardCpf').focus();return;}
-  if(!$('onboardConsent').checked){fail('Confirme que os dados são seus para continuar.');$('onboardConsent').focus();return;}
-  if(wantsHost&&['onboardPropertyTitle','onboardAddress','onboardCity'].some(id=>!$(id).value.trim())){fail('Preencha nome, endereço e cidade da propriedade.');return;}
+  const propertyReady=wantsHost&&['onboardPropertyTitle','onboardAddress','onboardCity'].every(id=>$(id).value.trim());
   const files=[...($('onboardPhotos').files||[])];
-  if((wantsHost&&files.length<1)||files.length>8||files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024)){fail('Envie de 1 a 8 imagens JPG, PNG ou WebP de no máximo 8 MB.');return;}
+  if(files.length>8||files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024)){fail('Envie até 8 imagens JPG, PNG ou WebP de no máximo 8 MB cada.');return;}
+  const shouldCreateProperty=propertyReady&&files.length>0;
   const lat=$('onboardLat')?.value.trim(),lng=$('onboardLng')?.value.trim();
   if(wantsHost&&((lat&&!lng)||(!lat&&lng))){fail('Informe latitude e longitude juntas.');return;}
   b.dataset.busy='1';b.disabled=true;b.textContent='Concluindo…';status('Validando sua sessão…');
@@ -995,11 +980,8 @@ async function onboardingPage(){
    const activeUser=sessionResult.data.session?.user;
    if(!activeUser)throw new Error('Sua sessão expirou. Entre novamente para concluir o cadastro.');
    user=activeUser;
-   const identity=await run(sb.rpc('register_my_cpf',{p_cpf:cpfDigits}),'Validando seu CPF com segurança…');
-   if(identity.error)throw identity.error;
-   if(identity.data!==true)throw new Error('Não foi possível confirmar o CPF. Tente novamente.');
    const roles=role.value==='both'?['traveler','host']:[role.value];
-   if(wantsHost){
+   if(shouldCreateProperty){
     const urls=[];
     for(let index=0;index<files.length;index++){
      const file=files[index];status('Enviando foto '+(index+1)+' de '+files.length+'…');
@@ -1017,22 +999,18 @@ async function onboardingPage(){
    if(done.data!==true)throw new Error('O banco não confirmou a conclusão do cadastro.');
    profile={...(profile||{}),id:user.id,account_roles:roles,onboarding_completed:true};
    try{
-    const fresh=await run(sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at,account_roles,onboarding_completed').eq('id',user.id).single(),'Abrindo sua página inicial…');
-    if(!fresh.error&&fresh.data)profile=fresh.data;
+    const fresh=await run(sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').eq('id',user.id).single(),'Abrindo sua página inicial…');
+    if(!fresh.error&&fresh.data)profile={...profile,...fresh.data};
    }catch(profileReadError){console.warn('Perfil concluído; leitura complementar pendente:',profileReadError);}
    try{await loadBase();}catch(dataError){console.warn('Cadastro concluído; dados complementares serão carregados depois:',dataError);}
    try{await initNotificationRealtime();}catch(notificationError){console.warn('Notificações serão iniciadas depois:',notificationError);}
-   toast(wantsHost?'Cadastro concluído! Sua propriedade foi enviada.':'Cadastro concluído! Bem-vindo ao SwapStay.');
+   toast(shouldCreateProperty?'Cadastro concluído! Sua propriedade foi enviada.':wantsHost?'Perfil de anfitrião criado. Você pode cadastrar a propriedade depois.':'Cadastro concluído! Bem-vindo ao SwapStay.');
    status('Cadastro concluído! Abrindo a página inicial…');
    try{await go('home');}catch(navError){console.error('Falha na navegação pós-cadastro:',navError);page='home';$('main').innerHTML='<section class="card"><h2>Cadastro concluído!</h2><p>Seu perfil foi salvo. Clique abaixo para entrar no SwapStay.</p><button class="btn blue" id="onboardingGoHome" type="button">Ir para a página inicial</button></section>';$('onboardingGoHome')?.addEventListener('click',()=>go('home'));}
   }catch(error){
    console.error('Onboarding SwapStay:',error);
    const code=error?.code||'',message=String(error?.message||''),lower=message.toLowerCase();
-   fail(lower.includes('cpf_invalid')?'CPF inválido. Confira os números.':
-    lower.includes('cpf_already_registered')?'Este CPF já está vinculado a outra conta. Entre na conta em que ele foi cadastrado.':
-    lower.includes('cpf_service_unavailable')?'O serviço de validação está indisponível. Tente novamente em instantes.':
-    lower.includes('cpf_registration_required')?'Não foi possível confirmar o CPF no sistema. Tente novamente.':
-    lower.includes('authentication_required')||lower.includes('sessão expirou')?'Sua sessão expirou. Entre novamente para concluir o cadastro.':
+   fail(lower.includes('authentication_required')||lower.includes('sessão expirou')?'Sua sessão expirou. Entre novamente para concluir o cadastro.':
     code==='42501'||lower.includes('permission denied')?'O banco bloqueou a gravação dos dados. A equipe técnica precisa revisar as permissões.':
     message.length<220?message:'Não foi possível concluir agora. Tente novamente em instantes.');
   }finally{delete b.dataset.busy;b.disabled=false;b.textContent='Concluir cadastro';}
@@ -1058,17 +1036,18 @@ function boot(){
   try{const adminCheck=await sb.from('luma_crm_admins').select('user_id').eq('user_id',user.id).maybeSingle();isLumaAdmin=!adminCheck.error&&!!adminCheck.data}catch(adminError){isLumaAdmin=false;console.warn('Admin panel check unavailable:',adminError)}
   const fallbackProfile={id:user.id,full_name:user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split('@')[0]||'Usuário',username:'',avatar_url:null,bio:'',city:'',state:'',country:'BR',is_verified:false};
   try{
-   const p=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at,account_roles,onboarding_completed').eq('id',user.id).maybeSingle();
+   const p=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').eq('id',user.id).maybeSingle();
    if(p.error){console.warn('profile load',p.error);profile=fallbackProfile}
    else profile=p.data||null;
    if(!profile){
-    const up=await sb.from('profiles').insert({id:user.id,full_name:fallbackProfile.full_name}).select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at,account_roles,onboarding_completed').maybeSingle();
+    const up=await sb.from('profiles').insert({id:user.id,full_name:fallbackProfile.full_name}).select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').maybeSingle();
     if(up.error){console.warn('profile create',up.error);profile=fallbackProfile}else profile=up.data||fallbackProfile;
    }
   }catch(profileError){console.warn('profile fallback',profileError);profile=fallbackProfile}
+  try{const flags=await sb.rpc('get_my_profile_flags');if(flags.error)throw flags.error;if(flags.data)profile={...profile,...flags.data};}catch(flagsError){console.warn('Private profile flags unavailable; continuing with safe defaults:',flagsError);profile={...profile,account_roles:profile.account_roles||['traveler'],onboarding_completed:profile.onboarding_completed===true};}
   $('auth').classList.add('hidden');revealApp();$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
   try{await loadBase()}catch(dataError){console.error('loadBase',dataError);toast('Você entrou. Alguns dados ainda não carregaram; tente atualizar a página.')}
-  if(profile?.onboarding_completed!==true){try{const quickStart=await sb.rpc('complete_my_onboarding',{p_roles:['traveler']});if(!quickStart.error&&quickStart.data===true){profile={...profile,account_roles:['traveler'],onboarding_completed:true};const refreshed=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at,account_roles,onboarding_completed').eq('id',user.id).maybeSingle();if(!refreshed.error&&refreshed.data)profile=refreshed.data}else console.warn('Onboarding não bloqueia o acesso inicial:',quickStart.error||quickStart.data)}catch(onboardingError){console.warn('Onboarding adiado; app permanece acessível:',onboardingError)}}
+  if(profile?.onboarding_completed!==true){try{const quickStart=await sb.rpc('complete_my_onboarding',{p_roles:['traveler']});if(!quickStart.error&&quickStart.data===true){profile={...profile,account_roles:['traveler'],onboarding_completed:true};const refreshed=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').eq('id',user.id).maybeSingle();if(!refreshed.error&&refreshed.data)profile={...profile,...refreshed.data}}else console.warn('Onboarding não bloqueia o acesso inicial:',quickStart.error||quickStart.data)}catch(onboardingError){console.warn('Onboarding adiado; app permanece acessível:',onboardingError)}}
   try{await initNotificationRealtime()}catch(notificationError){console.warn('Notificações em tempo real indisponíveis; a navegação continuará:',notificationError)}
   let restorePage='home',restoreProfile=null;const pushChat=new URLSearchParams(location.search).get('openChat'),pushNotifications=new URLSearchParams(location.search).get('openNotifications'),pushListing=new URLSearchParams(location.search).get('openListing');const publicResort=new URLSearchParams(location.search).get('openResort');try{restorePage=sessionStorage.getItem('swapstay-current-page')||'home';restoreProfile=sessionStorage.getItem('swapstay-public-profile');selectedListing=sessionStorage.getItem('swapstay-selected-listing');selectedResortId=sessionStorage.getItem('swapstay-selected-resort');activeChat=sessionStorage.getItem('swapstay-active-chat');searchText=sessionStorage.getItem('swapstay-search-text')||''}catch(e){}
   try{if(publicResort){selectedResortId=publicResort;await go('resort');history.replaceState({},document.title,location.pathname)}else if(pushListing){selectedListing=pushListing;await go('details');history.replaceState({},document.title,location.pathname)}else if(pushChat){activeChat=pushChat;await go('chatroom');history.replaceState({},document.title,location.pathname)}else if(pushNotifications){await go('notifications');history.replaceState({},document.title,location.pathname)}else if(restorePage==='publicprofile'&&restoreProfile)await publicProfileModal(restoreProfile);else if(['home','dashboard','explore','socialsearch','saved','weeks','community','clubs','trips','chat','chatroom','profile','notifications','details','resort','traveler','stays','help','executive'].includes(restorePage))await go(restorePage);else await go('home');window.__swapstayRestoreSnapshot?.()}catch(pageError){console.error('home',pageError);$('main').innerHTML='<section class="card"><h2>Você está conectado!</h2><p>A página inicial não carregou agora. Atualize a página para tentar novamente.</p><button class="primary" onclick="location.reload()">Recarregar</button></section>'}
@@ -2340,7 +2319,7 @@ async function chats(){
  let listingMap={},profileMap={};
  if(listingIds.length){const x=await sb.from('listings').select('id,title,owner_id,week_id,listing_type,description,location,price,currency,image_urls,resort_id').in('id',listingIds);if(x.error){requestLoadError=x.error;console.warn('Exchange request listings',x.error)}else listingMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
  const participantIds=[...new Set([...rows.map(x=>x.requester_id),...Object.values(listingMap).map(x=>x.owner_id)].filter(Boolean))];
- if(participantIds.length){const x=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,account_roles').in('id',participantIds);if(x.error){requestLoadError=requestLoadError||x.error;console.warn('Exchange request profiles',x.error)}else profileMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
+ if(participantIds.length){const x=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified').in('id',participantIds);if(x.error){requestLoadError=requestLoadError||x.error;console.warn('Exchange request profiles',x.error)}else profileMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
  const weekIds=[...new Set([...Object.values(listingMap).map(x=>x.week_id),...rows.map(x=>x.offered_week_id).filter(Boolean)])];
  let weekMap={};
  if(weekIds.length){const wr=await sb.from('weeks').select('id,start_date,end_date,status,ownerships:ownerships(unit_identifier,ownership_type,resorts:resorts(name,city,state,country))').in('id',weekIds);if(wr.error){requestLoadError=requestLoadError||wr.error;console.warn('Exchange week details',wr.error)}else weekMap=Object.fromEntries((wr.data||[]).map(w=>[w.id,w]));}
@@ -2675,9 +2654,9 @@ async function profilePage(){const [r,d,ownPosts,ownStories,ownMedia,followers,f
     setPhotoStatus('Upload concluído. Salvando a foto no seu perfil…','uploading');
    }
    const values={full_name:String(data.get('full_name')||'').trim(),username,avatar_url:avatarUrl,city:String(data.get('city')||'').trim(),state:String(data.get('state')||'').trim(),country:String(data.get('country')||'').trim()||'BR',bio:String(data.get('bio')||'').trim(),updated_at:new Date().toISOString()};
-   const saved=await sb.from('profiles').update(values).eq('id',user.id).select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at,account_roles,onboarding_completed').single();
+   const saved=await sb.from('profiles').update(values).eq('id',user.id).select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').single();
    if(saved.error){if(saved.error.code==='23505')throw new Error('Esse @ já está sendo usado. Escolha outro nome de usuário.');if(saved.error.code==='23514')throw new Error('Use de 3 a 30 caracteres: letras, números, ponto ou underline.');throw saved.error}
-   profile=saved.data;if(avatarUrl){setPhotoStatus('Foto salva e publicada no seu perfil!','success')}else setPhotoStatus('Foto removida do perfil.','success');closeModal();toast(avatarUrl?'Perfil atualizado. Foto confirmada!':'Perfil atualizado com sucesso.');await go('profile');
+   profile={...profile,...saved.data};if(avatarUrl){setPhotoStatus('Foto salva e publicada no seu perfil!','success')}else setPhotoStatus('Foto removida do perfil.','success');closeModal();toast(avatarUrl?'Perfil atualizado. Foto confirmada!':'Perfil atualizado com sucesso.');await go('profile');
   }catch(error){if(uploadedPath)await sb.storage.from('listing-images').remove([uploadedPath]).catch(()=>{});setPhotoStatus('Não foi possível salvar. '+(error.message||'Tente novamente.'),'error');err(error)}finally{form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações'}
  });
 }
