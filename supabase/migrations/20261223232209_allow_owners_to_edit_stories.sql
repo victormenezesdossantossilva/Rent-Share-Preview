@@ -1,0 +1,1 @@
+create policy "stories_update_own" on public.stories for update to authenticated using (author_id = (select auth.uid())) with check (author_id = (select auth.uid()));
