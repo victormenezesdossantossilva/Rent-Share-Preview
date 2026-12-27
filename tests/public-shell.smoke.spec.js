@@ -313,11 +313,17 @@ test('Luma chat code is lazy-loaded on first use and still offers retry on API f
 });
 
 
-test('help center opens for guests and the manual search filters practical guidance', async ({ page }) => {
+test('secondary screens are lazy-loaded on first navigation and help search still works', async ({ page }) => {
+  const secondaryModuleRequests = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/secondary-screens.js')) secondaryModuleRequests.push(request.url());
+  });
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
+  expect(secondaryModuleRequests).toHaveLength(0);
   await page.locator('[data-page="help"]').first().click();
-  await expect(page.getByRole('heading', { name: /Viajar fica mais simples/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Viajar fica mais simples/i })).toBeVisible({ timeout: 15000 });
+  expect(secondaryModuleRequests).toHaveLength(1);
   await expect(page.getByRole('heading', { name: /Como usar o SwapStay/i })).toBeVisible();
   const search = page.locator('#helpSearch');
   await expect(search).toBeVisible();
