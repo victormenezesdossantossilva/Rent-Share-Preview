@@ -948,22 +948,9 @@ let bootPromise=null;
 
 async function onboardingPage(){
  page='onboarding';
- $('main').innerHTML='<section class="onboarding-shell"><div class="onboarding-intro"><span class="home-overline">BEM-VINDO AO SWAPSTAY</span><h1>Vamos preparar seu perfil</h1><p>Uma conta por pessoa. O CPF não aparece publicamente.</p></div><form id="onboardingForm" class="onboarding-card"><label class="label">CPF</label><input class="input" id="onboardCpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required><label class="label">Como você vai usar o SwapStay?</label><select class="input" id="onboardRole"><option value="traveler">Viajante</option><option value="host">Anfitrião</option><option value="both">Ambos</option></select><div id="onboardHostFields" class="hidden"><div class="divider"></div><h2>Sua primeira propriedade</h2><label class="label">Tipo</label><select class="input" id="onboardPropertyType"><option value="multiproperty">Multipropriedade / time share</option><option value="room">Quarto</option><option value="house">Casa / apartamento</option><option value="hotel">Hotel / resort</option><option value="inn">Pousada</option></select><label class="label">Nome</label><input class="input" id="onboardPropertyTitle" maxlength="120"><label class="label">Descrição</label><textarea class="input" id="onboardPropertyDescription" maxlength="1500" rows="3" placeholder="Descreva a estrutura, capacidade e diferenciais"></textarea><label class="label">Endereço</label><input class="input" id="onboardAddress" maxlength="240"><div class="formgrid"><div><label class="label">Cidade</label><input class="input" id="onboardCity" maxlength="80"></div><div><label class="label">Estado / região</label><input class="input" id="onboardState" maxlength="80"></div></div><label class="label">País</label><input class="input" id="onboardCountry" value="Brasil" maxlength="80"><label class="label">Vincular a um resort do catálogo (opcional)</label><select class="input" id="onboardResort"><option value="">Não vincular a um resort</option>'+(resorts||[]).filter(r=>r.is_catalog).map(r=>'<option value="'+r.id+'">'+esc(r.name+' · '+[r.city,r.country].filter(Boolean).join(', '))+'</option>').join('')+'</select><div class="formgrid"><div><label class="label">Latitude (opcional)</label><input class="input" id="onboardLat" type="number" step="any" min="-90" max="90"></div><div><label class="label">Longitude (opcional)</label><input class="input" id="onboardLng" type="number" step="any" min="-180" max="180"></div></div><button type="button" class="btn light sm" id="onboardUseLocation">Usar localização deste dispositivo</button><label class="label">Fotos</label><input class="input" id="onboardPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Envie pelo menos 1 e até 8 imagens JPG, PNG ou WebP de 8 MB cada.</small></div><label class="onboarding-consent"><input type="checkbox" id="onboardConsent" required><span>Confirmo que os dados são meus e concordo com o uso do CPF para prevenção de contas duplicadas, conforme a política de privacidade.</span></label><div id="onboardError" class="auth-feedback" role="alert"></div><button class="btn blue block" id="onboardSubmit" type="submit">Concluir cadastro</button></form></section>';
+ $('main').innerHTML='<section class="onboarding-shell"><div class="onboarding-intro"><span class="home-overline">BEM-VINDO AO SWAPSTAY</span><h1>Vamos preparar seu perfil</h1><p>Seu perfil começa agora. Você pode completar seus dados e cadastrar sua hospedagem depois.</p></div><form id="onboardingForm" class="onboarding-card"><label class="label">Como você vai usar o SwapStay?</label><select class="input" id="onboardRole"><option value="traveler">Viajante</option><option value="host">Anfitrião</option><option value="both">Ambos</option></select><div id="onboardHostFields" class="hidden"><div class="divider"></div><h2>Sua primeira propriedade</h2><label class="label">Tipo</label><select class="input" id="onboardPropertyType"><option value="multiproperty">Multipropriedade / time share</option><option value="room">Quarto</option><option value="house">Casa / apartamento</option><option value="hotel">Hotel / resort</option><option value="inn">Pousada</option></select><label class="label">Nome</label><input class="input" id="onboardPropertyTitle" maxlength="120"><label class="label">Descrição</label><textarea class="input" id="onboardPropertyDescription" maxlength="1500" rows="3" placeholder="Descreva a estrutura, capacidade e diferenciais"></textarea><label class="label">Endereço</label><input class="input" id="onboardAddress" maxlength="240"><div class="formgrid"><div><label class="label">Cidade</label><input class="input" id="onboardCity" maxlength="80"></div><div><label class="label">Estado / região</label><input class="input" id="onboardState" maxlength="80"></div></div><label class="label">País</label><input class="input" id="onboardCountry" value="Brasil" maxlength="80"><label class="label">Vincular a um resort do catálogo (opcional)</label><select class="input" id="onboardResort"><option value="">Não vincular a um resort</option>'+(resorts||[]).filter(r=>r.is_catalog).map(r=>'<option value="'+r.id+'">'+esc(r.name+' · '+[r.city,r.country].filter(Boolean).join(', '))+'</option>').join('')+'</select><div class="formgrid"><div><label class="label">Latitude (opcional)</label><input class="input" id="onboardLat" type="number" step="any" min="-90" max="90"></div><div><label class="label">Longitude (opcional)</label><input class="input" id="onboardLng" type="number" step="any" min="-180" max="180"></div></div><button type="button" class="btn light sm" id="onboardUseLocation">Usar localização deste dispositivo</button><label class="label">Fotos</label><input class="input" id="onboardPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Fotos são opcionais nesta etapa. Você pode adicionar imagens ao publicar sua hospedagem.</small></div><p class="muted small">A verificação de identidade poderá ser solicitada posteriormente, quando necessária para uma operação.</p><div id="onboardError" class="auth-feedback" role="alert"></div><button class="btn blue block" id="onboardSubmit" type="submit">Concluir cadastro</button></form></section>';
  const form=$('onboardingForm'),role=$('onboardRole'),host=$('onboardHostFields');
  role.addEventListener('change',()=>host.classList.toggle('hidden',role.value==='traveler'));
- const cpfField=$('onboardCpf');
- const onlyCpfDigits=value=>String(value||'').replace(/\D/g,'').slice(0,11);
- const formatCpf=value=>{const d=onlyCpfDigits(value);return d.replace(/^(\d{3})(\d)/,'$1.$2').replace(/^(\d{3}\.\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');};
- cpfField.addEventListener('input',()=>{
-  const pos=cpfField.selectionStart||cpfField.value.length;
-  const digitsBefore=onlyCpfDigits(cpfField.value.slice(0,pos)).length;
-  cpfField.value=formatCpf(cpfField.value);
-  let next=0,count=0;
-  while(next<cpfField.value.length&&count<digitsBefore){if(/\d/.test(cpfField.value[next]))count++;next++;}
-  cpfField.setSelectionRange(next,next);
- });
- cpfField.addEventListener('blur',()=>{cpfField.value=formatCpf(cpfField.value);});
-
 
  const locate=$('onboardUseLocation');
  locate?.addEventListener('click',()=>{
@@ -978,12 +965,10 @@ async function onboardingPage(){
   const status=m=>{errorBox.textContent=m;errorBox.classList.add('success');};
   const wantsHost=role.value!=='traveler';
   if(b.dataset.busy==='1')return;
-  const cpfDigits=onlyCpfDigits($('onboardCpf').value);
-  if(cpfDigits.length!==11){fail('Digite os 11 números do CPF.');$('onboardCpf').focus();return;}
-  if(!$('onboardConsent').checked){fail('Confirme que os dados são seus para continuar.');$('onboardConsent').focus();return;}
-  if(wantsHost&&['onboardPropertyTitle','onboardAddress','onboardCity'].some(id=>!$(id).value.trim())){fail('Preencha nome, endereço e cidade da propriedade.');return;}
+  const propertyReady=wantsHost&&['onboardPropertyTitle','onboardAddress','onboardCity'].every(id=>$(id).value.trim());
   const files=[...($('onboardPhotos').files||[])];
-  if((wantsHost&&files.length<1)||files.length>8||files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024)){fail('Envie de 1 a 8 imagens JPG, PNG ou WebP de no máximo 8 MB.');return;}
+  if(files.length>8||files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024)){fail('Envie até 8 imagens JPG, PNG ou WebP de no máximo 8 MB cada.');return;}
+  const shouldCreateProperty=propertyReady&&files.length>0;
   const lat=$('onboardLat')?.value.trim(),lng=$('onboardLng')?.value.trim();
   if(wantsHost&&((lat&&!lng)||(!lat&&lng))){fail('Informe latitude e longitude juntas.');return;}
   b.dataset.busy='1';b.disabled=true;b.textContent='Concluindo…';status('Validando sua sessão…');
@@ -995,11 +980,8 @@ async function onboardingPage(){
    const activeUser=sessionResult.data.session?.user;
    if(!activeUser)throw new Error('Sua sessão expirou. Entre novamente para concluir o cadastro.');
    user=activeUser;
-   const identity=await run(sb.rpc('register_my_cpf',{p_cpf:cpfDigits}),'Validando seu CPF com segurança…');
-   if(identity.error)throw identity.error;
-   if(identity.data!==true)throw new Error('Não foi possível confirmar o CPF. Tente novamente.');
    const roles=role.value==='both'?['traveler','host']:[role.value];
-   if(wantsHost){
+   if(shouldCreateProperty){
     const urls=[];
     for(let index=0;index<files.length;index++){
      const file=files[index];status('Enviando foto '+(index+1)+' de '+files.length+'…');
@@ -1022,17 +1004,13 @@ async function onboardingPage(){
    }catch(profileReadError){console.warn('Perfil concluído; leitura complementar pendente:',profileReadError);}
    try{await loadBase();}catch(dataError){console.warn('Cadastro concluído; dados complementares serão carregados depois:',dataError);}
    try{await initNotificationRealtime();}catch(notificationError){console.warn('Notificações serão iniciadas depois:',notificationError);}
-   toast(wantsHost?'Cadastro concluído! Sua propriedade foi enviada.':'Cadastro concluído! Bem-vindo ao SwapStay.');
+   toast(shouldCreateProperty?'Cadastro concluído! Sua propriedade foi enviada.':wantsHost?'Perfil de anfitrião criado. Você pode cadastrar a propriedade depois.':'Cadastro concluído! Bem-vindo ao SwapStay.');
    status('Cadastro concluído! Abrindo a página inicial…');
    try{await go('home');}catch(navError){console.error('Falha na navegação pós-cadastro:',navError);page='home';$('main').innerHTML='<section class="card"><h2>Cadastro concluído!</h2><p>Seu perfil foi salvo. Clique abaixo para entrar no SwapStay.</p><button class="btn blue" id="onboardingGoHome" type="button">Ir para a página inicial</button></section>';$('onboardingGoHome')?.addEventListener('click',()=>go('home'));}
   }catch(error){
    console.error('Onboarding SwapStay:',error);
    const code=error?.code||'',message=String(error?.message||''),lower=message.toLowerCase();
-   fail(lower.includes('cpf_invalid')?'CPF inválido. Confira os números.':
-    lower.includes('cpf_already_registered')?'Este CPF já está vinculado a outra conta. Entre na conta em que ele foi cadastrado.':
-    lower.includes('cpf_service_unavailable')?'O serviço de validação está indisponível. Tente novamente em instantes.':
-    lower.includes('cpf_registration_required')?'Não foi possível confirmar o CPF no sistema. Tente novamente.':
-    lower.includes('authentication_required')||lower.includes('sessão expirou')?'Sua sessão expirou. Entre novamente para concluir o cadastro.':
+   fail(lower.includes('authentication_required')||lower.includes('sessão expirou')?'Sua sessão expirou. Entre novamente para concluir o cadastro.':
     code==='42501'||lower.includes('permission denied')?'O banco bloqueou a gravação dos dados. A equipe técnica precisa revisar as permissões.':
     message.length<220?message:'Não foi possível concluir agora. Tente novamente em instantes.');
   }finally{delete b.dataset.busy;b.disabled=false;b.textContent='Concluir cadastro';}
