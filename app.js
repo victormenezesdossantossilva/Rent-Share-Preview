@@ -1270,6 +1270,7 @@ function resortCard(r){const photo=r.cover_url&&/^https:\/\//i.test(r.cover_url)
 
 
 
+function normalizeTravelSearch(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9\s-]/g,' ').replace(/\s+/g,' ').trim()}
 
 
 
@@ -1293,8 +1294,7 @@ function resortCard(r){const photo=r.cover_url&&/^https:\/\//i.test(r.cover_url)
 
 
 
-
-
+function movePostMedia(id,direction){const post=posts.find(p=>p.id===id);if(!post||!post.media?.length)return;const wrap=document.querySelector('[data-post-carousel="'+id+'"]');if(!wrap)return;let index=Number(wrap.dataset.index||0);index=(index+(direction==='next'?1:-1)+post.media.length)%post.media.length;wrap.dataset.index=String(index);const m=post.media[index];const visual=m.media_type==='video'?'<video class="post-media" src="'+esc(m.media_url)+'" controls playsinline preload="metadata"></video>':'<img class="post-media" loading="lazy" decoding="async" src="'+esc(m.media_url)+'" alt="Mídia da publicação">';const old=wrap.querySelector('.post-media');if(old)old.outerHTML=visual;const count=wrap.querySelector('.carousel-count');if(count)count.textContent=(index+1)+' / '+post.media.length;wrap.querySelectorAll('.carousel-dots i').forEach((dot,i)=>dot.classList.toggle('active',i===index))}
 let postSwipeGesture=null;
 document.addEventListener('pointerdown',e=>{const wrap=e.target.closest('[data-post-carousel]');if(!wrap||e.pointerType==='mouse')return;postSwipeGesture={id:wrap.dataset.postCarousel,x:e.clientX,y:e.clientY}},{passive:true});
 document.addEventListener('pointerup',e=>{if(!postSwipeGesture)return;const dx=e.clientX-postSwipeGesture.x,dy=e.clientY-postSwipeGesture.y;if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.25)movePostMedia(postSwipeGesture.id,dx<0?'next':'prev');postSwipeGesture=null},{passive:true});
@@ -1556,6 +1556,8 @@ const lazyScreenBridge = {
   get wireLocationFields(){return wireLocationFields},
   get translateSwapStay(){return translateSwapStay},
   get openPushSettingsPanel(){return openPushSettingsPanel},
+  get normalizeTravelSearch(){return normalizeTravelSearch},
+  get movePostMedia(){return movePostMedia},
 };
 for(const key of Object.keys(lazyScreenBridge)){
  const descriptor=Object.getOwnPropertyDescriptor(lazyScreenBridge,key);
@@ -1572,7 +1574,7 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null;
 async function ensureSecondaryScreens(){if(!secondaryScreensPromise)secondaryScreensPromise=import('/secondary-screens.js').then(m=>m.initSecondaryScreens()).catch(e=>{secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
-const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","normalizeTravelSearch","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
+const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
 function openAuth(message){$('auth').classList.remove('hidden');if(message)authMsg(message)}function closeAuth(){$('auth').classList.add('hidden')}async function signOut(){try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith('swapstay:bookings:v1:'))localStorage.removeItem(key)}}catch(cacheError){}if(chatChannel){sb.removeChannel(chatChannel);chatChannel=null}if(requestChannel){sb.removeChannel(requestChannel);requestChannel=null}if(messageChannel){sb.removeChannel(messageChannel);messageChannel=null}if(notificationChannel){sb.removeChannel(notificationChannel);notificationChannel=null}if(socialChannel){sb.removeChannel(socialChannel);socialChannel=null}await sb.auth.signOut();user=null;profile=null;revealApp();$('auth').classList.add('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');await loadBase();await go('home');toast('Você saiu da conta.')}
 async function openPushSettingsPanel(){
