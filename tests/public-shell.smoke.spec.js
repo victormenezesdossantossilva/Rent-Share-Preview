@@ -1,6 +1,122 @@
 import { test, expect } from '@playwright/test';
 
+
 const baseURL = process.env.SWAPSTAY_BASE_URL || 'https://rent-share-preview2.pages.dev';
+
+async function allowLocalSupabaseCors(page) {
+  const origin = new URL(baseURL).origin;
+  const clubIds = [
+    '11111111-1111-4111-8111-111111111111',
+    '11111111-1111-4111-8111-111111111112',
+    '11111111-1111-4111-8111-111111111113',
+    '11111111-1111-4111-8111-111111111114',
+    '11111111-1111-4111-8111-111111111115',
+    '11111111-1111-4111-8111-111111111116',
+  ];
+  const categorySlugs = [
+    'praia-e-sol','frio-e-montanha','gastronomia','viajar-em-familia','viajar-bem-gastando-menos',
+    'multipropriedade','viajando-sozinho-solo','turma-de-amigos','terceira-idade-ativa','viagem-com-pets',
+    'luxo-e-all-inclusive','trabalho-remoto-nomades','esportes-e-bem-estar','destinos-culturais',
+    'aventura-e-ecoturismo','viagens-romanticas','cruzeiros','praias-urbanas','viagens-internacionais','viagens-sustentaveis',
+  ];
+  const categoryIds = categorySlugs.map((_,i)=>'22222222-2222-4222-8222-'+String(i+1).padStart(12,'0'));
+  const resorts = [
+    {id:'44444444-4444-4444-8444-444444444441',name:'Salinas Park Resort',city:'Salinópolis',state:'PA',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
+    {id:'44444444-4444-4444-8444-444444444442',name:'Acqua Beach Park Resort',city:'Aquiraz',state:'CE',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
+    {id:'44444444-4444-4444-8444-444444444443',name:'Encontro das Águas Thermas Resort',city:'Caldas Novas',state:'GO',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
+    {id:'44444444-4444-4444-8444-444444444444',name:'Aldeia das Águas Park Resort',city:'Barra do Piraí',state:'RJ',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
+    {id:'44444444-4444-4444-8444-444444444445',name:'Costão do Santinho Resort',city:'Florianópolis',state:'SC',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
+    {id:'44444444-4444-4444-8444-444444444446',name:'Wellness Beach Park Resort',city:'Aquiraz',state:'CE',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
+  ];
+  const vacationClubIds = Array.from({length:10},(_,i)=>'33333333-3333-4333-8333-'+String(i+1).padStart(12,'0'));
+  const vacationNames = [
+    'Aviva Vacation Club','Beach Park Vacation Club','Brasil Tropical Vacation Club','Costão Vacation Club',
+    'GAV Vacation Club','Jurema Vacation Club','Mabu Vacation Club','Manhattan Vacation Club','Mydest Club','Residence Club',
+  ];
+  const vacationClubs = vacationNames.map((name,i)=>({
+    id:vacationClubIds[i],name,operator:name.split(' ')[0],program_type:'Clube de férias por pontos',
+    exchange_network:i===4?null:'RCI',official_url:'https://example.com/',description:'Programa de férias compartilhadas.',
+    home_resort_id:resorts[i%resorts.length].id,city:resorts[i%resorts.length].city,state:resorts[i%resorts.length].state,status:'active',
+  }));
+  const clubs = [
+    {id:clubIds[0],slug:'alma-praiana',name:'Alma Praiana',description:'Praias, sol e viagens à beira-mar.',emoji:'🏖️',accent:'#237f8a',sort_order:1,is_active:true},
+    {id:clubIds[1],slug:'frio-montanha',name:'Frio & Montanha',description:'Serra, natureza e aventura.',emoji:'🏔️',accent:'#477b8e',sort_order:2,is_active:true},
+    {id:clubIds[2],slug:'sabores-do-mundo',name:'Sabores do Mundo',description:'Gastronomia e cultura.',emoji:'🍽️',accent:'#b77946',sort_order:3,is_active:true},
+    {id:clubIds[3],slug:'viajar-em-familia',name:'Viajar em Família',description:'Viagens para todas as gerações.',emoji:'👨‍👩‍👧',accent:'#527f65',sort_order:4,is_active:true},
+    {id:clubIds[4],slug:'viajar-bem-gastando-menos',name:'Viajar Bem Gastando Menos',description:'Dicas de economia e planejamento.',emoji:'🧭',accent:'#6380a2',sort_order:5,is_active:true},
+    {id:clubIds[5],slug:'universo-multipropriedade',name:'Universo da Multipropriedade',description:'Trocas, semanas e férias compartilhadas.',emoji:'🏨',accent:'#8066a4',sort_order:6,is_active:true},
+  ];
+  const categories = categorySlugs.map((slug,i)=>({
+    id:categoryIds[i],slug,name:slug.replaceAll('-',' ').replace(/\b\w/g,c=>c.toUpperCase()),
+    family:'travel',icon:['🏖️','🏔️','🍽️','👨‍👩‍👧','💸','🏨','🧳','👥','🌿','🐾','✨','💻','⚽','🏛️','🌲','❤️','🚢','🌊','🌍','♻️'][i],
+    sort_order:i+1,is_active:true,
+  }));
+  const categoryMap = categoryIds.map((category_id,i)=>({
+    category_id,club_id:clubIds[i===0?0:i===1?1:i===2?2:i===3?3:i===4?4:i===5?5:i%6],is_primary:i<6,
+  }));
+  const affiliations = [
+    {resort_id:resorts[1].id,network:'RCI',resort_code:'C792',source_url:'https://www.rci.com/resort-directory/resort-directory/list-view'},
+    {resort_id:resorts[5].id,network:'RCI',resort_code:'DJ60',source_url:'https://www.rci.com/resort-directory/resort-directory/list-view'},
+    {resort_id:resorts[4].id,network:'Interval International',resort_code:'PHR',source_url:'https://www.intervalworld.com/web/cs?a=1502&areaCode=917'},
+  ];
+  const fixtures = {
+    swapstay_clubs:clubs,
+    swapstay_club_categories:categories,
+    swapstay_club_category_map:categoryMap,
+    swapstay_club_members:[],
+    resorts,
+    vacation_clubs:vacationClubs,
+    resort_exchange_affiliations:affiliations,
+    vacation_club_resorts:[
+      {vacation_club_id:vacationClubIds[1],resort_id:resorts[5].id},
+      {vacation_club_id:vacationClubIds[1],resort_id:resorts[1].id},
+      {vacation_club_id:vacationClubIds[3],resort_id:resorts[4].id},
+    ],
+    posts:[],post_likes:[],comments:[],stories:[],profiles:[],notifications:[],post_media:[],
+    follows:[],user_preferences:[],user_events:[],saved_posts:[],club_helpful_marks:[],
+    swapstay_daily_challenge_completions:[],
+  };
+  const stats=clubs.map(c=>({club_id:c.id,member_count:0}));
+  const headers={
+    'access-control-allow-origin':origin,
+    'access-control-allow-credentials':'true',
+    'access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS,HEAD',
+    'access-control-allow-headers':'*',
+    'access-control-expose-headers':'content-range',
+    'content-type':'application/json',
+  };
+  await page.route('https://zefkspyjhpdcsqtyobck.supabase.co/**', async route => {
+    const request=route.request(),url=new URL(request.url()),method=request.method();
+    if(method==='OPTIONS')return route.fulfill({status:204,headers:{...headers,'access-control-allow-headers':request.headers()['access-control-request-headers']||'*'}});
+    if(url.pathname.includes('/functions/v1/luma-analytics'))return route.fulfill({status:200,headers,body:'{}'});
+    if(url.pathname.includes('/functions/v1/swapstay-luma-visitor'))return route.fulfill({status:503,headers,body:JSON.stringify({error:'A proteção da conversa está temporariamente indisponível.'})});
+    if(url.pathname.includes('/functions/v1/'))return route.fulfill({status:200,headers,body:'{}'});
+    if(url.pathname.includes('/auth/v1/'))return route.fulfill({status:200,headers,body:JSON.stringify({user:null})});
+    if(url.pathname.includes('/rest/v1/rpc/')){
+      const rpc=url.pathname.split('/').pop();
+      const body=rpc==='get_swapstay_club_stats'?stats:[];
+      return route.fulfill({status:200,headers,'content-range':'0-0/'+body.length,body:JSON.stringify(body)});
+    }
+    if(url.pathname.includes('/rest/v1/')){
+      const table=url.pathname.split('/').pop(),body=fixtures[table]||[];
+      return route.fulfill({status:200,headers,'content-range':'0-'+Math.max(0,body.length-1)+'/'+body.length,body:method==='HEAD'?'':JSON.stringify(body)});
+    }
+    return route.fulfill({status:200,headers,body:'{}'});
+  });
+  await page.route('https://tp-em.com/**', route => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript',
+    body: 'window.__tp_smoke_loaded = true;',
+  }));
+}
+
+test.beforeEach(async ({ page }) => {
+  await allowLocalSupabaseCors(page);
+});
+
+async function enterPublicApp(page) {
+  await page.waitForFunction(() => !document.querySelector('#app')?.classList.contains('hidden'), null, { timeout: 5000 });
+}
 
 for (const viewport of [
   { name: 'desktop', width: 1440, height: 1000 },
@@ -8,10 +124,12 @@ for (const viewport of [
 ]) {
   test(`public shell renders without a blank screen on ${viewport.name}`, async ({ browser }) => {
     const page = await browser.newPage({ viewport });
+    await allowLocalSupabaseCors(page);
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
 
     const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
     expect(response, 'site must return a document').not.toBeNull();
     expect(response.status(), 'site HTTP response must be successful').toBeLessThan(400);
 
@@ -37,20 +155,190 @@ for (const viewport of [
   });
 }
 
-test('hotel discovery is public, responsive and Travelpayouts Drive loads from the global head', async ({ page }) => {
+test('travel services page exposes the current Brazil hotel search and validates dates', async ({ page }) => {
   await page.route('https://tp-em.com/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.__tp_smoke_loaded = true;' }));
   const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
   expect(response?.status()).toBeLessThan(400);
   await expect.poll(() => page.evaluate(() => window.__tp_smoke_loaded)).toBe(true);
   expect(await page.locator('head script[nowprocket][data-cmp-ab="2"]').count()).toBe(1);
   await page.locator('[data-page="stays"]').first().click();
-  await expect(page.getByRole('heading', { name: /O mundo está esperando por você/i })).toBeVisible();
-  await expect(page.locator('#staysSearchForm')).toBeVisible();
-  await expect(page.locator('#staysDestination')).toBeVisible();
-  await expect(page.locator('#staysPartnerStatus')).toContainText(/instalado no cabeçalho/i);
-  await page.locator('#staysDestination').fill('Gramado');
-  await page.locator('#staysCheckin').fill('2027-01-10');
-  await page.locator('#staysCheckout').fill('2027-01-09');
-  await page.locator('#staysSearchForm button[type="submit"]').click();
-  await expect(page.locator('#staysFormFeedback')).toContainText(/check-out precisa ser depois/i);
+  await expect(page.getByRole('heading', { name: /Planeje cada etapa da sua viagem/i })).toBeVisible();
+  const hotelForm = page.locator('#ss-br-hotel-search');
+  await expect(hotelForm).toBeVisible();
+  await expect(hotelForm.locator('[name="destination"]')).toBeVisible();
+  await expect(hotelForm.locator('small')).toContainText(/SwapStay ainda não exibe inventário nem tarifas próprias/i);
+  await hotelForm.locator('[name="destination"]').fill('Gramado');
+  await hotelForm.locator('[name="checkin"]').fill('2027-01-10');
+  await hotelForm.locator('[name="checkout"]').fill('2027-01-09');
+  await hotelForm.locator('button[type="submit"]').click();
+  await expect(page.locator('body')).toContainText(/check-out precisa ser depois/i);
+});
+
+test('Club travel preference categories are searchable and filterable for guests', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await page.locator('[data-page="clubs"]').first().click();
+  const search = page.locator('#clubCategorySearch');
+  await expect(search).toBeVisible({ timeout: 20000 });
+  const categoryButton = page.locator('button[data-club-category="praia-e-sol"]');
+  await expect(categoryButton).toBeVisible();
+  await expect(categoryButton).toBeEnabled();
+  const cards = page.locator('.swap-club-card');
+  const visibleCards = page.locator('.swap-club-card:not([hidden])');
+  const initialCount = await cards.count();
+  expect(initialCount).toBeGreaterThan(0);
+  await expect(page.locator('.clubs-how-it-works')).toBeVisible();
+  const groupIcons = page.locator('.clubs-directory-icon');
+  expect(await groupIcons.count()).toBe(initialCount);
+  for (let index = 0; index < initialCount; index++) {
+    expect((await groupIcons.nth(index).innerText()).trim().length, 'every Club card must have a visible category icon').toBeGreaterThan(0);
+  }
+  await search.fill('praia');
+  await expect.poll(() => visibleCards.count()).toBeGreaterThan(0);
+  expect(await visibleCards.count()).toBeLessThan(initialCount);
+  await page.locator('#clubCategoryClear').click();
+  await expect.poll(() => visibleCards.count()).toBe(initialCount);
+  await categoryButton.click();
+  await expect.poll(() => visibleCards.count()).toBeGreaterThan(0);
+  expect(await visibleCards.count()).toBeLessThan(initialCount);
+  await page.locator('#clubCategoryClear').click();
+  await expect.poll(() => visibleCards.count()).toBe(initialCount);
+});
+
+test('Club opens an interactive internal room without leaving the community page', async ({ page }) => {
+  page.on('pageerror', error => console.log('CLUB_ROOM_PAGE_ERROR', error.message));
+  page.on('console', message => { if (message.type() === 'error') console.log('CLUB_ROOM_CONSOLE_ERROR', message.text()); });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await page.locator('[data-page="clubs"]').first().click();
+  await expect(page.locator('#clubCategorySearch')).toBeVisible({ timeout: 20000 });
+  const firstCard = page.locator('.swap-club-card').first();
+  console.log('CLUB_ROOM_BEFORE_CLICK', JSON.stringify(await page.evaluate(() => ({ online: navigator.onLine, button: document.querySelector('[data-club-discuss]')?.getAttribute('data-club-discuss'), body: document.body.innerText.slice(0,300) }))));
+  await firstCard.locator('[data-club-discuss]').click();
+  await page.waitForTimeout(1500);
+  console.log('CLUB_ROOM_AFTER_CLICK', JSON.stringify(await page.evaluate(() => ({ dialog: !!document.querySelector('#ssClubRoom'), body: document.body.innerText.slice(-500) }))));
+  const room = page.locator('#ssClubRoom .ss-club-room[role="dialog"]');
+  await expect(room).toBeVisible({ timeout: 20000 });
+  await expect(room.locator('.ss-club-room-header h2')).toBeVisible();
+  await room.locator('[data-room-tab="members"]').click();
+  await expect(room.locator('[data-room-panel="members"]')).toBeVisible();
+  await room.locator('[data-room-tab="challenges"]').click();
+  await expect(room.locator('[data-room-panel="challenges"]')).toBeVisible();
+  await room.locator('[data-room-tab="highlights"]').click();
+  await expect(room.locator('[data-room-panel="highlights"]')).toBeVisible();
+  await room.locator('[data-room-tab="offers"]').click();
+  await expect(room.locator('[data-room-panel="offers"]')).toBeVisible();
+  await room.locator('[data-room-close]').click();
+  await expect(room).toHaveCount(0);
+  await expect(page.locator('#clubCategorySearch')).toBeVisible();
+});
+
+test('Brazil vacation club directory and five-region resort highlights are visible', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await expect(page.locator('.home-destinations .home-destination')).toHaveCount(5, { timeout: 20000 });
+  await page.locator('[data-page="clubs"]').first().click();
+  await expect(page.locator('.clubs-directory-hero h1')).toBeVisible({ timeout: 10000 });
+  console.log('CLUBS_DIRECTORY_DEBUG', await page.locator('main').innerText().then(value => value.slice(0, 1600)));
+  await page.screenshot({ path: 'artifacts/swapstay-clubs-directory.png', fullPage: true });
+  await expect(page.locator('#clubsNetworkDirectory h2')).toBeVisible({ timeout: 20000 });
+  await expect.poll(() => page.locator('.ss-vacation-club-card').count()).toBeGreaterThanOrEqual(10);
+  expect(await page.locator('.ss-vacation-club-resorts').count()).toBeGreaterThan(0);
+  await expect(page.locator('.ss-exchange-links a')).toHaveCount(2);
+  await expect.poll(() => page.locator('.ss-affiliated-resort').count()).toBeGreaterThan(0);
+  await page.locator('#ssAffiliatedResortSearch').fill('DJ60');
+  await expect(page.locator('.ss-affiliated-resort:visible')).toHaveCount(1);
+  await expect(page.locator('.ss-affiliated-resort:visible')).toContainText('Wellness Beach Park Resort');
+  await page.locator('#ssAffiliatedResortSearch').fill('');
+  await page.locator('[data-affiliation-filter="Interval International"]').click();
+  expect(await page.locator('.ss-affiliated-resort:visible').count()).toBeGreaterThan(0);
+  await expect(page.locator('.ss-affiliated-resort:visible').first()).toHaveAttribute('data-affiliation-network', 'Interval International');
+});
+
+test('iPhone Safari receives the Add to Home Screen installation guide', async ({ browser }) => {
+  const page = await browser.newPage({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+    viewport: { width: 390, height: 844 },
+  });
+  await allowLocalSupabaseCors(page);
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
+  await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes');
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-touch-icon.png');
+  await expect(page.locator('#swapstay-install-invite')).toBeVisible({ timeout: 15000 });
+  await page.locator('#swapstay-install-invite [data-install-action]').click();
+  await expect(page.locator('#swapstay-install-invite')).toContainText('Adicionar à Tela de Início');
+  await page.close();
+});
+
+test('Luma shows a retry action when the visitor AI endpoint is temporarily unavailable', async ({ page }) => {
+  await page.route('**/functions/v1/swapstay-luma-visitor', route => route.fulfill({
+    status: 503,
+    contentType: 'application/json',
+    body: JSON.stringify({ error: 'A proteção da conversa está temporariamente indisponível.' }),
+  }));
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  const launcher = page.locator('#swapAiLauncher');
+  await expect(launcher).toBeVisible({ timeout: 15000 });
+  await launcher.click();
+  await page.locator('#swapAiInput').fill('Oi, Luma');
+  await page.locator('#swapAiComposer button[type="submit"]').click();
+  await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible({ timeout: 15000 });
+});
+
+
+test('help center opens for guests and the manual search filters practical guidance', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await page.locator('[data-page="help"]').first().click();
+  await expect(page.getByRole('heading', { name: /Viajar fica mais simples/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Como usar o SwapStay/i })).toBeVisible();
+  const search = page.locator('#helpSearch');
+  await expect(search).toBeVisible();
+  await search.fill('troca');
+  await expect(page.locator('[data-help-topic]:visible').filter({ hasText: /Solicitar uma troca/i })).toHaveCount(1);
+});
+
+test('brand intro no longer blocks entry into the app', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await expect(page.locator('#brandIntro')).toBeHidden({ timeout: 5000 });
+  await expect(page.locator('#main')).toBeVisible();
+  await expect(page.locator('[data-page="help"]').first()).toBeEnabled();
+});
+
+
+test('primary navigation renders crisp vector icons', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  const icons = page.locator('.navbtn .nav-icon');
+  await expect(icons.first()).toBeVisible();
+  expect(await icons.count()).toBeGreaterThan(5);
+});
+
+
+test('Supabase CDN failures show a retry screen instead of a blank app', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.abort());
+  await page.route('https://unpkg.com/@supabase/supabase-js@2', route => route.abort());
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await expect(page.locator('#main')).toContainText(/Não foi possível iniciar o SwapStay/i, { timeout: 12000 });
+  await expect(page.locator('#main button')).toBeVisible();
+});
+
+
+test('served shell advertises the final operations release', async ({ request }) => {
+  const response = await request.get(baseURL);
+  expect(response.ok()).toBeTruthy();
+  expect(await response.text()).toContain('2026.12.27-swapstay-ops-v6');
+});
+
+ 
+test('header inbox and notification actions use modern vector icons', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await expect(page.locator('header button[data-page="chat"] svg.header-action-icon')).toBeVisible();
+  await expect(page.locator('header button[data-page="notifications"] svg.header-action-icon')).toBeVisible();
+  await expect(page.locator('#bottom [data-mobile-more] svg.nav-icon')).toBeVisible();
 });

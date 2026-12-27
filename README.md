@@ -17,3 +17,14 @@ Não configure service_role no navegador. A chave publishable já utilizada pelo
 
 ## Observações
 Antes de abrir ao público, validar as políticas RLS, tabelas e RPCs no Supabase, e configurar os provedores OAuth/telefone se forem oferecidos na tela. O login por e-mail/senha é o fluxo padrão.
+
+## Arquitetura Social Booking
+
+A especificação técnica unificada e o status das implementações estão em [docs/SOCIAL_BOOKING_ARCHITECTURE.md](docs/SOCIAL_BOOKING_ARCHITECTURE.md).
+
+## PRDs e integração de parceiros
+
+- [Reputação orgânica dos SwapStay Clubs](docs/SWAPSTAY_CLUB_REPUTATION_PRD.md)
+- [Taxonomia ampliada dos SwapStay Clubs](docs/SWAPSTAY_CLUB_TAXONOMY_PRD.md)
+- [Busca e atribuição Travelpayouts](docs/TRAVELPAYOUTS_SOCIAL_BOOKING_ATTRIBUTION.md)
+- [Luma — correção da suíte de qualidade](docs/LUMA_QUALITY_RUNBOOK.md)
