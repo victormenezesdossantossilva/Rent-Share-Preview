@@ -136,6 +136,7 @@ test('iPhone Safari receives the Add to Home Screen installation guide', async (
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
     viewport: { width: 390, height: 844 },
   });
+  await allowLocalSupabaseCors(page);
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
   await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes');
