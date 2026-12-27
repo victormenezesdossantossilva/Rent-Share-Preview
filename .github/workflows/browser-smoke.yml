@@ -13,6 +13,7 @@ on:
       - 'index.html'
       - 'app.js'
       - 'luma.js'
+      - 'secondary-screens.js'
       - 'sw.js'
       - 'luma-crm.html'
       - 'luma-intelligence.html'
