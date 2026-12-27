@@ -33,7 +33,7 @@ for (const [source, required] of [
   [appJs, "async function go(p)"],
   [appJs, "p==='clubs'"],
   [appJs, "async function rentListing(id)"],
-  [appJs, 'data-rent="\'+l.listing_id+\''],
+  [appJs, `data-rent="'+l.listing_id+'`],
   [rentApi, 'rpc("create_rental_booking"'],
 ]) {
   if (!source.includes(required)) failures.push("required application marker missing: " + required);
