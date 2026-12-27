@@ -1570,7 +1570,7 @@ img{max-width:100%}
 (function(){
  const main=document.getElementById('main');
  if(main)main.innerHTML='<section class="card swapstay-boot-loading"><div class="boot-spinner" aria-hidden="true"></div><h2>Preparando sua próxima viagem</h2><p class="muted">Conectando ao SwapStay com segurança…</p></section>';
- const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2'];
+ const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0','https://unpkg.com/@supabase/supabase-js@2.121.0'];
  const load=src=>new Promise((resolve,reject)=>{
   const script=document.createElement('script');let settled=false;
   const timer=window.setTimeout(()=>{if(settled)return;settled=true;script.remove();reject(new Error('CDN timeout'))},4500);
