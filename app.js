@@ -829,7 +829,7 @@ let secondaryScreensPromise=null,secondaryStylesPromise=null;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
   const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227.css';link.dataset.swapstaySecondaryStyles='true';
-  link.onload=()=>resolve();link.onerror=()=>{secondaryStylesPromise=null;link.remove();reject(new Error('Não foi possível carregar os estilos das outras áreas'))};
+  link.onload=()=>resolve();link.onerror=()=>{secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
@@ -980,7 +980,7 @@ let lumaModulePromise=null,lumaStylesPromise=null,lumaOpening=false;
 function ensureLumaStyles(){
  if(!lumaStylesPromise)lumaStylesPromise=new Promise((resolve,reject)=>{
   const link=document.createElement('link');link.rel='stylesheet';link.href='/luma.20261227.css';link.dataset.swapstayLumaStyles='true';
-  link.onload=()=>resolve();link.onerror=()=>{lumaStylesPromise=null;link.remove();reject(new Error('Não foi possível carregar os estilos da Luma'))};
+  link.onload=()=>resolve();link.onerror=()=>{lumaStylesPromise=null;link.remove();console.warn('Estilos da Luma indisponíveis; usando estilos internos.');resolve()};
   document.head.appendChild(link);
  });
  return lumaStylesPromise;
