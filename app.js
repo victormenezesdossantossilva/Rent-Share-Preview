@@ -1150,7 +1150,7 @@ async function lookupCep(cep){
 }
 function wireCepField(form,city,state,country,address){
  if(!form)return;let cep=form.querySelector('[name="cep"],[name="postal_code"],[name="zip"],#onboardCep');
- if(!cep&&address){const label=document.createElement('label');label.className='label';label.textContent='CEP';cep=document.createElement('input');cep.className='input';cep.id='onboardCep';cep.inputMode='numeric';cep.autocomplete='postal-code';cep.maxLength=9;cep.placeholder='00000-000';address.parentNode.insertBefore(label,address);label.after(cep)}
+ if(!cep&&(address||city)){const anchor=address||city;const label=document.createElement('label');label.className='label';label.textContent='CEP';cep=document.createElement('input');cep.className='input';cep.id='swapAutoCep';cep.inputMode='numeric';cep.autocomplete='postal-code';cep.maxLength=9;cep.placeholder='00000-000';anchor.parentNode.insertBefore(label,anchor);label.after(cep)}
  if(!cep||cep.dataset.cepReady)return;cep.dataset.cepReady='1';cep.inputMode='numeric';cep.autocomplete='postal-code';cep.maxLength=9;let busy=false;
  cep.addEventListener('input',()=>{const d=cep.value.replace(/\D/g,'').slice(0,8);cep.value=d.length>5?d.slice(0,5)+'-'+d.slice(5):d;if(d.length!==8||busy)return;busy=true;cep.setAttribute('aria-busy','true');lookupCep(d).then(x=>{if(address&&x.street)address.value=x.street;if(city)city.value=x.city;if(state)state.value=x.state;if(country)country.value=x.country;[address,city,state,country].filter(Boolean).forEach(el=>el.dispatchEvent(new Event('change',{bubbles:true}))) }).catch(e=>toast(e.message||'Não foi possível consultar o CEP.')).finally(()=>{busy=false;cep.removeAttribute('aria-busy')})});
 }
