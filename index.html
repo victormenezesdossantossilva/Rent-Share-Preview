@@ -866,22 +866,27 @@ html{scroll-padding-top:76px;scroll-behavior:smooth}
 @media (orientation:landscape) and (max-height:620px) and (pointer:coarse){
  .top,.bottom{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 }
-</style><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(error=>console.warn('SwapStay: falha ao registrar service worker.',error));});}</script><style id="luma-static-portrait-fix">
-/* Luma: retrato único e completo. Sem projeções, recortes, poses ou movimento. */
-#swapAiStage{overflow:hidden!important}
-#swapAiStage:before,#swapAiStage:after{display:none!important}
-#swapAiStage .luma-orbit{width:100%!important;height:100%!important;min-width:0!important;max-width:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important;filter:none!important;animation:none!important;transform:none!important}
-#swapAiStage .luma-orbit img{display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center center!important;opacity:1!important;filter:none!important;transform:none!important;animation:none!important;border:0!important;border-radius:0!important;box-shadow:none!important}
-#swapAiStage .luma-glow,#swapAiStage .luma-suitcase{display:none!important}
-#swapAiPanel #swapAiStage .luma-caption{position:relative}
-#swapAiPanel #swapAiStage .luma-orbit,#swapAiPanel.open #swapAiStage .luma-orbit,#swapAiPanel.thinking #swapAiStage .luma-orbit,#swapAiPanel.speaking #swapAiStage .luma-orbit,#swapAiPanel.idle #swapAiStage .luma-orbit{animation:none!important;transform:none!important}
-#swapAiPanel #swapAiStage .luma-orbit img{transition:none!important}
-#swapAiLauncher img,#swapAiHeader .mark img,.swap-ai-hero img{object-fit:contain!important;object-position:center!important}
-@media(max-width:760px){
- #swapAiStage{flex:0 0 180px!important;min-height:180px!important;max-height:180px!important}
- #swapAiStage .luma-orbit{width:100%!important;height:180px!important;min-width:0!important}
- #swapAiStage .luma-orbit img{object-fit:contain!important;object-position:center center!important}
-}
+</style><script>if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(error=>console.warn('SwapStay: falha ao registrar service worker.',error));});}</script><style id="luma-light-motion-v3">
+/* Luma: movimento sutil, sem filtros pesados ou camadas que bloqueiem os controles. */
+#swapAiStage{overflow:hidden!important;isolation:isolate}
+#swapAiStage:before,#swapAiStage:after{pointer-events:none!important}
+#swapAiStage .luma-orbit{width:100%!important;height:100%!important;min-width:0!important;max-width:100%!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important;filter:none!important;transform:translateZ(0);transition:opacity .28s ease,transform .32s ease}
+#swapAiStage .luma-orbit img{display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important;opacity:1!important;filter:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;transition:transform .32s ease,opacity .32s ease}
+#swapAiPanel.open #swapAiStage .luma-orbit{animation:luma-arrive .48s cubic-bezier(.2,.75,.25,1) both}
+#swapAiPanel.thinking #swapAiStage .luma-orbit img{animation:luma-breathe 2.8s ease-in-out infinite}
+#swapAiPanel.speaking #swapAiStage .luma-orbit img{animation:luma-speaking 1.45s ease-in-out infinite}
+#swapAiStage .luma-glow{opacity:.12;pointer-events:none;animation:luma-glow 5s ease-in-out infinite}
+#swapAiStage .luma-suitcase{pointer-events:none}
+#swapAiPanel button,#swapAiLauncher{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#swapAiPanel button{min-height:38px}
+#swapAiLauncher{min-width:58px;min-height:58px;pointer-events:auto}
+#swapAiPanel .swap-ai-messages,#swapAiPanel #swapAiMessages{overscroll-behavior:contain;scroll-behavior:smooth}
+@keyframes luma-arrive{from{opacity:.7;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes luma-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.012)}}
+@keyframes luma-speaking{0%,100%{transform:scale(1)}50%{transform:scale(1.018)}}
+@keyframes luma-glow{0%,100%{opacity:.08}50%{opacity:.16}}
+@media(max-width:760px){#swapAiStage{flex:0 0 168px!important;min-height:168px!important;max-height:168px!important}#swapAiStage .luma-orbit{width:100%!important;height:168px!important;min-width:0!important}#swapAiStage .luma-orbit img{object-fit:contain!important;object-position:center!important}}
+@media(prefers-reduced-motion:reduce){#swapAiStage *,#swapAiPanel *{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 </style><style id="swapstay-chat-premium">
 /* Chat e trocas: acabamento visual, estados claros e alvos de clique consistentes */
 button:not(:disabled),a,[role="button"],[data-openchat],[data-messageuser],[data-msgrequestaccept],[data-msgrequestdecline],[data-chatmain],[data-chatrequesttab]{cursor:pointer}
@@ -1463,7 +1468,7 @@ img{max-width:100%}
 .ss-affiliated-filters select{min-height:36px;padding:7px 30px 7px 10px;border:1px solid #e0e7e9;border-radius:999px;background:#fff;color:#536873;font-size:11px;font-weight:700;max-width:190px}
 @media(max-width:600px){.ss-affiliated-filters{display:flex;flex-wrap:wrap;gap:7px}.ss-affiliated-filters select{max-width:100%;flex:1;min-width:130px}}
 </style></head><body>
-<div id="brandIntro" class="brand-intro" aria-label="SwapStay — Compartilhe a liberdade. Sinta-se em casa."><div class="brand-intro-inner"><div class="intro-lockup"><svg class="swapstay-symbol intro-brand-symbol" viewBox="0 0 88 64" role="img" aria-label="Símbolo SwapStay com rota e avião" xmlns="http://www.w3.org/2000/svg"><path d="M8 49C20 57 34 53 37 43C40 34 25 31 28 21C30 12 43 9 53 14" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/><path d="M48 12L75 3L65 29L59 19L48 12Z" fill="#BFC8D5"/><path d="M59 19L39 36" fill="none" stroke="#BFC8D5" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 4"/></svg><div class="intro-wordmark">Swap<span>Stay</span></div></div><div class="intro-rule"></div><p>Compartilhe a liberdade.<br><span>Sinta-se em casa.</span></p><button id="enterBrandIntro" class="intro-enter" type="button">Clique para entrar</button></div><div class="intro-bottom">TROQUE&nbsp; · &nbsp;ALUGUE&nbsp; · &nbsp;DESCANSE</div></div>
+<div id="brandIntro" class="brand-intro" aria-label="SwapStay — Compartilhe a liberdade. Sinta-se em casa."><div class="brand-intro-inner"><div class="intro-lockup"><svg class="swapstay-symbol intro-brand-symbol" viewBox="0 0 88 64" role="img" aria-label="Símbolo SwapStay com rota e avião" xmlns="http://www.w3.org/2000/svg"><path d="M8 49C20 57 34 53 37 43C40 34 25 31 28 21C30 12 43 9 53 14" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/><path d="M48 12L75 3L65 29L59 19L48 12Z" fill="#BFC8D5"/><path d="M59 19L39 36" fill="none" stroke="#BFC8D5" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 4"/></svg><div class="intro-wordmark">Swap<span>Stay</span></div></div><div class="intro-rule"></div><p>Compartilhe a liberdade.<br><span>Sinta-se em casa.</span></p><button id="enterBrandIntro" class="intro-enter" type="button">Entrar no SwapStay</button></div><div class="intro-bottom">TROQUE&nbsp; · &nbsp;ALUGUE&nbsp; · &nbsp;DESCANSE</div></div>
 <div id="auth" class="authwrap hidden" role="dialog" aria-modal="true" aria-labelledby="authheading"><div class="auth-brandline"><div class="authlogo"><span>Swap<em>Stay</em></span></div><span class="auth-trust"><span>✦</span> SUA PRÓXIMA EXPERIÊNCIA COMEÇA AQUI</span></div><p class="auth-tagline">Compartilhe a liberdade. Sinta-se em casa. Conecte-se a novas experiências, destinos e oportunidades.</p><div class="authcard"><button class="close authclose" id="closeauth" type="button" aria-label="Fechar janela de login">×</button><div class="auth-card-intro"><span class="auth-eyebrow">BEM-VINDO AO SWAPSTAY</span><h2 id="authheading">Viaje mais. Compartilhe experiências.</h2><p>Acesse sua conta ou crie seu perfil gratuitamente.</p></div><div class="chips"><button class="chip active" type="button" data-authmode="login">Entrar</button><button class="chip" type="button" data-authmode="signup">Criar conta</button></div><form id="authform"><div id="namewrap" class="hidden" aria-hidden="true"><label class="label" for="authname">Nome completo (opcional)</label><input class="input" id="authname" name="full_name" autocomplete="name" maxlength="100"></div><div id="signupHandle" class="hidden"><label class="label" for="authusername">Crie seu @</label><input class="input" id="authusername" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="@seunome" required><div class="small muted">Seu identificador único na comunidade. Use letras, números, ponto ou underline.</div></div><div id="signupLocation" class="hidden" aria-hidden="true"><div class="notice">Sua localização ajuda a encontrar viajantes e resorts próximos. É opcional.</div><label class="label">País</label><input class="input" name="country" maxlength="80" value="Brasil" placeholder="Digite para sugerir países"><label class="label">Estado</label><input class="input" name="state" maxlength="80" placeholder="UF ou nome do estado"><label class="label">Cidade</label><input class="input" name="city" maxlength="80" placeholder="Digite para sugerir municípios"></div><div id="signupConsents" class="hidden" style="display:grid;gap:10px;margin:14px 0;padding:13px;border:1px solid #dfe3ef;border-radius:12px;background:#f8f9fd"><label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45"><input id="termsAccepted" type="checkbox" style="margin-top:3px;flex:none"><span>Li e concordo com os <a href="/termos.html" target="_blank" rel="noopener">Termos de Uso</a> e declaro que tive acesso à <a href="/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>. <b>(obrigatório)</b></span></label><label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45"><input id="personalizationConsent" type="checkbox" style="margin-top:3px;flex:none"><span>Autorizo a Luma a usar minhas preferências de viagem para personalizar recomendações e acompanhamento. Posso revogar essa autorização.</span></label><label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45"><input id="marketingConsent" type="checkbox" style="margin-top:3px;flex:none"><span>Quero receber novidades e ofertas do SwapStay por e-mail. Posso cancelar quando quiser.</span></label><small style="color:#66708a">As autorizações de personalização e marketing são opcionais e não condicionam a criação da conta.</small></div><label class="label" for="authemail">E-mail</label><input class="input" id="authemail" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" required><label class="label" for="authpass">Senha</label><input class="input" id="authpass" name="password" type="password" autocomplete="current-password" required><button class="btn blue block" id="authsubmit" type="submit">Entrar</button></form><button class="auth-forgot" id="forgot" type="button">Esqueci minha senha?</button><div id="recoverywrap" class="hidden"><label class="label">Nova senha</label><input class="input" id="newpassword" type="password" minlength="10" autocomplete="new-password" placeholder="10+ caracteres, com letras, número e símbolo"><button class="btn green block" id="savepassword" type="button">Salvar nova senha</button></div><div class="formgrid"><button class="btn light" type="button" disabled>Google — conectar depois</button><button class="btn light" type="button" disabled>Apple — conectar depois</button></div><div class="divider"></div><label class="label">Cadastro por telefone</label><input class="input" id="phone" type="tel" placeholder="+5585999999999" autocomplete="tel" disabled><select id="phonechannel" class="input" disabled><option value="sms">Receber por SMS</option><option value="whatsapp">Receber por WhatsApp</option></select><button class="btn light block" id="sendotp" type="button" disabled>Telefone — ativação pendente</button><div id="otpwrap" class="hidden"><input class="input" id="otp" placeholder="Código recebido" inputmode="numeric" autocomplete="one-time-code"><button class="btn green block" id="verifyotp">Verificar código</button></div><div id="authmsg" class="auth-feedback" role="alert" aria-live="assertive"></div></div></div>
 <div id="app" class="hidden"><header class="top"><div><button type="button" class="brand brand-home" data-page="home" aria-label="Ir para a página inicial"><img class="swapstay-brand-image" src="/brand-wordmark.svg" alt="SwapStay"></button><div class="sub">Compartilhe a liberdade. Sinta-se em casa.</div></div><div class="row"><div class="language-switch" aria-label="Idioma"><button type="button" data-language="pt" aria-label="Português">🇧🇷 PT</button><button type="button" data-language="en" aria-label="English">🇺🇸 EN</button><button type="button" data-language="es" aria-label="Español">🇪🇸 ES</button></div><button class="btn light sm header-clubs" data-page="clubs" aria-label="Abrir SwapStay Clubs" title="SwapStay Clubs">✦ <span>Clubs</span></button><button class="btn light sm header-bell" data-page="chat" aria-label="Abrir chat">✉️<span id="headerChatCount" class="header-notice-count hidden" aria-live="polite"></span></button><button class="btn light sm header-bell" data-page="notifications" aria-label="Abrir notificações">🔔<span id="headerNoticeCount" class="header-notice-count hidden" aria-live="polite"></span></button><button class="btn light sm header-install" id="installAppBtn" data-install-app aria-label="Baixar ou instalar o SwapStay">⬇ <span>Baixar app</span></button><button class="btn blue sm" id="accountbtn">Entrar / Criar conta</button><button class="btn light sm hidden" id="signout">Sair</button></div></header><div class="layout"><aside class="side" id="side"></aside><main id="main" aria-live="polite"></main></div><nav class="bottom" id="bottom"></nav></div>
 <div id="modalroot"></div><div id="toast" class="toast hidden" role="status"></div>
@@ -1480,7 +1485,9 @@ img{max-width:100%}
  };
  const enter=document.getElementById('enterBrandIntro');
  if(enter)enter.addEventListener('click',close,{once:true});
- // A entrada nunca espera animação, áudio ou interação adicional.
+ intro.addEventListener('click',close,{once:true});
+ // A apresentação é breve e nunca bloqueia a entrada na plataforma.
+ window.setTimeout(close,1250);
 })();</script><style id="luma-preserve-original-photo">
 /* A fotografia aprovada é exibida intacta: sem chroma key, canvas, máscaras ou blend que altere pixels. */
 #swapAiPanel #swapAiStage{background:radial-gradient(ellipse at 50% 25%,#304f78 0,#172f52 58%,#0b1b32 100%)!important;}
@@ -2300,6 +2307,91 @@ img{background-color:#f1f3f7}
 /* Deferir layout e pintura de cards fora da área visível. */
 .post-card,.listing,.showcase-resort,.swap-club-card,.ss-vacation-club-card{content-visibility:auto;contain-intrinsic-size:auto 480px}
 .post-card{contain-intrinsic-size:auto 560px}
+
+
+/* Navegação moderna, acessível e com alvos de toque consistentes */
+.navbtn{display:flex;align-items:center;gap:12px;min-height:46px;font-size:13px;letter-spacing:-.1px}
+.navbtn>span:first-child{display:grid;place-items:center;width:24px;height:24px;flex:none}
+.nav-icon{width:20px;height:20px;display:block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bottom button{min-width:54px;min-height:48px;align-content:center}
+.bottom .nav-icon{width:21px;height:21px}
+.navbtn.active .nav-icon,.bottom button.active .nav-icon{stroke-width:2.2}
+button,a,[role=button]{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#main{animation:ss-page-enter .22s ease-out both}
+@keyframes ss-page-enter{from{opacity:.86;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#main{animation:none!important}button,a{transition:none!important}}
+/* Central de ajuda */
+.help-hero,.executive-hero{display:flex;justify-content:space-between;align-items:center;gap:22px;padding:clamp(22px,4vw,38px);border-radius:24px;background:radial-gradient(circle at 88% 15%,#8993ff55,transparent 28%),linear-gradient(120deg,#101b36,#39458e 75%,#5965e8);color:#fff;margin-bottom:22px}
+.help-hero h1,.executive-hero h1{font-size:clamp(25px,4vw,38px);line-height:1.08;letter-spacing:-1.2px;margin:9px 0}
+.help-hero p,.executive-hero p{max-width:680px;color:#e0e4ff;line-height:1.6;margin:0}
+.help-eyebrow{font-size:10px;letter-spacing:1.8px;font-weight:900;color:#7884ef}
+.help-hero .help-eyebrow,.executive-hero .help-eyebrow{color:#c8ceff}
+.help-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:19px}
+.help-manual{padding:clamp(16px,3vw,26px);background:#fff;border:1px solid #e8eaf2;border-radius:20px}
+.help-manual-head{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-bottom:17px}
+.help-manual-head h2,.executive-section h2,.executive-panel h2{margin:6px 0;font-size:21px;letter-spacing:-.5px}
+.help-manual-head .input{max-width:340px}
+.help-topic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.help-topic{border:1px solid #e9ebf2;border-radius:14px;background:#fbfcff;overflow:hidden}
+.help-topic[hidden]{display:none!important}
+.help-topic summary{display:flex;align-items:center;gap:12px;list-style:none;padding:14px;cursor:pointer;min-height:68px}
+.help-topic summary::-webkit-details-marker{display:none}
+.help-topic summary>span:nth-child(2){display:grid;gap:4px;min-width:0;flex:1}
+.help-topic summary b{font-size:13px;color:#1d2c4a}
+.help-topic summary small{font-size:10px;color:#8992a7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.help-topic-number{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:11px;background:#eef0ff;color:#5661d8;font-size:11px;font-weight:900}
+.help-topic-chevron{font-size:19px;color:#7883a2;transition:transform .2s ease}
+.help-topic[open] .help-topic-chevron{transform:rotate(180deg)}
+.help-topic p{padding:0 15px 15px 60px;margin:0;color:#65718a;font-size:12px;line-height:1.65}
+.help-bottom{display:flex;align-items:center;gap:15px;flex-wrap:wrap;padding:18px 4px}
+.help-bottom b{font-size:14px}.help-bottom span{color:#748097;font-size:12px;flex:1;min-width:200px}
+.help-bottom .btn{white-space:nowrap}
+/* Painel executivo e SAC */
+.executive-hero{align-items:flex-start}
+.executive-section{margin:22px 0}
+.executive-section-head{display:flex;justify-content:space-between;align-items:end;gap:15px;margin-bottom:13px}
+.executive-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.executive-metric{min-width:0;padding:15px;background:#fff;border:1px solid #e8eaf2;border-radius:15px}
+.executive-metric>span{display:block;color:#7c8499;font-size:11px;font-weight:750}
+.executive-metric strong{display:block;color:#182544;font-size:clamp(21px,2.5vw,28px);letter-spacing:-.8px;margin:7px 0}
+.executive-metric small{display:block;color:#9299aa;font-size:10px}
+.executive-two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.executive-panel{min-width:0;padding:20px;background:#fff;border:1px solid #e8eaf2;border-radius:19px}
+.executive-metrics.compact{grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0}
+.executive-metrics.compact .executive-metric{padding:12px}
+.executive-metrics.compact .executive-metric strong{font-size:22px}
+.classification-summary{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;padding:14px 0}
+.classification-summary strong{grid-row:span 2;font-size:34px;letter-spacing:-1.5px;color:#293c88}
+.classification-summary span{font-size:13px;font-weight:850}
+.classification-summary small{font-size:10px;color:#8790a3}
+.classification-list{display:grid;gap:7px;margin:12px 0}
+.classification-row{display:flex;justify-content:space-between;padding:9px 11px;background:#f7f8fc;border-radius:10px;font-size:12px;color:#59647a}
+.executive-count{font-size:11px;font-weight:800;color:#5965e8;background:#eef0ff;border-radius:20px;padding:7px 10px}
+.sac-case-list{display:grid;gap:10px}
+.sac-case{padding:16px;background:#fff;border:1px solid #e8eaf2;border-radius:16px}
+.sac-case-top{display:flex;justify-content:space-between;gap:12px}
+.sac-case-top>div{display:grid;gap:4px;min-width:0}
+.sac-case-top b{font-size:13px;color:#1d2b49}
+.sac-case-top small{font-size:10px;color:#8a92a5}
+.sac-case>p{font-size:12px;line-height:1.6;color:#65718a}
+.sac-priority{padding:5px 8px;border-radius:20px;background:#f0f2f8;color:#5b6479;font-size:9px;font-weight:900;height:max-content}
+.sac-priority.urgent,.sac-priority.high{background:#fff0ed;color:#b74735}
+.sac-priority.normal{background:#eef2ff;color:#4f5cc3}
+.sac-case-form{display:grid;grid-template-columns:180px minmax(0,1fr) auto;gap:8px;align-items:center}
+.sac-case-form select,.sac-case-form .input{min-height:38px;padding:8px 10px;font-size:11px}
+.executive-empty,.executive-loading{padding:25px;text-align:center;color:#8a93a6;background:#fff;border:1px dashed #dfe4ee;border-radius:15px}
+@media(max-width:760px){.help-hero,.executive-hero{display:block}.help-actions{display:grid;grid-template-columns:1fr}.help-manual-head{display:grid;align-items:stretch}.help-manual-head .input{max-width:none}.help-topic-grid{grid-template-columns:1fr}.executive-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.executive-two-col{grid-template-columns:1fr}.sac-case-form{grid-template-columns:1fr}.executive-hero .btn{margin-top:16px}}
+/* Inbox refinada: legibilidade, hierarquia e toque */
+.chat-list-panel,.chat-room{border-radius:20px;overflow:hidden}
+.chat-list-item{min-height:76px;border-radius:13px;padding:12px 14px}
+.chat-list-item:active{transform:scale(.995)}
+.chat-room-header{min-height:68px;gap:12px}
+.chat-message-list{scrollbar-width:thin;overscroll-behavior:contain}
+.chat-compose{position:sticky;bottom:0;z-index:2;background:rgba(255,255,255,.96);backdrop-filter:blur(12px);padding:10px;border-top:1px solid #edf0f5}
+.chat-compose input{min-height:44px;border-radius:22px}
+.chat-compose button{min-width:82px;min-height:44px;border-radius:22px}
+.swapstay-notice-popover{border:1px solid #e6eaf2!important;border-radius:20px!important;box-shadow:0 22px 70px #0e1a3530!important;overflow:hidden}
+.swapstay-notice-row{min-height:68px;padding:12px 14px!important}
 
 </style>
 </body></html>
