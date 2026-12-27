@@ -19,6 +19,19 @@ const admin = createClient(url, service, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const allowedPushHosts = new Set([
+  "fcm.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "push.services.mozilla.com",
+  "web.push.apple.com",
+]);
+function isAllowedPushEndpoint(parsed: URL): boolean {
+  return parsed.protocol === "https:" &&
+    parsed.port === "" &&
+    !parsed.username &&
+    !parsed.password &&
+    allowedPushHosts.has(parsed.hostname.toLowerCase());
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -79,7 +92,7 @@ Deno.serve(async (req) => {
     return reply({ error: "invalid_endpoint" }, 400);
   }
 
-  if (parsed.protocol !== "https:" || endpoint.length > 4096 ||
+  if (!isAllowedPushEndpoint(parsed) || endpoint.length > 4096 ||
       p256dh.length < 16 || p256dh.length > 512 ||
       authKey.length < 8 || authKey.length > 256) {
     await admin.from("push_device_states").update({
