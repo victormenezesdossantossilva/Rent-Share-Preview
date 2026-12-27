@@ -5,32 +5,102 @@ const baseURL = process.env.SWAPSTAY_BASE_URL || 'https://rent-share-preview2.pa
 
 async function allowLocalSupabaseCors(page) {
   const origin = new URL(baseURL).origin;
+  const clubIds = [
+    '11111111-1111-4111-8111-111111111111',
+    '11111111-1111-4111-8111-111111111112',
+    '11111111-1111-4111-8111-111111111113',
+    '11111111-1111-4111-8111-111111111114',
+    '11111111-1111-4111-8111-111111111115',
+    '11111111-1111-4111-8111-111111111116',
+  ];
+  const categorySlugs = [
+    'praia-e-sol','frio-e-montanha','gastronomia','viajar-em-familia','viajar-bem-gastando-menos',
+    'multipropriedade','viajando-sozinho-solo','turma-de-amigos','terceira-idade-ativa','viagem-com-pets',
+    'luxo-e-all-inclusive','trabalho-remoto-nomades','esportes-e-bem-estar','destinos-culturais',
+    'aventura-e-ecoturismo','viagens-romanticas','cruzeiros','praias-urbanas','viagens-internacionais','viagens-sustentaveis',
+  ];
+  const categoryIds = categorySlugs.map((_,i)=>'22222222-2222-4222-8222-'+String(i+1).padStart(12,'0'));
+  const resorts = [
+    {id:'44444444-4444-4444-8444-444444444441',name:'Acqua Beach Park Resort',city:'Aquiraz',state:'CE',country:'BR',is_catalog:true},
+    {id:'44444444-4444-4444-8444-444444444442',name:'Wellness Beach Park Resort',city:'Aquiraz',state:'CE',country:'BR',is_catalog:true},
+    {id:'44444444-4444-4444-8444-444444444443',name:'Ohana Beach Park Resort',city:'Aquiraz',state:'CE',country:'BR',is_catalog:true},
+    {id:'44444444-4444-4444-8444-444444444444',name:'Costão do Santinho Resort',city:'Florianópolis',state:'SC',country:'BR',is_catalog:true},
+    {id:'44444444-4444-4444-8444-444444444445',name:'Jurema Águas Quentes',city:'Iretama',state:'PR',country:'BR',is_catalog:true},
+  ];
+  const vacationClubIds = Array.from({length:10},(_,i)=>'33333333-3333-4333-8333-'+String(i+1).padStart(12,'0'));
+  const vacationNames = [
+    'Aviva Vacation Club','Beach Park Vacation Club','Brasil Tropical Vacation Club','Costão Vacation Club',
+    'GAV Vacation Club','Jurema Vacation Club','Mabu Vacation Club','Manhattan Vacation Club','Mydest Club','Residence Club',
+  ];
+  const vacationClubs = vacationNames.map((name,i)=>({
+    id:vacationClubIds[i],name,operator:name.split(' ')[0],program_type:'Clube de férias por pontos',
+    exchange_network:i===4?null:'RCI',official_url:'https://example.com/',description:'Programa de férias compartilhadas.',
+    home_resort_id:resorts[i%resorts.length].id,city:resorts[i%resorts.length].city,state:resorts[i%resorts.length].state,status:'active',
+  }));
+  const clubs = [
+    {id:clubIds[0],slug:'alma-praiana',name:'Alma Praiana',description:'Praias, sol e viagens à beira-mar.',emoji:'🏖️',accent:'#237f8a',sort_order:1,is_active:true},
+    {id:clubIds[1],slug:'frio-montanha',name:'Frio & Montanha',description:'Serra, natureza e aventura.',emoji:'🏔️',accent:'#477b8e',sort_order:2,is_active:true},
+    {id:clubIds[2],slug:'sabores-do-mundo',name:'Sabores do Mundo',description:'Gastronomia e cultura.',emoji:'🍽️',accent:'#b77946',sort_order:3,is_active:true},
+    {id:clubIds[3],slug:'viajar-em-familia',name:'Viajar em Família',description:'Viagens para todas as gerações.',emoji:'👨‍👩‍👧',accent:'#527f65',sort_order:4,is_active:true},
+    {id:clubIds[4],slug:'viajar-bem-gastando-menos',name:'Viajar Bem Gastando Menos',description:'Dicas de economia e planejamento.',emoji:'🧭',accent:'#6380a2',sort_order:5,is_active:true},
+    {id:clubIds[5],slug:'universo-multipropriedade',name:'Universo da Multipropriedade',description:'Trocas, semanas e férias compartilhadas.',emoji:'🏨',accent:'#8066a4',sort_order:6,is_active:true},
+  ];
+  const categories = categorySlugs.map((slug,i)=>({
+    id:categoryIds[i],slug,name:slug.replaceAll('-',' ').replace(/\b\w/g,c=>c.toUpperCase()),
+    family:'travel',icon:['🏖️','🏔️','🍽️','👨‍👩‍👧','💸','🏨','🧳','👥','🌿','🐾','✨','💻','⚽','🏛️','🌲','❤️','🚢','🌊','🌍','♻️'][i],
+    sort_order:i+1,is_active:true,
+  }));
+  const categoryMap = categoryIds.map((category_id,i)=>({
+    category_id,club_id:clubIds[i===0?0:i===1?1:i===2?2:i===3?3:i===4?4:i===5?5:i%6],is_primary:i<6,
+  }));
+  const affiliations = [
+    {resort_id:resorts[0].id,network:'RCI',resort_code:'C792',source_url:'https://www.rci.com/resort-directory/resort-directory/list-view'},
+    {resort_id:resorts[1].id,network:'RCI',resort_code:'DJ60',source_url:'https://www.rci.com/resort-directory/resort-directory/list-view'},
+    {resort_id:resorts[3].id,network:'Interval International',resort_code:'PHR',source_url:'https://www.intervalworld.com/web/cs?a=1502&areaCode=917'},
+  ];
+  const fixtures = {
+    swapstay_clubs:clubs,
+    swapstay_club_categories:categories,
+    swapstay_club_category_map:categoryMap,
+    swapstay_club_members:[],
+    resorts,
+    vacation_clubs:vacationClubs,
+    resort_exchange_affiliations:affiliations,
+    vacation_club_resorts:[
+      {vacation_club_id:vacationClubIds[1],resort_id:resorts[0].id},
+      {vacation_club_id:vacationClubIds[1],resort_id:resorts[1].id},
+      {vacation_club_id:vacationClubIds[3],resort_id:resorts[3].id},
+    ],
+    posts:[],post_likes:[],comments:[],stories:[],profiles:[],notifications:[],post_media:[],
+    follows:[],user_preferences:[],user_events:[],saved_posts:[],club_helpful_marks:[],
+    swapstay_daily_challenge_completions:[],
+  };
+  const stats=clubs.map(c=>({club_id:c.id,member_count:0}));
+  const headers={
+    'access-control-allow-origin':origin,
+    'access-control-allow-credentials':'true',
+    'access-control-allow-methods':'GET,POST,PUT,PATCH,DELETE,OPTIONS,HEAD',
+    'access-control-allow-headers':'*',
+    'access-control-expose-headers':'content-range',
+    'content-type':'application/json',
+  };
   await page.route('https://zefkspyjhpdcsqtyobck.supabase.co/**', async route => {
-    const request = route.request();
-    if (request.url().includes('/functions/v1/luma-analytics')) {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    const request=route.request(),url=new URL(request.url()),method=request.method();
+    if(method==='OPTIONS')return route.fulfill({status:204,headers});
+    if(url.pathname.includes('/functions/v1/luma-analytics'))return route.fulfill({status:200,headers,body:'{}'});
+    if(url.pathname.includes('/functions/v1/swapstay-luma-visitor'))return route.fulfill({status:503,headers,body:JSON.stringify({error:'A proteção da conversa está temporariamente indisponível.'})});
+    if(url.pathname.includes('/functions/v1/'))return route.fulfill({status:200,headers,body:'{}'});
+    if(url.pathname.includes('/auth/v1/'))return route.fulfill({status:200,headers,body:JSON.stringify({user:null})});
+    if(url.pathname.includes('/rest/v1/rpc/')){
+      const rpc=url.pathname.split('/').pop();
+      const body=rpc==='get_swapstay_club_stats'?stats:[];
+      return route.fulfill({status:200,headers,'content-range':'0-0/'+body.length,body:JSON.stringify(body)});
     }
-    if (request.method() === 'OPTIONS') {
-      return route.fulfill({
-        status: 204,
-        headers: {
-          'access-control-allow-origin': origin,
-          'access-control-allow-credentials': 'true',
-          'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-          'access-control-allow-headers': request.headers()['access-control-request-headers'] || '*',
-          'access-control-max-age': '600',
-        },
-      });
+    if(url.pathname.includes('/rest/v1/')){
+      const table=url.pathname.split('/').pop(),body=fixtures[table]||[];
+      return route.fulfill({status:200,headers,'content-range':'0-'+Math.max(0,body.length-1)+'/'+body.length,body:method==='HEAD'?'':JSON.stringify(body)});
     }
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      headers: {
-        ...response.headers(),
-        'access-control-allow-origin': origin,
-        'access-control-allow-credentials': 'true',
-      },
-    });
+    return route.fulfill({status:200,headers,body:'{}'});
   });
   await page.route('https://tp-em.com/**', route => route.fulfill({
     status: 200,
