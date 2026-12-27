@@ -1,0 +1,92 @@
+
+delete from public.resort_exchange_affiliations where network='Other';
+
+insert into public.resorts (name,city,state,country,description,model,operational_status,website_url,source_url,is_catalog)
+select v.name,v.city,v.state,'Brasil',v.description,'Resort listado em diretório de intercâmbio','Listagem de rede localizada; confirme operação, vínculo e disponibilidade diretamente com a rede',v.official_url,v.source_url,true
+from (values
+('Zagaia Eco Resort Hotel','Bonito','MS','Resort ecológico em Bonito.','https://www.zagaia.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/Center-West/Brazil%20Center%20West%20%28destination%29/Bonito%20%28city%29/DK13.html'),
+('Costão do Santinho Resort, Golf & Spa','Florianópolis','SC','Resort de praia, lazer e golfe em Florianópolis.','https://www.costao.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index6.html'),
+('Le Canton','Teresópolis','RJ','Complexo de lazer e hospedagem na serra fluminense.','https://www.lecanton.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index.html'),
+('Praias Brancas','Florianópolis','SC','Empreendimento de hospedagem em Florianópolis.','https://www.rci.com/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/'),
+('Porto Seguro Praia Resort','Porto Seguro','BA','Resort em Porto Seguro.','https://www.portoseguropraiaresort.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index2.html'),
+('Mar Hotel Recife','Recife','PE','Hotel listado no diretório de intercâmbio.','https://www.marhotel.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index2.html'),
+('Wish Natal by GJP','Natal','RN','Resort urbano e de praia em Natal.','https://www.wishhotels.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Sauipe Club','Mata de São João','BA','Empreendimento do complexo Costa do Sauípe.','https://www.costadosauipe.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index6.html'),
+('Sauipe Fun','Mata de São João','BA','Empreendimento do complexo Costa do Sauípe.','https://www.costadosauipe.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index6.html'),
+('Sauipe Pousadas','Mata de São João','BA','Hospedagem no complexo Costa do Sauípe.','https://www.costadosauipe.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index6.html'),
+('Sauipe Class','Mata de São João','BA','Empreendimento do complexo Costa do Sauípe.','https://www.costadosauipe.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index6.html'),
+('Rio Quente Cristal Resort','Rio Quente','GO','Resort do complexo Rio Quente.','https://www.rioquente.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Hotel Turismo Rio Quente Resorts','Rio Quente','GO','Hotel do complexo Rio Quente.','https://www.rioquente.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Maracajaú Pirâmide','Maxaranguape','RN','Hospedagem em Maracajaú.','https://www.rci.com/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('The Coral','Trairi','CE','Resort listado no diretório de intercâmbio.','https://www.thecoral.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Carnaubinha Praia Resort','Luís Correia','PI','Resort de praia no litoral do Piauí.','https://www.carnaubinha.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Morro das Pedras Clube Hotel','Florianópolis','SC','Hotel e clube de praia em Florianópolis.','https://www.morrodaspedras.com.br/','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Bahia Plaza Hotel','Camaçari','BA','Hotel listado no diretório Interval International.','https://www.bahiaplazahotel.com.br/','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Encantos de Itaperapuã','Porto Seguro','BA','Empreendimento listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('HTL Terra Mar Barra Grande','Barra Grande','BA','Hospedagem listada no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Iberostar Selection Praia do Forte','Mata de São João','BA','Resort listado no diretório Interval International.','https://www.iberostar.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Iberostate Subcondominio Residencial Sul','Mata de São João','BA','Residencial listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Ilhéus North Hotel','Ilhéus','BA','Hotel listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Itacaré Village','Itacaré','BA','Empreendimento listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Makaira Resort','Canavieiras','BA','Resort listado no diretório Interval International.','https://www.makaira.com.br/','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('My Door - Casa Ilha dos Pássaros','Mata de São João','BA','Hospedagem listada no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Alta Vista Thermas Resort','Caldas Novas','GO','Resort listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=914&areaName=Brazil%2C+Goias'),
+('Atrium Thermas Residence','Caldas Novas','GO','Residencial listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=914&areaName=Brazil%2C+Goias'),
+('Best Western Suites Le Jardin','Caldas Novas','GO','Hotel listado no diretório Interval International.','https://www.bestwestern.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=914&areaName=Brazil%2C+Goias'),
+('Essence Thermas Resort','Caldas Novas','GO','Resort listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=914&areaName=Brazil%2C+Goias'),
+('Marina Flat e Náutica','Caldas Novas','GO','Empreendimento listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=914&areaName=Brazil%2C+Goias'),
+('Augusta Jardins','São Paulo','SP','Hotel listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo'),
+('Beach World Park Hotel','São José do Rio Preto','SP','Hotel listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo'),
+('Braston Augusta','São Paulo','SP','Hotel listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo'),
+('Plaza Inn Week Inn','Campos do Jordão','SP','Hotel listado no diretório Interval International.','https://www.plazainn.com.br/','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo'),
+('Thermas Hot World','Águas de Lindóia','SP','Resort listado no diretório Interval International.','https://www.intervalworld.com/','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo'),
+('Thermas da Mata','Cotia','SP','Resort listado no diretório Interval International.','https://www.thermasdamata.com.br/','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo')
+) as v(name,city,state,description,official_url,source_url)
+where not exists(select 1 from public.resorts r where lower(r.name)=lower(v.name) and r.city=v.city and r.country='Brasil');
+
+insert into public.resort_exchange_affiliations (resort_id,network,resort_code,affiliation_status,source_url,verified_at,notes)
+select r.id,v.network,v.code,'listed',v.source_url,now(),'Nome/código conferidos em diretório público da rede; confirmar elegibilidade e disponibilidade para cada contrato.'
+from (values
+('Salinas Park Resort','Salinópolis','RCI','D848','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index2.html'),
+('Dom Pedro Laguna Beach Resort & Golf','Aquiraz','RCI','D073','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index4.html'),
+('Resort do Lago','Caldas Novas','RCI','D933','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index6.html'),
+('Zagaia Eco Resort Hotel','Bonito','RCI','DK13','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/Center-West/Brazil%20Center%20West%20%28destination%29/Bonito%20%28city%29/DK13.html'),
+('Costão do Santinho Resort, Golf & Spa','Florianópolis','RCI','D928','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index6.html'),
+('Le Canton','Teresópolis','RCI','2988','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/'),
+('Praias Brancas','Florianópolis','RCI','1432','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/'),
+('Porto Seguro Praia Resort','Porto Seguro','RCI','D819','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index2.html'),
+('Wish Natal by GJP','Natal','RCI','DL33','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Sauipe Club','Mata de São João','RCI','D969','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index6.html'),
+('Sauipe Fun','Mata de São João','RCI','D970','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index6.html'),
+('Sauipe Pousadas','Mata de São João','RCI','D971','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index6.html'),
+('Sauipe Class','Mata de São João','RCI','D972','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index6.html'),
+('Rio Quente Cristal Resort','Rio Quente','RCI','DK18','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Hotel Turismo Rio Quente Resorts','Rio Quente','RCI','DK19','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Maracajaú Pirâmide','Maxaranguape','RCI','DL28','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('The Coral','Trairi','RCI','DM68','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Carnaubinha Praia Resort','Luís Correia','RCI','DM61','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Morro das Pedras Clube Hotel','Florianópolis','RCI','DM80','https://www.clubmahindra.com/rci/resorts/World/South%20America/Brazil/index10.html'),
+('Encontro das Águas Thermas Resort','Caldas Novas','Interval International','END','https://www.intervalworld.com/web/cs?a=1503&resortCode=END'),
+('Alta Vista Thermas Resort','Caldas Novas','Interval International','AMK','https://www.intervalworld.com/web/cs?a=1503&resortCode=AMK'),
+('Atrium Thermas Residence','Caldas Novas','Interval International','AMW','https://www.intervalworld.com/web/cs?a=1502&areaCode=914&areaName=Brazil%2C+Goias'),
+('Best Western Suites Le Jardin','Caldas Novas','Interval International','LJR','https://www.intervalworld.com/web/cs?a=1502&areaCode=914&areaName=Brazil%2C+Goias'),
+('Essence Thermas Resort','Caldas Novas','Interval International','ESF','https://pt.intervalworld.com/web/cs?a=1503&resortCode=ESF'),
+('Marina Flat e Náutica','Caldas Novas','Interval International','ANE','https://www.intervalworld.com/web/cs?a=1503&resortCode=ANE'),
+('Bahia Plaza Hotel','Camaçari','Interval International','PZH','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Encantos de Itaperapuã','Porto Seguro','Interval International','EIP','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('HTL Terra Mar Barra Grande','Barra Grande','Interval International','TMP','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Iberostar Selection Praia do Forte','Mata de São João','Interval International','IBP','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Iberostate Subcondominio Residencial Sul','Mata de São João','Interval International','IBA','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Ilhéus North Hotel','Ilhéus','Interval International','INH','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Itacaré Village','Itacaré','Interval International','ITA','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Makaira Resort','Canavieiras','Interval International','MKR','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('My Door - Casa Ilha dos Pássaros','Mata de São João','Interval International','CZG','https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil'),
+('Augusta Jardins','São Paulo','Interval International','AAJ','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo'),
+('Beach World Park Hotel','São José do Rio Preto','Interval International','BWI','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo'),
+('Braston Augusta','São Paulo','Interval International','HBB','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo'),
+('Plaza Inn Week Inn','Campos do Jordão','Interval International','CWI','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo'),
+('Thermas Hot World','Águas de Lindóia','Interval International','THW','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo'),
+('Thermas da Mata','Cotia','Interval International','TDE','https://www.intervalworld.com/web/cs?a=1502&areaCode=884&areaName=Brazil%2C+Sao+Paulo')
+) as v(resort_name,city,network,code,source_url)
+join public.resorts r on lower(r.name)=lower(v.resort_name) and r.city=v.city and r.country='Brasil'
+on conflict (resort_id,network,resort_code) do update set source_url=excluded.source_url,verified_at=excluded.verified_at,notes=excluded.notes;
