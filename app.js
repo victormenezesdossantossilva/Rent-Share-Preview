@@ -1031,6 +1031,7 @@ async function onboardingPage(){
     message.length<220?message:'Não foi possível concluir agora. Tente novamente em instantes.');
   }finally{delete b.dataset.busy;b.disabled=false;b.textContent='Concluir cadastro';}
  };
+ wireLocationFields(form);
  form.addEventListener('submit',submitOnboarding);
  $('onboardSubmit').addEventListener('click',e=>{e.preventDefault();submitOnboarding(e);});
 }
@@ -1121,46 +1122,45 @@ function attachEmojiPicker(input){
  document.addEventListener('pointerdown',e=>{if(!tools.contains(e.target))close()});
 }
 function attachPhotonAutocomplete(input,opts={}){
- if(!input||input.dataset.photonReady)return;input.dataset.photonReady='1';input.removeAttribute('list');
+ if(!input||input.dataset.locationAutocomplete)return;input.dataset.locationAutocomplete='1';input.removeAttribute('list');
  const wrap=document.createElement('div');wrap.className='photon-wrap';input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);
  const panel=document.createElement('div');panel.className='photon-suggestions hidden';panel.setAttribute('role','listbox');wrap.appendChild(panel);
- let timer=null,controller=null,seq=0,chosen=false;
+ let timer,controller,seq=0;
  const close=()=>{panel.classList.add('hidden');panel.replaceChildren()};
- const status=msg=>{panel.replaceChildren();const d=document.createElement('div');d.className='photon-status';d.textContent=msg;panel.appendChild(d);panel.classList.remove('hidden')};
- const parts=p=>[p.name,p.street&&[p.housenumber,p.street].filter(Boolean).join(' '),p.district,p.city||p.locality,p.state,p.country].filter(Boolean);
- const choose=(feature)=>{
-  const p=feature.properties||{};const label=parts(p).filter((v,i,a)=>a.indexOf(v)===i).join(', ');
-  input.value=label||p.name||input.value;chosen=true;input.dataset.placeLat=feature.geometry?.coordinates?.[1]??'';input.dataset.placeLon=feature.geometry?.coordinates?.[0]??'';input.dataset.placeId=p.osm_id?String(p.osm_id):'';if(opts.stateInput&&p.state)opts.stateInput.value=p.state;if(opts.countryInput&&p.country)opts.countryInput.value=p.country;input.dispatchEvent(new Event('change',{bubbles:true}));close();
- };
- input.addEventListener('input',()=>{
-  chosen=false;delete input.dataset.placeLat;delete input.dataset.placeLon;delete input.dataset.placeId;
-  clearTimeout(timer);if(controller)controller.abort();const q=input.value.trim();if(q.length<3){close();return}
-  timer=setTimeout(async()=>{
-   const current=++seq;controller=new AbortController();status('Buscando lugares…');
-   try{
-    const url='https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=10&lang='+(appLanguage==='en'?'en':appLanguage==='es'?'es':'pt');
-    const response=await fetch(url,{signal:controller.signal,headers:{'Accept':'application/json'}});
-    if(!response.ok)throw new Error('Busca temporariamente indisponível');
-    const data=await response.json();if(current!==seq)return;
-    const features=(data.features||[]).filter(x=>x.properties&&(x.properties.name||x.properties.city||x.properties.street)).filter(x=>!opts.cityOnly||['city','town','village','municipality','locality','administrative'].includes(String(x.properties.type||'').toLowerCase())||x.properties.city);
-    panel.replaceChildren();
-    if(!features.length){status('Nenhum local encontrado. Tente incluir cidade ou estado.');return}
-    features.forEach(feature=>{
-     const p=feature.properties||{},label=parts(p).filter((v,i,a)=>a.indexOf(v)===i),title=p.name||p.city||p.street||'Local';const detail=label.filter(x=>x!==title).join(', ');
-     const button=document.createElement('button');button.type='button';button.className='photon-option';button.setAttribute('role','option');
-     const pin=document.createElement('span');pin.className='photon-pin';pin.textContent='📍';
-     const content=document.createElement('span');const strong=document.createElement('strong');strong.textContent=title;const small=document.createElement('small');small.textContent=detail||p.country||'OpenStreetMap';content.append(strong,small);button.append(pin,content);
-     button.addEventListener('pointerdown',e=>e.preventDefault());button.addEventListener('click',()=>choose(feature));panel.appendChild(button);
-    });
-    const credit=document.createElement('div');credit.className='photon-credit';credit.textContent='Dados © OpenStreetMap · busca por Photon';panel.appendChild(credit);panel.classList.remove('hidden');
-   }catch(error){if(error.name!=='AbortError'&&current===seq)status('Não foi possível buscar agora. Você pode informar o local manualmente.')}
-  },350);
- });
- input.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='ArrowDown'&&!panel.classList.contains('hidden')){const first=panel.querySelector('button');if(first){e.preventDefault();first.focus()}}});
+ const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const show=(msg)=>{panel.replaceChildren();const x=document.createElement('div');x.className='photon-status';x.textContent=msg;panel.append(x);panel.classList.remove('hidden')};
+ const render=items=>{panel.replaceChildren();if(!items.length){show('Nenhuma opção encontrada. Refine a busca.');return}items.forEach(x=>{const btn=document.createElement('button');btn.type='button';btn.className='photon-option';btn.setAttribute('role','option');const t=document.createElement('strong'),d=document.createElement('small');t.textContent=x.value;d.textContent=x.detail||'';btn.append(t,d);btn.addEventListener('pointerdown',e=>e.preventDefault());btn.addEventListener('click',()=>{input.value=x.value;input.dispatchEvent(new Event('change',{bubbles:true}));x.select?.();close()});panel.append(btn)});panel.classList.remove('hidden')};
+ input.addEventListener('input',()=>{clearTimeout(timer);controller?.abort();const q=input.value.trim();if(q.length<2){close();return}timer=setTimeout(async()=>{const id=++seq;controller=new AbortController();show('Buscando opções…');try{let items=[];
+  if(opts.kind==='state')items=brStates.filter(x=>norm(x[0]).includes(norm(q))||norm(x[1]).includes(norm(q))).slice(0,12).map(x=>({value:x[0],detail:x[1]}));
+  else if(opts.kind==='country'){const dn=new Intl.DisplayNames([appLanguage==='en'?'en':appLanguage==='es'?'es':'pt-BR'],{type:'region'});items=isoCountries.map(c=>dn.of(c)).filter(x=>norm(x).includes(norm(q))).slice(0,12).map(value=>({value}))}
+  else if(opts.kind==='city'&&(!opts.countryInput?.value||norm(opts.countryInput.value).includes('brasil'))){const uf=(opts.stateInput?.value||'').trim().toUpperCase();const url=uf.length===2?'https://servicodados.ibge.gov.br/api/v1/localidades/estados/'+encodeURIComponent(uf)+'/municipios':'https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome';const res=await fetch(url,{signal:controller.signal});if(!res.ok)throw Error('IBGE');const rows=await res.json();items=rows.filter(x=>norm(x.nome).includes(norm(q))).slice(0,12).map(x=>({value:x.nome,detail:uf||'Brasil',select:()=>{if(opts.countryInput)opts.countryInput.value='Brasil';if(opts.stateInput&&!uf){const ufName=x.microrregiao?.mesorregiao?.UF;if(ufName)opts.stateInput.value=ufName.sigla}}}))}
+  else {const url='https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=25&lang=pt';const res=await fetch(url,{signal:controller.signal});if(!res.ok)throw Error('Photon');const data=await res.json(),seen=new Set();for(const f of data.features||[]){const p=f.properties||{};let value='',detail='';if(opts.kind==='city'){if(!['city','town','village','municipality','locality'].includes(String(p.type||'').toLowerCase()))continue;value=p.city||p.name||'';detail=[p.state,p.country].filter(Boolean).join(' · ')}else if(opts.kind==='state'){value=p.state||'';detail=p.country||''}else{value=p.country||''}const k=norm(value);if(!k||seen.has(k))continue;seen.add(k);items.push({value,detail});if(items.length===12)break}}
+  if(id===seq)render(items)
+ }catch(e){if(e.name!=='AbortError'&&id===seq)show('Não foi possível consultar agora. Tente novamente.')}},250)});
+ input.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='ArrowDown'){const x=panel.querySelector('button');if(x){e.preventDefault();x.focus()}}});
  input.addEventListener('blur',()=>setTimeout(()=>{if(!wrap.contains(document.activeElement))close()},160));
  document.addEventListener('pointerdown',e=>{if(!wrap.contains(e.target))close()});
 }
-function wireLocationFields(form){if(!form)return;const city=form.querySelector('[name="city"]'),state=form.querySelector('[name="state"]'),country=form.querySelector('[name="country"]');if(country){country.setAttribute('list','swapCountries');let dl=document.getElementById('swapCountries');if(!dl){dl=document.createElement('datalist');dl.id='swapCountries';document.body.appendChild(dl)}const dn=new Intl.DisplayNames([appLanguage==='en'?'en':appLanguage==='es'?'es':'pt-BR'],{type:'region'});dl.innerHTML=isoCountries.map(code=>'<option value="'+esc(dn.of(code))+'">').join('');if(country.value==='BR')country.value=dn.of('BR')}if(state){state.setAttribute('list','swapStates');let dl=document.getElementById('swapStates');if(!dl){dl=document.createElement('datalist');dl.id='swapStates';document.body.appendChild(dl)}dl.innerHTML=brStates.map(x=>'<option value="'+x[0]+'"><option value="'+esc(x[1])+'">').join('')}if(city){city.removeAttribute('list');attachPhotonAutocomplete(city,{cityOnly:true,stateInput:state,countryInput:country})}}
+async function lookupCep(cep){
+ const digits=String(cep||'').replace(/\D/g,'');if(digits.length!==8)throw Error('Digite os 8 números do CEP.');
+ const lookups=[
+  async()=>{const r=await fetch('https://viacep.com.br/ws/'+digits+'/json/');if(!r.ok)throw Error('ViaCEP indisponível');const d=await r.json();if(d.erro)throw Error('CEP não encontrado');return {street:d.logradouro||'',city:d.localidade||'',state:d.uf||'',country:'Brasil'}},
+  async()=>{const r=await fetch('https://brasilapi.com.br/api/cep/v2/'+digits);if(!r.ok)throw Error('BrasilAPI indisponível');const d=await r.json();return {street:d.street||'',city:d.city||'',state:d.state||'',country:'Brasil'}}
+ ];let err;for(const fn of lookups){try{const d=await fn();if(d.city&&d.state)return d}catch(e){err=e}}throw err||Error('CEP não encontrado.');
+}
+function wireCepField(form,city,state,country,address){
+ if(!form)return;let cep=form.querySelector('[name="cep"],[name="postal_code"],[name="zip"],#onboardCep');
+ if(!cep&&address){const label=document.createElement('label');label.className='label';label.textContent='CEP';cep=document.createElement('input');cep.className='input';cep.id='onboardCep';cep.inputMode='numeric';cep.autocomplete='postal-code';cep.maxLength=9;cep.placeholder='00000-000';address.parentNode.insertBefore(label,address);label.after(cep)}
+ if(!cep||cep.dataset.cepReady)return;cep.dataset.cepReady='1';cep.inputMode='numeric';cep.autocomplete='postal-code';cep.maxLength=9;let busy=false;
+ cep.addEventListener('input',()=>{const d=cep.value.replace(/\D/g,'').slice(0,8);cep.value=d.length>5?d.slice(0,5)+'-'+d.slice(5):d;if(d.length!==8||busy)return;busy=true;cep.setAttribute('aria-busy','true');lookupCep(d).then(x=>{if(address&&x.street)address.value=x.street;if(city)city.value=x.city;if(state)state.value=x.state;if(country)country.value=x.country;[address,city,state,country].filter(Boolean).forEach(el=>el.dispatchEvent(new Event('change',{bubbles:true}))) }).catch(e=>toast(e.message||'Não foi possível consultar o CEP.')).finally(()=>{busy=false;cep.removeAttribute('aria-busy')})});
+}
+function wireLocationFields(form){
+ if(!form)return;const city=form.querySelector('[name="city"],#onboardCity'),state=form.querySelector('[name="state"],#onboardState'),country=form.querySelector('[name="country"],#onboardCountry'),address=form.querySelector('[name="address"],#onboardAddress');
+ if(city){city.removeAttribute('list');attachPhotonAutocomplete(city,{kind:'city',stateInput:state,countryInput:country})}
+ if(state){state.removeAttribute('list');attachPhotonAutocomplete(state,{kind:'state'})}
+ if(country){country.removeAttribute('list');attachPhotonAutocomplete(country,{kind:'country'})}
+ wireCepField(form,city,state,country,address);
+}
 
 async function loadBase(){
  const catalogCacheKey='swapstay:public-resort-catalog:v1';let hasCatalogCache=false;
