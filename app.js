@@ -1342,7 +1342,7 @@ async function staysPage(){
  }));
 }
 
-async function go(p){if(!user&&!['home','explore','community','clubs','resort','stays'].includes(p)){openAuth('Entre ou crie uma conta para acessar esta área.');return}if(p!=='chat'&&requestChannel){sb.removeChannel(requestChannel);requestChannel=null}if(p!=='chatroom'&&chatChannel){sb.removeChannel(chatChannel);chatChannel=null}page=p;try{sessionStorage.setItem('swapstay-current-page',p);if(p!=='publicprofile')sessionStorage.removeItem('swapstay-public-profile');if(p==='details'&&selectedListing)sessionStorage.setItem('swapstay-selected-listing',selectedListing);if(p==='resort'&&selectedResortId)sessionStorage.setItem('swapstay-selected-resort',selectedResortId);if(p==='chatroom'&&activeChat)sessionStorage.setItem('swapstay-active-chat',activeChat);if(searchText)sessionStorage.setItem('swapstay-search-text',searchText)}catch(e){}/* Navegação sem bloqueio visual: mantém a tela atual até a próxima estar pronta. */page=p;drawNav();try{if(p==='home')await home();else if(p==='clubs'){await community();}else if(p==='dashboard')await customerDashboard();else if(p==='explore')await explore();else if(p==='stays')await staysPage();else if(p==='traveler')await travelerCenterPage();else if(p==='socialsearch')await socialSearch();else if(p==='saved')await savedPage();else if(p==='weeks')await renderWeeks();else if(p==='community')await community();else if(p==='trips')await trips();else if(p==='chat')await chats();else if(p==='chatroom')await chatroom();else if(p==='profile')await profilePage();else if(p==='notifications')await renderNotifications();else if(p==='details')await details();else if(p==='resort')await resortDetails();}catch(e){$('main').innerHTML='<div class="card"><b>Não foi possível carregar esta tela.</b><p class="muted">'+esc(e.message||'Erro inesperado')+'</p><button class="btn blue" data-reload>Recarregar</button></div>';console.error(e)}window.scrollTo({top:0,behavior:'smooth'})}
+async function go(p){if(!user&&!['home','explore','community','clubs','resort','stays'].includes(p)){openAuth('Entre ou crie uma conta para acessar esta área.');return}if(p!=='chat'&&requestChannel){sb.removeChannel(requestChannel);requestChannel=null}if(p!=='chatroom'&&chatChannel){sb.removeChannel(chatChannel);chatChannel=null}page=p;try{sessionStorage.setItem('swapstay-current-page',p);if(p!=='publicprofile')sessionStorage.removeItem('swapstay-public-profile');if(p==='details'&&selectedListing)sessionStorage.setItem('swapstay-selected-listing',selectedListing);if(p==='resort'&&selectedResortId)sessionStorage.setItem('swapstay-selected-resort',selectedResortId);if(p==='chatroom'&&activeChat)sessionStorage.setItem('swapstay-active-chat',activeChat);if(searchText)sessionStorage.setItem('swapstay-search-text',searchText)}catch(e){}/* Navegação sem bloqueio visual: mantém a tela atual até a próxima estar pronta. */page=p;drawNav();try{if(p==='home')await home();else if(p==='clubs'){await clubsDirectoryPage();}else if(p==='dashboard')await customerDashboard();else if(p==='explore')await explore();else if(p==='stays')await staysPage();else if(p==='traveler')await travelerCenterPage();else if(p==='socialsearch')await socialSearch();else if(p==='saved')await savedPage();else if(p==='weeks')await renderWeeks();else if(p==='community')await community();else if(p==='trips')await trips();else if(p==='chat')await chats();else if(p==='chatroom')await chatroom();else if(p==='profile')await profilePage();else if(p==='notifications')await renderNotifications();else if(p==='details')await details();else if(p==='resort')await resortDetails();}catch(e){$('main').innerHTML='<div class="card"><b>Não foi possível carregar esta tela.</b><p class="muted">'+esc(e.message||'Erro inesperado')+'</p><button class="btn blue" data-reload>Recarregar</button></div>';console.error(e)}window.scrollTo({top:0,behavior:'smooth'})}
 function listingCard(l){
  const img=l.cover_url||'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80';
  const saved=savedListingIds.includes(l.listing_id);
@@ -1779,6 +1779,58 @@ async function openClubRoom(clubId,tab='feed',clubMeta={}){
  root.addEventListener('click',e=>{if(e.target===root)close()});const onClubRoomKeydown=event=>{if(event.key==='Escape'){close();document.removeEventListener('keydown',onClubRoomKeydown)}};document.addEventListener('keydown',onClubRoomKeydown);
  if(clubRoomChannel)sb.removeChannel(clubRoomChannel);clubRoomChannel=sb.channel('club-room-'+clubId).on('postgres_changes',{event:'INSERT',schema:'public',table:'posts',filter:'club_id=eq.'+clubId},()=>{const b=root.querySelector('[data-room-refresh]');if(b)b.textContent='Novas histórias · atualizar ↻'}).subscribe();
 }
+
+async function joinClubFromButton(button,memberIds){
+ const clubId=button&&button.dataset.clubJoin;if(!clubId)return;
+ if(!user){openAuth('Entre ou crie sua conta para participar deste Club.');return}
+ if(button.dataset.busy==='true')return;
+ button.dataset.busy='true';button.disabled=true;const oldText=button.textContent;button.textContent='Entrando…';
+ try{
+  const result=await sb.from('swapstay_club_members').insert({club_id:clubId,user_id:user.id});
+  if(result.error&&result.error.code!=='23505')throw result.error;
+  if(memberIds)memberIds.add(clubId);
+  button.textContent='✓ Você participa';button.classList.add('is-joined');button.removeAttribute('data-club-join');delete button.dataset.busy;
+  const card=button.closest('[data-club-card],.swap-club-card'),count=card&&card.querySelector('[data-club-member-count]');
+  if(count)count.textContent=String((Number(count.textContent)||0)+1)+' viajantes';
+  const open=card&&card.querySelector('[data-club-discuss]');if(open)open.dataset.clubMember='true';
+  toast('Você entrou no Club! O espaço já está disponível.');
+ }catch(error){button.disabled=false;button.textContent=oldText;delete button.dataset.busy;err(error)}
+}
+async function clubsDirectoryPage(){
+ const main=$('main');main.innerHTML='<div class="clubs-page-loading"><b>Preparando suas comunidades…</b><span>Carregando Clubs e interesses.</span></div>';
+ const safe=async(promise,label)=>{try{const r=await promise;if(r.error){console.warn('Clubs: '+label,r.error);return []}return r.data||[]}catch(error){console.warn('Clubs: '+label,error);return []}};
+ const results=await Promise.all([
+  safe(sb.from('swapstay_clubs').select('id,slug,name,description,emoji,accent,sort_order').eq('is_active',true).order('sort_order'),'lista'),
+  safe(sb.from('swapstay_club_categories').select('id,slug,family,name,icon,sort_order').eq('is_active',true).order('sort_order'),'categorias'),
+  safe(sb.from('swapstay_club_category_map').select('club_id,category_id,is_primary'),'categorias dos Clubs'),
+  user?safe(sb.from('swapstay_club_members').select('club_id,notification_opt_in').eq('user_id',user.id),'participações'):Promise.resolve([]),
+  safe(sb.rpc('get_swapstay_club_stats'),'contagens'),
+  safe(sb.from('vacation_clubs').select('id,name,operator,program_type,exchange_network,official_url,description,home_resort_id,city,state').eq('status','active').order('name'),'programas'),
+  safe(sb.from('resort_exchange_affiliations').select('resort_id,network,resort_code,source_url'),'afiliações'),
+  safe(sb.from('vacation_club_resorts').select('vacation_club_id,resort_id').eq('status','active'),'resorts associados')
+ ]);
+ const clubs=results[0],categories=results[1],links=results[2],members=results[3],stats=results[4],programs=results[5],affiliations=results[6],clubResorts=results[7];
+ if(!clubs.length){main.innerHTML='<section class="clubs-error-state"><h2>Os Clubs não carregaram desta vez.</h2><p>Você pode continuar usando as outras áreas do SwapStay.</p><button class="btn blue" data-reload>Recarregar</button></section>';return}
+ const byId=new Map(categories.map(c=>[c.id,c])),mapped=new Map();
+ links.forEach(link=>{const cat=byId.get(link.category_id);if(!cat)return;const rows=mapped.get(link.club_id)||[];rows.push(Object.assign({},cat,{is_primary:link.is_primary}));mapped.set(link.club_id,rows)});
+ const memberIds=new Set(members.map(m=>m.club_id)),counts=new Map(stats.map(s=>[s.club_id,Number(s.member_count)||0]));
+ const chips='<button type="button" class="active" data-club-filter="all">Todos</button>'+categories.map(c=>'<button type="button" data-club-filter="'+esc(c.slug)+'"><span>'+esc(c.icon||'✦')+'</span> '+esc(c.name)+'</button>').join('');
+ const cards=clubs.map(club=>{
+  const tags=mapped.get(club.id)||[],primary=tags.find(t=>t.is_primary)||tags[0],icon=primary&&primary.icon||club.emoji||'✈️',joined=memberIds.has(club.id);
+  const searchText=[club.name,club.description].concat(tags.map(t=>t.name)).join(' ').toLowerCase();
+  return '<article class="clubs-directory-card" data-club-card data-search="'+esc(searchText)+'" data-categories="'+esc(tags.map(t=>t.slug).join('|'))+'" style="--club-accent:'+esc(club.accent||'#315f9d')+'"><div class="clubs-directory-card-top"><span class="clubs-directory-icon" role="img" aria-label="'+esc(primary&&primary.name||club.name)+'">'+esc(icon)+'</span><span class="clubs-directory-members" data-club-member-count>'+String(counts.get(club.id)||0)+' viajantes</span></div><small class="clubs-directory-category">'+esc(primary&&primary.name||'Comunidade de viagem')+'</small><h3>'+esc(club.name)+'</h3><p>'+esc(club.description||'Um espaço para trocar dicas e experiências de viagem.')+'</p><div class="clubs-card-tags">'+tags.slice(0,3).map(t=>'<span class="clubs-card-tag">'+esc(t.icon||'✦')+' '+esc(t.name)+'</span>').join('')+'</div><div class="clubs-directory-actions"><button type="button" class="btn '+(joined?'light':'blue')+' sm" '+(joined?'disabled':'data-club-join="'+club.id+'"')+'>'+(joined?'✓ Você participa':'Entrar grátis')+'</button><button type="button" class="clubs-open-room" data-club-discuss="'+club.id+'" data-club-name="'+esc(club.name)+'" data-club-description="'+esc(club.description||'')+'" data-club-emoji="'+esc(icon)+'" data-club-member="'+joined+'">Conhecer espaço ↗</button></div></article>';
+ }).join('');
+ const resortById=new Map(resorts.map(r=>[r.id,r])),clubResortMap=new Map();
+ clubResorts.forEach(x=>{const rows=clubResortMap.get(x.vacation_club_id)||[];rows.push(x.resort_id);clubResortMap.set(x.vacation_club_id,rows)});
+ const programCards=programs.map(v=>{const base=resortById.get(v.home_resort_id),linked=(clubResortMap.get(v.id)||[]).map(id=>resortById.get(id)).filter(Boolean);return '<article class="clubs-network-card"><span class="clubs-network-icon">✦</span><small>'+esc(v.program_type||'Programa de férias')+(v.exchange_network?' · '+esc(v.exchange_network):'')+'</small><h3>'+esc(v.name)+'</h3><p>'+esc(v.description||'Programa de férias compartilhadas.')+'</p><small>'+esc([v.operator,v.city,v.state].filter(Boolean).join(' · '))+'</small>'+(base?'<small>Empreendimento-base: '+esc(base.name)+'</small>':'')+(linked.length?'<small>'+linked.length+' empreendimentos vinculados</small>':'')+(v.official_url?'<a href="'+esc(v.official_url)+'" target="_blank" rel="noopener noreferrer">Conhecer programa ↗</a>':'')+'</article>'}).join('');
+ main.innerHTML='<div class="clubs-directory-page"><header class="clubs-directory-hero"><span>SWAPSTAY CLUBS</span><h1>Encontre sua turma de viagem.</h1><p>Comunidades gratuitas para trocar experiências, tirar dúvidas, descobrir destinos e conhecer pessoas que viajam como você.</p><div class="clubs-how-it-works"><div><b>1</b><strong>Escolha um Club</strong><small>Encontre um assunto que combina com você.</small></div><div><b>2</b><strong>Entre gratuitamente</strong><small>Sem mensalidade ou compromisso.</small></div><div><b>3</b><strong>Participe</strong><small>Converse, publique dicas e ajude viajantes.</small></div></div></header><section class="clubs-discovery-section"><h2>Qual é a sua próxima conversa?</h2><p>Pesquise pelo nome ou escolha um interesse.</p><label class="clubs-directory-search"><span>⌕</span><input id="clubDirectorySearch" type="search" placeholder="Buscar praia, família, multipropriedade..." autocomplete="off"><button type="button" id="clubDirectoryClear" aria-label="Limpar busca">×</button></label><div class="clubs-directory-filters">'+chips+'</div><div id="clubDirectoryStatus" class="clubs-directory-status">'+clubs.length+' Clubs disponíveis</div><div class="clubs-directory-grid" id="clubsDirectoryGrid">'+cards+'</div><div id="clubsDirectoryEmpty" class="clubs-directory-empty" hidden>Nenhum Club encontrado. Tente outro termo ou interesse.</div></section><section class="clubs-network-section"><h2>Clubes de férias e redes de intercâmbio</h2><p>Conheça programas e redes que podem ampliar suas possibilidades de hospedagem.</p><div class="clubs-network-grid">'+programCards+'</div><div class="clubs-network-footer"><span>'+affiliations.length+' vínculos cadastrados. O catálogo é parcial; confirme elegibilidade e disponibilidade diretamente com a rede.</span><div><a href="https://www.rci.com/resort-directory/resort-directory/list-view" target="_blank" rel="noopener noreferrer">Diretório oficial RCI ↗</a> <a href="https://www.intervalworld.com/web/cs?a=1502&areaCode=912&areaName=Brazil" target="_blank" rel="noopener noreferrer">Interval International ↗</a></div></div></section></div>';
+ const applyFilters=()=>{const q=(main.querySelector('#clubDirectorySearch').value||'').trim().toLowerCase(),active=main.querySelector('[data-club-filter].active'),filter=active&&active.dataset.clubFilter||'all';let visible=0;main.querySelectorAll('[data-club-card]').forEach(card=>{const okText=!q||card.dataset.search.includes(q),okCategory=filter==='all'||card.dataset.categories.split('|').includes(filter);card.hidden=!(okText&&okCategory);if(!card.hidden)visible++});main.querySelector('#clubDirectoryStatus').textContent=visible+' de '+clubs.length+' Clubs';main.querySelector('#clubsDirectoryEmpty').hidden=visible>0};
+ main.querySelector('#clubDirectorySearch').addEventListener('input',applyFilters);
+ main.querySelector('#clubDirectoryClear').addEventListener('click',()=>{main.querySelector('#clubDirectorySearch').value='';applyFilters()});
+ main.querySelectorAll('[data-club-filter]').forEach(b=>b.addEventListener('click',()=>{main.querySelectorAll('[data-club-filter]').forEach(x=>x.classList.toggle('active',x===b));applyFilters()}));
+ main.addEventListener('click',async e=>{const join=e.target.closest('[data-club-join]');if(join){await joinClubFromButton(join,memberIds);return}const open=e.target.closest('[data-club-discuss]');if(open){openClubRoom(open.dataset.clubDiscuss,'feed',{name:open.dataset.clubName,description:open.dataset.clubDescription,emoji:open.dataset.clubEmoji,isMember:memberIds.has(open.dataset.clubDiscuss)||open.dataset.clubMember==='true'}).catch(err);return}});
+}
+
 async function community(){
  if(!navigator.onLine){
   try{
@@ -1807,7 +1859,7 @@ async function community(){
   user?sb.from('user_preferences').select('preferences').eq('user_id',user.id).maybeSingle():Promise.resolve({data:null,error:null}),
   user?sb.from('user_events').select('event_type,destination,resort_id,metadata,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(300):Promise.resolve({data:[],error:null})
  ]);
- for(const [label,result] of [['publicações',pr],['curtidas',lr],['comentários',cr],['seguidores',fr],['stories',sr],['perfis',ur],['notificações',nr],['mídias das publicações',mr],['preferências',per],['atividade',ev]]){if(result.error)throw new Error('Falha ao carregar '+label+': '+result.error.message)}
+ for(const [label,result] of [['publicações',pr],['curtidas',lr],['comentários',cr],['seguidores',fr],['stories',sr],['perfis',ur],['notificações',nr],['mídias das publicações',mr],['preferências',per],['atividade',ev]]){if(result.error)console.warn('Módulo social parcialmente indisponível:',label,result.error)}
  const likes=lr.data||[],comments=cr.data||[],following=fr.data||[],stories=sr.data||[],suggestions=ur.data||[],postMedia=mr.data||[],unread=(nr.data||[]).length;
  const feedPreferences=per.data?.preferences||{},feedEvents=ev.data||[];
  const clubQuery=await sb.from('swapstay_clubs').select('id,slug,name,description,emoji,accent,sort_order').eq('is_active',true).order('sort_order');
@@ -1817,8 +1869,8 @@ async function community(){
   sb.from('swapstay_club_categories').select('id,slug,family,name,description,icon,sort_order').eq('is_active',true).order('sort_order'),
   sb.from('swapstay_club_category_map').select('club_id,category_id,is_primary')
  ]);
- if(categoryQuery.error)throw new Error('Não foi possível carregar as categorias dos Clubs: '+categoryQuery.error.message);
- if(categoryMapQuery.error)throw new Error('Não foi possível carregar os interesses dos Clubs: '+categoryMapQuery.error.message);
+ if(categoryQuery.error)console.warn('Categorias dos Clubs indisponíveis:',categoryQuery.error);
+ if(categoryMapQuery.error)console.warn('Associações de categorias indisponíveis:',categoryMapQuery.error);
  const categories=categoryQuery.data||[];
  const categoryById=new Map(categories.map(category=>[category.id,category]));
  const clubCategoriesById=new Map();
@@ -1833,11 +1885,11 @@ async function community(){
  clubOffers.forEach(offer=>{const rows=clubOffersById.get(offer.club_id)||[];rows.push(offer);clubOffersById.set(offer.club_id,rows)});
  try{localStorage.setItem('swapstay:clubs:v1',JSON.stringify({savedAt:Date.now(),clubs:clubs.map(c=>({id:c.id,slug:c.slug,name:c.name,description:c.description,emoji:c.emoji,accent:c.accent})),offers:clubOffers}))}catch(cacheError){}
  const memberQuery=user?await sb.from('swapstay_club_members').select('club_id,user_id,notification_opt_in').eq('user_id',user.id):{data:[],error:null};
- if(memberQuery.error)throw new Error('Não foi possível carregar suas comunidades: '+memberQuery.error.message);
+ if(memberQuery.error)console.warn('Lista de Clubs do usuário indisponível:',memberQuery.error);
  const myClubIds=new Set((memberQuery.data||[]).map(x=>x.club_id));
  const todayLocal=new Date();const challengeDate=[todayLocal.getFullYear(),String(todayLocal.getMonth()+1).padStart(2,'0'),String(todayLocal.getDate()).padStart(2,'0')].join('-');
  const challengeHistory=user?await sb.from('swapstay_daily_challenge_completions').select('challenge_date').eq('user_id',user.id).gte('challenge_date',new Date(Date.now()-35*86400000).toISOString().slice(0,10)).order('challenge_date',{ascending:false}):{data:[],error:null};
- if(challengeHistory.error)throw new Error('Não foi possível carregar seu progresso diário: '+challengeHistory.error.message);
+ if(challengeHistory.error)console.warn('Progresso do desafio indisponível:',challengeHistory.error);
  const challengeDates=new Set((challengeHistory.data||[]).map(x=>String(x.challenge_date).slice(0,10)));
  const challengeDone=challengeDates.has(challengeDate);
  let challengeStreak=0;const streakCursor=new Date(todayLocal.getFullYear(),todayLocal.getMonth(),todayLocal.getDate());
@@ -1845,7 +1897,7 @@ async function community(){
  while(challengeDates.has([streakCursor.getFullYear(),String(streakCursor.getMonth()+1).padStart(2,'0'),String(streakCursor.getDate()).padStart(2,'0')].join('-'))){challengeStreak++;streakCursor.setDate(streakCursor.getDate()-1)}
 
  const allMembersQuery=await sb.rpc('get_swapstay_club_stats');
- if(allMembersQuery.error)throw new Error('Não foi possível carregar a atividade dos Clubs: '+allMembersQuery.error.message);
+ if(allMembersQuery.error)console.warn('Estatísticas dos Clubs indisponíveis:',allMembersQuery.error);
  const clubCounts=new Map((allMembersQuery.data||[]).map(x=>[x.club_id,Number(x.member_count)||0]));
  const dailyPrompts=['Qual lugar te surpreendeu mais do que você esperava — e por quê?','Praia ou montanha: qual destino você escolheria para uma viagem de última hora?','Compartilhe uma dica que economizou tempo ou dinheiro na sua última viagem.','Qual resort ou hospedagem você indicaria para uma viagem em família?','Que destino está no topo da sua lista de sonhos para este ano?','Qual comida local você ainda lembra com saudade?','Conte um perrengue de viagem que hoje virou uma boa história.'];
  const localNow=new Date();const dayKey=Math.floor(Date.UTC(localNow.getFullYear(),localNow.getMonth(),localNow.getDate())/86400000);
@@ -1929,6 +1981,7 @@ const addStoryButton=document.querySelector('.add-story');if(addStoryButton)addS
  applyClubCategoryFilters();
  
  document.querySelectorAll('[data-club-join]').forEach(btn=>btn.addEventListener('click',async()=>{if(!user){openAuth('Entre para participar dos Clubs gratuitamente.');return}if(btn.dataset.joining==='true'||btn.dataset.joined==='true')return;btn.dataset.joining='true';btn.disabled=true;const r=await sb.from('swapstay_club_members').upsert({club_id:btn.dataset.clubJoin,user_id:user.id,notification_opt_in:true},{onConflict:'club_id,user_id',ignoreDuplicates:true});btn.dataset.joining='false';if(r.error){btn.disabled=false;err(r.error);return}btn.dataset.joined='true';myClubIds.add(btn.dataset.clubJoin);btn.textContent='✓ Participando';btn.classList.remove('blue');btn.classList.add('light');btn.setAttribute('aria-pressed','true')}));
+ document.querySelectorAll('[data-club-join]').forEach(btn=>btn.addEventListener('click',()=>joinClubFromButton(btn,myClubIds)));
  document.querySelectorAll('[data-club-notify]').forEach(btn=>btn.addEventListener('click',async()=>{if(!user)return;const next=btn.dataset.enabled!=='true';btn.disabled=true;const r=await sb.from('swapstay_club_members').update({notification_opt_in:next}).eq('club_id',btn.dataset.clubNotify).eq('user_id',user.id);if(r.error){btn.disabled=false;err(r.error);return}toast(next?'Avisos deste Club ativados.':'Avisos deste Club pausados.');await go('community')}));
  document.querySelectorAll('[data-club-leave]').forEach(btn=>btn.addEventListener('click',async()=>{if(!user)return;const r=await sb.from('swapstay_club_members').delete().eq('club_id',btn.dataset.clubLeave).eq('user_id',user.id);if(r.error){err(r.error);return}toast('Você saiu do Club. Pode voltar quando quiser.');await go('community')}));
  document.querySelectorAll('[data-club-discuss]').forEach(btn=>btn.addEventListener('click',()=>{openClubRoom(btn.dataset.clubDiscuss,'feed',{name:btn.dataset.clubName,description:btn.dataset.clubDescription,emoji:btn.dataset.clubEmoji,isMember:myClubIds.has(btn.dataset.clubDiscuss)}).catch(error=>{console.error('Club room:',error);err(error)})}));
