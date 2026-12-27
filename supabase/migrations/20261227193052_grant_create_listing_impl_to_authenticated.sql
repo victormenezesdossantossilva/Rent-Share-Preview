@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION app_private.create_listing_impl(uuid,text,text,text,numeric,text[],text[],integer) TO authenticated;
