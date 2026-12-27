@@ -160,9 +160,9 @@ test('travel services page exposes the current Brazil hotel search and validates
   const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
   expect(response?.status()).toBeLessThan(400);
-  await expect.poll(() => page.evaluate(() => window.__tp_smoke_loaded)).toBe(true);
   expect(await page.locator('head script[nowprocket][data-cmp-ab="2"]').count()).toBe(1);
   await page.locator('[data-page="stays"]').first().click();
+  await expect.poll(() => page.evaluate(() => window.__tp_smoke_loaded)).toBe(true);
   await expect(page.getByRole('heading', { name: /Planeje cada etapa da sua viagem/i })).toBeVisible();
   const hotelForm = page.locator('#ss-br-hotel-search');
   await expect(hotelForm).toBeVisible();
