@@ -48,7 +48,7 @@ jobs:
       - name: Check Cloudflare Pages production release
         continue-on-error: true
         run: |
-          if curl -fsS https://rent-share-preview2.pages.dev/ | grep -q 'swapstay-release.*2026.12.27-clubs-merit-v1'; then
+          if curl -fsS https://rent-share-preview2.pages.dev/ | grep -q 'swapstay-release.*2026.12.27-swapstay-ops-v1'; then
             echo "Production is serving the current Club release."
           else
             echo "::warning::Cloudflare Pages is still serving an older release. The current code is committed on main and local browser tests validate the source."
