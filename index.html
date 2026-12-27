@@ -2236,7 +2236,9 @@ img{max-width:100%}
  const send=(event,metadata={})=>{try{const payload={event_name:event,session_id:sid,page_path:location.pathname.slice(0,240)||'/',referrer_host:(()=>{try{return document.referrer?new URL(document.referrer).hostname:''}catch(e){return''}})(),metadata};(async()=>{const headers={'Content-Type':'application/json'};try{const client=window.__swapstaySupabase;if(client){const {data}=await client.auth.getSession();if(data?.session?.access_token)headers.Authorization='Bearer '+data.session.access_token}}catch(e){}await fetch(ENDPOINT,{method:'POST',headers,body:JSON.stringify(payload),keepalive:true})})().catch(()=>{})}catch(e){}};
  let lastPath='';
  const page=()=>{const path=location.pathname;if(path!==lastPath){lastPath=path;send('page_view')}};
- page();
+ // Analytics is non-critical: wait for idle so its first request does not compete with LCP resources.
+ const scheduleInitialPageView=()=>{if('requestIdleCallback'in window)requestIdleCallback(page,{timeout:1800});else setTimeout(page,1200)};
+ scheduleInitialPageView();
  try{window.__swapstaySupabase?.auth?.onAuthStateChange((event)=>{if(event==='SIGNED_IN')send('login',{source:'auth'})})}catch(e){}
  window.addEventListener('popstate',page);window.addEventListener('hashchange',page);
  const originalPush=history.pushState;history.pushState=function(){const r=originalPush.apply(this,arguments);setTimeout(page,0);return r};
