@@ -68,6 +68,12 @@ test('Club travel preference categories are searchable and filterable for guests
   const visibleCards = page.locator('.swap-club-card:not([hidden])');
   const initialCount = await cards.count();
   expect(initialCount).toBeGreaterThan(0);
+  await expect(page.locator('.clubs-how-it-works')).toBeVisible();
+  const groupIcons = page.locator('.clubs-directory-icon');
+  expect(await groupIcons.count()).toBe(initialCount);
+  for (let index = 0; index < initialCount; index++) {
+    expect((await groupIcons.nth(index).innerText()).trim().length, 'every Club card must have a visible category icon').toBeGreaterThan(0);
+  }
   await search.fill('praia');
   await expect.poll(() => visibleCards.count()).toBeGreaterThan(0);
   expect(await visibleCards.count()).toBeLessThan(initialCount);
