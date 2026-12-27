@@ -968,11 +968,21 @@ lumaCompactLauncherCss.textContent=`
 document.head.appendChild(lumaCompactLauncherCss);
 
 
-let lumaModulePromise=null,lumaOpening=false;
+let lumaModulePromise=null,lumaStylesPromise=null,lumaOpening=false;
+function ensureLumaStyles(){
+ if(!lumaStylesPromise)lumaStylesPromise=new Promise((resolve,reject)=>{
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/luma.20261227.css';link.dataset.swapstayLumaStyles='true';
+  link.onload=()=>resolve();link.onerror=()=>{lumaStylesPromise=null;link.remove();reject(new Error('Não foi possível carregar os estilos da Luma'))};
+  document.head.appendChild(link);
+ });
+ return lumaStylesPromise;
+}
 async function ensureLuma(){
- if(!lumaModulePromise)lumaModulePromise=import('/luma.js')
-  .then(module=>module.initLuma({sb,toast,getUser:()=>user,getLanguage:()=>appLanguage}))
-  .catch(error=>{lumaModulePromise=null;throw error});
+ if(!lumaModulePromise)lumaModulePromise=(async()=>{
+  await ensureLumaStyles();
+  const module=await import('/luma.js');
+  return module.initLuma({sb,toast,getUser:()=>user,getLanguage:()=>appLanguage});
+ })().catch(error=>{lumaModulePromise=null;throw error});
  return lumaModulePromise;
 }
 window.__swapstayEnsureLuma=ensureLuma;
