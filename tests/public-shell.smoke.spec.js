@@ -331,3 +331,10 @@ test('Supabase CDN failures show a retry screen instead of a blank app', async (
   await expect(page.locator('#main')).toContainText(/Não foi possível iniciar o SwapStay/i, { timeout: 12000 });
   await expect(page.locator('#main button')).toBeVisible();
 });
+
+
+test('served shell advertises the final operations release', async ({ request }) => {
+  const response = await request.get(baseURL);
+  expect(response.ok()).toBeTruthy();
+  expect(await response.text()).toContain('2026.12.27-swapstay-ops-v3');
+});
