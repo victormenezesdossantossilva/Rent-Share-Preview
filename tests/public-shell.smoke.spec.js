@@ -360,3 +360,70 @@ test('header inbox and notification actions use modern vector icons', async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('#bottom [data-mobile-more] svg.nav-icon')).toBeVisible();
 });
+
+
+test('capture mobile homepage CSS rule usage for safe stylesheet splitting', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await allowLocalSupabaseCors(page);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  await cdp.send('CSS.startRuleUsageTracking');
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(1800);
+  const { ruleUsage } = await cdp.send('CSS.stopRuleUsageTracking');
+  const { headers } = await cdp.send('CSS.getAllStyleSheets');
+  const unused = [];
+  for (const header of headers) {
+    const sheet = await cdp.send('CSS.getStyleSheetText', { styleSheetId: header.styleSheetId }).catch(() => null);
+    if (!sheet?.text) continue;
+    const rules = ruleUsage.filter(rule => rule.styleSheetId === header.styleSheetId && !rule.used);
+    for (const rule of rules) {
+      const snippet = sheet.text.slice(rule.startOffset, rule.endOffset).trim();
+      if (snippet) unused.push({ sourceURL: header.sourceURL || '', title: header.title || '', startOffset: rule.startOffset, endOffset: rule.endOffset, bytes: rule.endOffset - rule.startOffset, rule: snippet.slice(0, 1200) });
+    }
+  }
+  const fs = await import('node:fs/promises');
+  await fs.mkdir('artifacts', { recursive: true });
+  await fs.writeFile('artifacts/css-coverage-mobile.json', JSON.stringify({
+    viewport: { width: 390, height: 844 },
+    unusedRuleCount: unused.length,
+    unusedBytes: unused.reduce((sum, item) => sum + item.bytes, 0),
+    unusedRules: unused.sort((a, b) => b.bytes - a.bytes),
+  }, null, 2));
+  expect(unused.length).toBeGreaterThan(0);
+  await context.close();
+});
+
+
+test('probe resized Tripadvisor image variants without changing production content', async ({ page }) => {
+  const base = 'https://dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/dom-pedro-laguna.jpg';
+  const variants = [
+    ['640x480', '?w=640&h=480&s=1'],
+    ['640x500', '?w=640&h=500&s=1'],
+    ['640x360', '?w=640&h=360&s=1'],
+    ['600x333', '?w=600&h=333&s=1'],
+    ['500x278', '?w=500&h=278&s=1'],
+    ['480x267', '?w=480&h=267&s=1'],
+  ];
+  const responses = [];
+  page.on('response', response => {
+    if (response.url().includes('dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/')) {
+      responses.push({ url: response.url(), status: response.status(), contentLength: response.headers()['content-length'] || null, contentType: response.headers()['content-type'] || null });
+    }
+  });
+  const results = await page.evaluate(async ({ base, variants }) => Promise.all(variants.map(([label, query]) => new Promise(resolve => {
+    const image = new Image();
+    const timer = setTimeout(() => resolve({ label, loaded: false, timeout: true }), 9000);
+    image.onload = () => { clearTimeout(timer); resolve({ label, loaded: true, width: image.naturalWidth, height: image.naturalHeight }); };
+    image.onerror = () => { clearTimeout(timer); resolve({ label, loaded: false, error: true }); };
+    image.src = base + query;
+  }))), { base, variants });
+  const fs = await import('node:fs/promises');
+  await fs.mkdir('artifacts', { recursive: true });
+  await fs.writeFile('artifacts/tripadvisor-image-variants.json', JSON.stringify({ results, responses }, null, 2));
+  expect(results.length).toBe(variants.length);
+});
