@@ -1,0 +1,2 @@
+alter table public.notifications add column if not exists push_skipped_at timestamptz;
+create index if not exists notifications_pending_push_idx on public.notifications (created_at) where push_sent_at is null and push_claimed_at is null and push_skipped_at is null;
