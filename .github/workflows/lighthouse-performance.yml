@@ -14,6 +14,7 @@ on:
       - 'app.js'
       - 'secondary-screens.js'
       - 'assets/**'
+      - '.github/workflows/lighthouse-performance.yml'
 
 permissions:
   contents: read
