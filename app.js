@@ -1398,12 +1398,10 @@ async function home(){
   if(pushResult.status==='fulfilled'&&!pushResult.value.error)needsPushOptIn=!(pushResult.value.count||0);else console.warn('Status de push indisponível:',pushResult.status==='rejected'?pushResult.reason:pushResult.value.error);
   if(joinedResult.status==='fulfilled'&&!joinedResult.value.error)showClubsWelcome=!(joinedResult.value.data||[]).length;else{showClubsWelcome=true;console.warn('Visibilidade de boas-vindas dos Clubs em modo seguro:',joinedResult.status==='rejected'?joinedResult.reason:joinedResult.value.error)}
   try{
-   const [consentResult,prefResult]=await Promise.allSettled([
-    sb.from('luma_personalization_consents').select('consented,revoked_at').eq('user_id',user.id).maybeSingle(),
-    sb.from('luma_travel_profiles').select('travel_preferences').eq('user_id',user.id).maybeSingle()
-   ]);
-   const consent=consentResult.status==='fulfilled'?consentResult.value:null,pref=prefResult.status==='fulfilled'?prefResult.value:null;
-   if(consent?.data?.consented===true&&!consent.data?.revoked_at&&pref&&!pref.error){
+   const consent=await sb.from('luma_personalization_consents').select('consented,revoked_at').eq('user_id',user.id).maybeSingle();
+   if(consent.data?.consented===true&&!consent.data?.revoked_at){
+    const pref=await sb.from('luma_travel_profiles').select('travel_preferences').eq('user_id',user.id).maybeSingle();
+    if(pref.error)throw pref.error;
     const raw=pref.data?.travel_preferences||{},travel=raw.travel||raw;
     const signals=[travel.climate_preference,travel.dream_destination,travel.stay_style,travel.preferred_season,...(Array.isArray(travel.interests)?travel.interests:[])].filter(Boolean).map(normalizeTravelSearch);
     if(signals.length){
