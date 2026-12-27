@@ -1163,7 +1163,7 @@ function wireLocationFields(form){
 }
 
 async function loadBase(){
- const catalogCacheKey='swapstay:public-resort-catalog:v1';let hasCatalogCache=false;
+ const catalogCacheKey='swapstay:public-resort-catalog:v2';let hasCatalogCache=false;
  try{const cached=JSON.parse(localStorage.getItem(catalogCacheKey)||'null');if(Array.isArray(cached?.rows)&&cached.rows.length&&Date.now()-Number(cached.savedAt||0)<7*86400000){resorts=cached.rows;hasCatalogCache=true}}catch(cacheError){}
  const refreshPublicCatalog=async()=>{const result=await sb.from('resorts').select('*').order('name');if(result.error)throw new Error('Falha ao carregar resorts: '+result.error.message);resorts=result.data||[];try{localStorage.setItem(catalogCacheKey,JSON.stringify({savedAt:Date.now(),rows:resorts}))}catch(storageError){}return resorts};
  if(hasCatalogCache){refreshPublicCatalog().catch(error=>console.warn('Catálogo público em cache mantido temporariamente:',error))}else{try{await refreshPublicCatalog()}catch(error){console.warn('Catálogo indisponível; o restante do SwapStay continuará acessível:',error);resorts=[]}}
