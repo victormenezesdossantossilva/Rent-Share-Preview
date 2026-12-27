@@ -1,0 +1,9 @@
+
+create or replace function public.has_registered_cpf()
+returns boolean
+language sql
+security invoker
+set search_path = ''
+as $$ select exists(select 1 from app_private.user_identity where user_id=auth.uid()); $$;
+revoke all on function public.has_registered_cpf() from public, anon;
+grant execute on function public.has_registered_cpf() to authenticated;
