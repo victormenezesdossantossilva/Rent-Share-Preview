@@ -348,7 +348,7 @@ test('Supabase CDN failures show a retry screen instead of a blank app', async (
 test('served shell advertises the final operations release', async ({ request }) => {
   const response = await request.get(baseURL);
   expect(response.ok()).toBeTruthy();
-  expect(await response.text()).toContain('2026.12.27-performance-v5');
+  expect(await response.text()).toContain('2026.12.27-performance-v6');
 });
 
  
@@ -526,4 +526,21 @@ test('loads Luma panel styles only when the assistant is opened', async ({ page 
   await expect(page.locator('#swapAiPanel')).toBeVisible({ timeout: 20000 });
   expect(styleRequests).toHaveLength(1);
   expect(await page.locator('link[data-swapstay-luma-styles]').count()).toBe(1);
+});
+
+
+test('loads secondary screen styles only after leaving the homepage', async ({ page }) => {
+  const styleRequests = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/secondary.20261227.css')) styleRequests.push(request.url());
+  });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  expect(styleRequests).toHaveLength(0);
+  const stylesheetResponse = page.waitForResponse(response => response.url().endsWith('/secondary.20261227.css') && response.status() === 200);
+  await page.locator('[data-page="clubs"]:visible').first().click();
+  await stylesheetResponse;
+  await expect(page.locator('.clubs-directory-page')).toBeVisible({ timeout: 20000 });
+  expect(styleRequests).toHaveLength(1);
+  expect(await page.locator('link[data-swapstay-secondary-styles]').count()).toBe(1);
 });
