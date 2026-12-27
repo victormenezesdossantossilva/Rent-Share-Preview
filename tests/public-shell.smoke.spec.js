@@ -389,6 +389,49 @@ test('capture mobile homepage CSS rule usage for safe stylesheet splitting', asy
       if (snippet) unused.push({ sourceURL: header.sourceURL || '', title: header.title || '', startOffset: rule.startOffset, endOffset: rule.endOffset, bytes: rule.endOffset - rule.startOffset, rule: snippet.slice(0, 1200) });
     }
   }
+  const selectorAudit = await page.evaluate(() => {
+    const splitSelectors = value => {
+      const parts = []; let start = 0, round = 0, square = 0, quote = '', escaped = false;
+      for (let i = 0; i < value.length; i++) {
+        const ch = value[i];
+        if (escaped) { escaped = false; continue; }
+        if (ch === '\\\\') { escaped = true; continue; }
+        if (quote) { if (ch === quote) quote = ''; continue; }
+        if (ch === '"' || ch === "'") { quote = ch; continue; }
+        if (ch === '(') round++; else if (ch === ')') round = Math.max(0, round - 1);
+        else if (ch === '[') square++; else if (ch === ']') square = Math.max(0, square - 1);
+        else if (ch === ',' && round === 0 && square === 0) { parts.push(value.slice(start, i).trim()); start = i + 1; }
+      }
+      parts.push(value.slice(start).trim());
+      return parts.filter(Boolean);
+    };
+    const unused = []; let ruleCount = 0, selectorCount = 0, unknownCount = 0;
+    const stripInteractive = selector => selector
+      .replace(/::(?:before|after|placeholder|marker|selection)/g, '')
+      .replace(/:(?:focus-visible|focus-within|focus|hover|active|visited|checked|disabled|enabled|target)(?![a-z0-9_-])/gi, '');
+    const walk = (rules, source, parents = []) => {
+      for (const rule of rules) {
+        if (rule.type === 1 && rule.selectorText) {
+          ruleCount++;
+          for (const selector of splitSelectors(rule.selectorText)) {
+            selectorCount++;
+            try {
+              if (!document.querySelector(stripInteractive(selector))) {
+                unused.push({ source, selector, declaration: rule.style?.cssText || '', context: parents });
+              }
+            } catch (error) { unknownCount++; }
+          }
+        } else if (rule.cssRules) {
+          const label = rule.conditionText ? '@' + (rule.cssText.split('{')[0] || '').trim() : rule.cssText.split('{')[0].trim();
+          walk(rule.cssRules, source, parents.concat(label));
+        }
+      }
+    };
+    for (const sheet of Array.from(document.styleSheets)) {
+      try { walk(sheet.cssRules, sheet.href || 'inline'); } catch (error) { unknownCount++; }
+    }
+    return { stylesheetCount: document.styleSheets.length, ruleCount, selectorCount, unknownCount, unusedSelectorCount: unused.length, unusedSelectors: unused };
+  });
   const fs = await import('node:fs/promises');
   await fs.mkdir('artifacts', { recursive: true });
   await fs.writeFile('artifacts/css-coverage-mobile.json', JSON.stringify({
@@ -398,6 +441,7 @@ test('capture mobile homepage CSS rule usage for safe stylesheet splitting', asy
     unusedRuleCount: unused.length,
     unusedBytes: unused.reduce((sum, item) => sum + item.bytes, 0),
     unusedRules: unused.sort((a, b) => b.bytes - a.bytes),
+    selectorAudit,
   }, null, 2));
   await context.close();
 });
