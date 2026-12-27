@@ -113,6 +113,14 @@ test.beforeEach(async ({ page }) => {
   await allowLocalSupabaseCors(page);
 });
 
+async function enterPublicApp(page) {
+  const entry = page.locator('#enterBrandIntro');
+  if (await entry.isVisible().catch(() => false)) {
+    await entry.click();
+    await page.waitForTimeout(250);
+  }
+}
+
 for (const viewport of [
   { name: 'desktop', width: 1440, height: 1000 },
   { name: 'mobile', width: 390, height: 844 },
@@ -124,6 +132,7 @@ for (const viewport of [
     page.on('pageerror', error => pageErrors.push(error.message));
 
     const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
     expect(response, 'site must return a document').not.toBeNull();
     expect(response.status(), 'site HTTP response must be successful').toBeLessThan(400);
 
@@ -152,6 +161,7 @@ for (const viewport of [
 test('travel services page exposes the current Brazil hotel search and validates dates', async ({ page }) => {
   await page.route('https://tp-em.com/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.__tp_smoke_loaded = true;' }));
   const response = await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
   expect(response?.status()).toBeLessThan(400);
   await expect.poll(() => page.evaluate(() => window.__tp_smoke_loaded)).toBe(true);
   expect(await page.locator('head script[nowprocket][data-cmp-ab="2"]').count()).toBe(1);
@@ -170,6 +180,7 @@ test('travel services page exposes the current Brazil hotel search and validates
 
 test('Club travel preference categories are searchable and filterable for guests', async ({ page }) => {
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
   await page.locator('[data-page="clubs"]').first().click();
   const search = page.locator('#clubCategorySearch');
   await expect(search).toBeVisible({ timeout: 20000 });
@@ -202,6 +213,7 @@ test('Club opens an interactive internal room without leaving the community page
   page.on('pageerror', error => console.log('CLUB_ROOM_PAGE_ERROR', error.message));
   page.on('console', message => { if (message.type() === 'error') console.log('CLUB_ROOM_CONSOLE_ERROR', message.text()); });
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
   await page.locator('[data-page="clubs"]').first().click();
   await expect(page.locator('#clubCategorySearch')).toBeVisible({ timeout: 20000 });
   const firstCard = page.locator('.swap-club-card').first();
@@ -227,6 +239,7 @@ test('Club opens an interactive internal room without leaving the community page
 
 test('Brazil vacation club directory and five-region resort highlights are visible', async ({ page }) => {
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
   await expect(page.locator('.home-destinations .home-destination')).toHaveCount(5, { timeout: 20000 });
   await page.locator('[data-page="clubs"]').first().click();
   await expect(page.locator('.clubs-directory-hero h1')).toBeVisible({ timeout: 10000 });
@@ -253,6 +266,7 @@ test('iPhone Safari receives the Add to Home Screen installation guide', async (
   });
   await allowLocalSupabaseCors(page);
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
   await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-touch-icon.png');
@@ -269,6 +283,7 @@ test('Luma shows a retry action when the visitor AI endpoint is temporarily unav
     body: JSON.stringify({ error: 'A proteção da conversa está temporariamente indisponível.' }),
   }));
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
   const launcher = page.locator('#swapAiLauncher');
   await expect(launcher).toBeVisible({ timeout: 15000 });
   await launcher.click();
