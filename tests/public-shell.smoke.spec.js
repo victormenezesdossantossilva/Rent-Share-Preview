@@ -400,6 +400,8 @@ test('capture mobile homepage CSS rule usage for safe stylesheet splitting', asy
 
 
 test('probe resized Tripadvisor image variants without changing production content', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
   const base = 'https://dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/dom-pedro-laguna.jpg';
   const variants = [
     ['640x480', '?w=640&h=480&s=1'],
