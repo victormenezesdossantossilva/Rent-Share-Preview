@@ -48,3 +48,6 @@
 
 /secondary.20261227.css
   Cache-Control: public, max-age=31536000, immutable
+
+/secondary.20261227-v2.css
+  Cache-Control: public, max-age=31536000, immutable
