@@ -446,7 +446,7 @@ textarea{line-height:1.55;resize:vertical}
 @media(max-width:600px){.brand{font-size:21px!important;gap:8px}.brand .swapstay-symbol{width:32px;height:32px}.authlogo{font-size:28px!important}.authlogo .swapstay-symbol{width:42px;height:42px}}
 
 /* SwapStay animated brand introduction */
-.brand-intro{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:#071735;color:#fff;opacity:1;visibility:visible;transition:opacity .28s ease}
+.brand-intro{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:#071735;color:#fff;opacity:1;visibility:visible;transition:opacity .25s ease}
 .brand-intro.is-leaving{opacity:0;pointer-events:none}
 .brand-intro:before{content:"";position:absolute;width:min(72vw,620px);height:min(72vw,620px);border:1px solid #bfc8d51c;border-radius:50%;animation:intro-orbit 3.4s ease-out both}
 .brand-intro:after{content:"";position:absolute;width:min(52vw,440px);height:min(52vw,440px);border:1px solid #bfc8d510;border-radius:50%;animation:intro-orbit 3.4s .15s ease-out both}
@@ -1574,7 +1574,7 @@ img{max-width:100%}
  const load=src=>new Promise((resolve,reject)=>{
   const script=document.createElement('script');let settled=false;
   const timer=window.setTimeout(()=>{if(settled)return;settled=true;script.remove();reject(new Error('CDN timeout'))},4500);
-  script.src=src;script.crossOrigin='anonymous';
+  script.crossOrigin='anonymous';script.src=src;
   script.onload=()=>{if(settled)return;settled=true;window.clearTimeout(timer);window.supabase?.createClient?resolve(true):reject(new Error('Supabase global unavailable'))};
   script.onerror=()=>{if(settled)return;settled=true;window.clearTimeout(timer);script.remove();reject(new Error('CDN unavailable'))};
   document.head.appendChild(script);
