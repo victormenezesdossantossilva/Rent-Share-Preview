@@ -1802,7 +1802,7 @@ async function joinClubFromButton(button,memberIds){
 }
 
 async function clubsDirectoryPage(){
- const main=$('main');main.innerHTML='<div class="clubs-page-loading"><b>Preparando suas comunidades…</b><span>Carregando Clubs e interesses.</span></div>';
+ const main=$('main');main.innerHTML='<div class="clubs-directory-page"><header class="clubs-directory-hero"><span>SWAPSTAY CLUBS</span><h1>Encontre sua turma de viagem.</h1><p>Comunidades gratuitas para trocar experiências, tirar dúvidas, descobrir destinos e conhecer pessoas que viajam como você.</p></header><section class="clubs-network-section" id="clubsNetworkDirectory"><h2>Clubes de férias e redes de intercâmbio</h2><p>Conheça programas e redes que podem ampliar suas possibilidades de hospedagem.</p><div class="clubs-network-loading">Carregando programas e resorts associados…</div></section></div>';
  const safe=async(promise,label)=>{try{const r=await promise;if(r.error){console.warn('Clubs: '+label,r.error);return []}return r.data||[]}catch(error){console.warn('Clubs: '+label,error);return []}};
  const [clubs,categories,links,members,stats]=await Promise.all([
   safe(sb.from('swapstay_clubs').select('id,slug,name,description,emoji,accent,sort_order').eq('is_active',true).order('sort_order'),'lista'),
