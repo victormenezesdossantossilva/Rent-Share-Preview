@@ -509,3 +509,21 @@ test('loads translation dictionaries only when the visitor selects another langu
   await expect(page.locator('.sub')).toContainText('Compartilhe a liberdade');
   expect(dictionaryRequests).toHaveLength(1);
 });
+
+
+test('loads Luma panel styles only when the assistant is opened', async ({ page }) => {
+  const styleRequests = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/luma.20261227.css')) styleRequests.push(request.url());
+  });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await expect(page.locator('#swapAiLauncher')).toBeVisible({ timeout: 20000 });
+  expect(styleRequests).toHaveLength(0);
+  const stylesheetResponse = page.waitForResponse(response => response.url().endsWith('/luma.20261227.css') && response.status() === 200);
+  await page.locator('#swapAiLauncher').click();
+  await stylesheetResponse;
+  await expect(page.locator('#swapAiPanel')).toBeVisible({ timeout: 20000 });
+  expect(styleRequests).toHaveLength(1);
+  expect(await page.locator('link[data-swapstay-luma-styles]').count()).toBe(1);
+});
