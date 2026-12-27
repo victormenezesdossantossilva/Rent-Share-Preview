@@ -49,11 +49,11 @@ jobs:
           for (const mode of ['mobile','desktop']) {
             const r = JSON.parse(fs.readFileSync(`lighthouse-results/${mode}.report.json`, 'utf8'));
             const a = r.audits;
-            const score = id => a[id]?.score == null ? 'n/a' : Math.round(a[id].score * 100);
+            const score = id => id === 'performance' ? Math.round((r.categories.performance?.score ?? 0) * 100) : (a[id]?.score == null ? 'n/a' : Math.round(a[id].score * 100));
             const value = id => a[id]?.displayValue || 'n/a';
             console.log(`## ${mode}`);
             console.log(`Performance: ${score('performance')}; LCP: ${value('largest-contentful-paint')}; TBT: ${value('total-blocking-time')}; CLS: ${value('cumulative-layout-shift')}; SI: ${value('speed-index')}`);
-            for (const id of ['forced-reflow','lcp-breakdown','network-dependency-tree-insight','uses-long-cache-ttl',' modern-image-formats','uses-optimized-images','legacy-javascript','third-party-summary','bootup-time','mainthread-work-breakdown','unused-javascript','unused-css-rules','long-tasks','non-composited-animations']) {
+            for (const id of ['forced-reflow','lcp-breakdown','network-dependency-tree-insight','uses-long-cache-ttl','modern-image-formats','uses-optimized-images','legacy-javascript','third-party-summary','bootup-time','mainthread-work-breakdown','unused-javascript','unused-css-rules','long-tasks','non-composited-animations']) {
               const item = a[id];
               if (item && item.score !== 1) console.log(`- ${id}: ${item.displayValue || item.title}`);
             }
