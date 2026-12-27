@@ -118,8 +118,8 @@ async function enterPublicApp(page) {
   const entry = page.locator('#enterBrandIntro');
   if (await entry.isVisible().catch(() => false)) {
     await entry.click();
-    await page.waitForTimeout(250);
   }
+  await page.waitForFunction(() => !document.querySelector('#app')?.classList.contains('hidden'), null, { timeout: 5000 });
 }
 
 for (const viewport of [
