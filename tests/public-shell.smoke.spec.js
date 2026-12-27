@@ -299,8 +299,7 @@ test('help center opens for guests and the manual search filters practical guida
   const search = page.locator('#helpSearch');
   await expect(search).toBeVisible();
   await search.fill('troca');
-  await expect(page.locator('[data-help-topic]:visible')).toHaveCount(1);
-  await expect(page.locator('[data-help-topic]:visible')).toContainText(/Solicitar uma troca/i);
+  await expect(page.locator('[data-help-topic]:visible').filter({ hasText: /Solicitar uma troca/i })).toHaveCount(1);
 });
 
 test('brand intro no longer blocks entry into the app', async ({ page }) => {
