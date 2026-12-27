@@ -2221,6 +2221,10 @@ img{background-color:#f1f3f7}
 @media(min-width:761px){.layout{gap:28px!important}.side{gap:7px!important}.navbtn{padding:11px 14px!important}.social-columns{grid-template-columns:minmax(0,1fr) 270px!important}}
 @media(max-width:760px){.post-card{padding:16px!important;margin-bottom:14px!important}.stories-panel,.composer{padding:15px!important}.swap-clubs-grid{gap:12px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* Deferir layout e pintura de cards fora da área visível. */
+.post-card,.listing,.showcase-resort,.swap-club-card,.ss-vacation-club-card{content-visibility:auto;contain-intrinsic-size:auto 480px}
+.post-card{contain-intrinsic-size:auto 560px}
+
 </style>
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
