@@ -79,6 +79,16 @@ Deno.serve(async(req:Request)=>{
    if(!updated)return reply({error:"Support case not found"},404);
    return reply({ok:true,case:updated});
   }
+  if(requestBody?.action==="catalog_summary"){
+   const [resortsCount,rci,interval]=await Promise.all([
+    db.from("resorts").select("id",{count:"exact",head:true}).eq("country","BR").eq("is_catalog",true),
+    readAllRows(()=>db.from("resort_exchange_affiliations").select("resort_id,resort_code").eq("network","RCI").order("resort_id",{ascending:true}).order("resort_code",{ascending:true})),
+    readAllRows(()=>db.from("resort_exchange_affiliations").select("resort_id,resort_code").eq("network","Interval International").order("resort_id",{ascending:true}).order("resort_code",{ascending:true}))
+   ]);
+   if(resortsCount.error||rci.error||interval.error)throw new Error("Could not load resort directory totals.");
+   const distinct=(rows:any[])=>({rows:rows.length,codes:new Set(rows.map(x=>x.resort_code).filter(Boolean)).size,resorts:new Set(rows.map(x=>x.resort_id)).size});
+   return reply({ok:true,brazil_catalog_resorts:resortsCount.count||0,rci:distinct(rci.data||[]),interval:distinct(interval.data||[]),updated_at:new Date().toISOString()});
+  }
   if(requestBody?.action==="classification_summary"){
    const {data:rows,error:classificationError}=await readAllRows(()=>db.from("luma_crm_records").select("auto_segment,auto_intent,auto_confidence,auto_classified_at").order("auto_classified_at",{ascending:true}).order("user_id",{ascending:true}));
    if(classificationError)throw new Error("Could not load automatic CRM classification.");
