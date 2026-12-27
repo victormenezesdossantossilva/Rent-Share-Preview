@@ -1,0 +1,1 @@
+drop index if exists public.conversation_members_unique_pair_member; drop index if exists public.exchange_requests_listing_status_created_idx; drop index if exists public.exchange_requests_one_pending_per_requester;
