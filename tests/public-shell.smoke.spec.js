@@ -247,7 +247,7 @@ test('mobile menu shows complete navigation with scroll isolated from the page',
   await expect(menu).toContainText('Ajuda e administração');
   await expect(menu).toContainText('Central do viajante');
   await expect(menu).toContainText('Serviços de Viagem');
-  await expect(menu.locator('.ss-mobile-menu-icon svg.nav-icon').count()).toBeGreaterThan(8);
+  expect(await menu.locator('.ss-mobile-menu-icon svg.nav-icon').count()).toBeGreaterThan(8);
   const scrollState = await page.locator('.ss-mobile-menu-content').evaluate(el => ({
     overflowY: getComputedStyle(el).overflowY,
     scrollHeight: el.scrollHeight,
