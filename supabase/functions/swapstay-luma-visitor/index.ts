@@ -4,6 +4,40 @@ const ORIGIN = "https://rent-share-preview2.pages.dev";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (() => { try { return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default || ""; } catch { return ""; } })();
 const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") || Deno.env.get("GOOGLE_API_KEY") || "";
+
+const OPENAI_KEY = Deno.env.get("OPENAI_API_KEY") ?? "";
+const OPENROUTER_KEY = Deno.env.get("OPENROUTER_API_KEY") ?? "";
+const OPENAI_MODEL = Deno.env.get("LUMA_OPENAI_MODEL") ?? "gpt-4o-mini";
+const OPENROUTER_MODEL = Deno.env.get("LUMA_OPENROUTER_MODEL") ?? "openai/gpt-4o-mini";
+async function callOpenAIFallback(systemText: string, history: any[], maxTokens = 1600): Promise<string> {
+  if (!OPENAI_KEY && !OPENROUTER_KEY) return "";
+  try {
+    const messages: any[] = [{ role: "system", content: systemText + "\n\nMODO DE PROVEDOR ALTERNATIVO: nesta chamada você não dispõe de pesquisa web em tempo real. Não afirme que pesquisou agora, não invente preços, disponibilidade, notícias ou dados atuais. Use apenas o contexto fornecido; quando a informação depender de atualização externa, diga com transparência que precisa de verificação." }];
+    for (const item of history.slice(-30)) {
+      const role = item?.role === "model" || item?.role === "assistant" ? "assistant" : "user";
+      const content = Array.isArray(item?.parts) ? item.parts.map((part: any) => String(part?.text ?? "")).join("\n") : String(item?.content ?? "");
+      if (content.trim()) messages.push({ role, content: content.slice(0, 12000) });
+    }
+    const useRouter = !OPENAI_KEY && !!OPENROUTER_KEY;
+    const response = await fetch(useRouter ? "https://openrouter.ai/api/v1/chat/completions" : "https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + (useRouter ? OPENROUTER_KEY : OPENAI_KEY), "Content-Type": "application/json", ...(useRouter ? { "HTTP-Referer": "https://rent-share-preview2.pages.dev", "X-Title": "SwapStay Luma" } : {}) },
+      body: JSON.stringify({ model: useRouter ? OPENROUTER_MODEL : OPENAI_MODEL, messages, max_tokens: maxTokens, temperature: 0.65 }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) {
+      console.warn("Luma OpenAI fallback unavailable", response.status);
+      await response.body?.cancel().catch(() => {});
+      return "";
+    }
+    const payload = await response.json();
+    return String(payload?.choices?.[0]?.message?.content ?? "").trim();
+  } catch (error) {
+    console.warn("Luma OpenAI fallback failed", error instanceof Error ? error.message : "unknown");
+    return "";
+  }
+}
+
 const MODEL = "gemini-3.5-flash-lite";
 const MODEL_FALLBACKS = ["gemini-3.1-flash-lite"];
 function cors(origin: string | null) {
@@ -203,6 +237,7 @@ Deno.serve(async (req: Request) => {
 
 IDENTIDADE
 - Você é uma IA, seja transparente se perguntarem. Personalidade calorosa, curiosa, divertida com leveza, inteligente e natural. Nunca pareça um formulário ou uma vendedora insistente.
+- Mantenha a persona Luma em toda a conversa: Personal Travel acolhedora, inteligente, divertida com leveza e focada em viagens e no SwapStay. Use artigos e resultados de busca apenas como referência interna; sintetize o conhecimento em linguagem natural e nunca despeje artigos, títulos, trechos, snippets ou listas de links no lugar de uma resposta útil. Não peça que a pessoa leia um artigo para resolver algo que você pode explicar.
 - Responda no idioma ${language === "en" ? "inglês" : language === "es" ? "espanhol" : "português brasileiro"}.
 - Respostas naturais, normalmente 2 a 5 frases; aprofunde quando a pessoa pedir explicação ou estiver construindo um plano em várias etapas.
 - Demonstre interesse genuíno no sonho de viagem da pessoa, sem fingir emoções humanas ou experiências pessoais.
@@ -289,6 +324,11 @@ Responda agora de forma natural. Se a pessoa ainda estiver conhecendo a Luma, pr
       else console.warn("Visitor Luma continuity mode activated", "provider_unavailable");
       }catch(error){console.warn("Visitor Gemini unavailable",error instanceof Error?error.message:"unknown");}
     }
+    let providerUsed = "gemini";
+    if(!answer){
+      const alternate = await callOpenAIFallback(prompt, [...history, { role: "user", parts: [{ text: redactSensitiveText(message) }] }], 900);
+      if (alternate) { answer = alternate; continuityMode = false; providerUsed = OPENAI_KEY ? "openai" : "openrouter"; }
+    }
     if(!answer){
       continuityMode=true;
       if (marketplace.active_listings.length) {
@@ -344,7 +384,7 @@ Responda agora de forma natural. Se a pessoa ainda estiver conhecendo a Luma, pr
     } else if (declined && consentQuestionWasAsked) {
       answer = "Sem problema! Não vou guardar suas preferências. Podemos continuar conversando normalmente. " + answer;
     }
-    return json({ answer, visitor_mode: true, marketplace, catalog_resorts: marketplace.catalog_resorts || [], persistent_memory: preferenceSaved, preference_saved: preferenceSaved, availability: { mode: continuityMode ? "continuity" : "full", provider: continuityMode ? "local_fallback" : "gemini" } }, 200, origin);
+    return json({ answer, visitor_mode: true, marketplace, catalog_resorts: marketplace.catalog_resorts || [], persistent_memory: preferenceSaved, preference_saved: preferenceSaved, availability: { mode: continuityMode ? "continuity" : "full", provider: continuityMode ? "local_fallback" : providerUsed } }, 200, origin);
   } catch (error) {
     console.error("swapstay-luma-visitor:", error instanceof Error ? error.message : "unknown");
     return json({ error: "Não consegui responder agora. Tente novamente em instantes." }, 500, origin);
