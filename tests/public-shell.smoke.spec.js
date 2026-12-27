@@ -234,6 +234,35 @@ test('Club opens an interactive internal room without leaving the community page
   await expect(page.locator('#clubCategorySearch')).toBeVisible();
 });
 
+test('mobile menu shows complete navigation with scroll isolated from the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await expect(page.getByRole('heading', { name: /Viajar melhor/i })).toBeVisible({ timeout: 20000 });
+  const trigger = page.locator('[data-mobile-more]');
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  const menu = page.locator('.ss-mobile-menu-modal');
+  await expect(menu).toBeVisible();
+  await expect(menu).toContainText('Ajuda e administração');
+  await expect(menu).toContainText('Central do viajante');
+  await expect(menu).toContainText('Serviços de Viagem');
+  await expect(menu.locator('.ss-mobile-menu-icon svg.nav-icon').count()).toBeGreaterThan(8);
+  const scrollState = await page.locator('.ss-mobile-menu-content').evaluate(el => ({
+    overflowY: getComputedStyle(el).overflowY,
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    bodyTouchAction: getComputedStyle(document.body).touchAction,
+    backdropTouchAction: getComputedStyle(document.querySelector('.ss-mobile-menu-backdrop')).touchAction,
+  }));
+  expect(scrollState.overflowY).toBe('auto');
+  expect(scrollState.scrollHeight).toBeGreaterThan(scrollState.clientHeight);
+  expect(scrollState.bodyTouchAction).not.toBe('none');
+  expect(scrollState.backdropTouchAction).not.toBe('none');
+  await page.locator('.ss-mobile-menu-content').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(page.locator('.ss-mobile-menu-content')).toHaveJSProperty('scrollTop', scrollState.scrollHeight - scrollState.clientHeight);
+});
+
 test('Brazil vacation club directory and five-region resort highlights are visible', async ({ page }) => {
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
