@@ -34,9 +34,9 @@
 
 ### Catálogo RCI / Interval
 - Importadas as 12 páginas do diretório brasileiro de intercâmbio da Mahindra, identificado pela própria página como diretório externo powered by RCI: 300 códigos/listagens.
-- Após consolidação de registros duplicados, o catálogo brasileiro ficou com **337 resorts**.
-- Estado final da base: **349 vínculos RCI / 309 códigos distintos / 333 resorts distintos**; **79 vínculos Interval / 79 códigos / 77 resorts distintos**.
-- A consolidação removeu duplicações por nome e localidade normalizados; a auditoria encontrou zero referências de conteúdo de usuário apontando para os IDs duplicados.
+- Após consolidação de registros duplicados, o catálogo brasileiro ficou com **342 resorts**.
+- Estado final da base: **354 vínculos RCI / 309 códigos distintos / 338 resorts distintos**; **79 vínculos Interval / 79 códigos / 77 resorts distintos**.
+- A consolidação removeu duplicações por nome e localidade normalizados, preservando variantes reais como Río Quente Suites I/II/III e Wish Hotel LG; a auditoria final encontrou zero grupos duplicados e nenhum resort RCI sem UF.
 - Sincronização mensal RCI agendada para o dia 1 às 07:15 UTC, com autenticação pelo token interno do scheduler.
 - Diretórios de afiliação não representam inventário, datas livres, tarifas, elegibilidade ou disponibilidade confirmada.
 
@@ -44,7 +44,7 @@
 - `swapstay-ai` v61
 - `swapstay-luma-visitor` v20
 - `luma-crm-dashboard` v18
-- `rci-directory-sync` v4
+- `rci-directory-sync` v6
 - Cron CRM: `*/5 * * * *`
 - Cron RCI: `15 7 1 * *`
 
@@ -52,7 +52,7 @@
 - A migração de classificação automática foi aplicada e a primeira execução processou os 7 perfis existentes.
 - A reconciliação RCI buscou 12/12 páginas e importou 300 entradas.
 - A base final foi verificada sem grupos duplicados no catálogo brasileiro.
-- A publicação em Cloudflare Pages só deve ser considerada confirmada quando o workflow detectar o marcador `2026.12.27-swapstay-ops-v1` no site de produção e o smoke test passar.
+- A publicação em Cloudflare Pages só deve ser considerada confirmada quando o workflow detectar o marcador `2026.12.27-swapstay-ops-v3` no site de produção e o smoke test passar.
 
 ### Convites automáticos da Luma
 - Nova rotina `app_private.swapstay_luma_invite_batch`, agendada diariamente às 12:15 UTC (09:15 em Fortaleza).
@@ -61,3 +61,11 @@
 - Respeita horário silencioso, limite diário de notificações e intervalo mínimo de 14 dias por pessoa.
 - A Central de Preferências do perfil permite autorizar ou revogar convites. Não há disparo por e-mail ou WhatsApp nesta rotina.
 - O teste transacional confirmou a criação de uma notificação quando as condições são atendidas e fez rollback; nenhum convite de teste ficou gravado. Os usuários atuais que autorizaram apenas e-mail não recebem convites no app até habilitarem esse canal.
+
+
+## Estado final do diretório
+- A última sincronização de verificação buscou 12/12 páginas, importou 300 entradas, criou zero novos resorts e atualizou cinco registros de localização; a execução seguinte é idempotente para os 300 códigos.
+- Estado final: 342 resorts brasileiros no catálogo, 338 resorts vinculados à RCI, 309 códigos RCI distintos, 77 resorts Interval e cobertura de UF preenchida para todos os resorts RCI.
+- O diretório importado é o índice brasileiro da Mahindra powered by RCI; ele não comprova que todos os resorts existentes na rede global RCI estejam representados.
+- Não há disponibilidade, preço, inventário ou elegibilidade de intercâmbio confirmados pela importação.
+- Os dois consentimentos de marketing atuais permitem e-mail, não o canal in-app. Portanto, a rotina diária de convites está ativa, mas não dispara para essas contas até que habilitem explicitamente “Convites da Luma dentro do app”.
