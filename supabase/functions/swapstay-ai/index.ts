@@ -41,6 +41,8 @@ async function callOpenAIFallback(systemText: string, history: any[], maxTokens 
 }
 
 // Faster conversational model; 3.8 was repeatedly timing out or returning 503.
+const OWNER_EMAIL = "victormenezes.newstyle@gmail.com";
+const OWNER_USER_ID = "24304604-f770-40e4-83a8-f8c9b28cebfc";
 const MODEL = "gemini-3.5-flash-lite";
 const MODEL_FALLBACKS: string[] = ["gemini-3.1-flash-lite"];
 const ALLOWED_ORIGINS = new Set(["https://rent-share-preview2.pages.dev"]);
@@ -120,6 +122,9 @@ async function verifyUser(req: Request) {
   if (!response.ok) return null;
   const user = await response.json();
   return user?.id ? user : null;
+}
+function isProgrammingQuestion(message: string) {
+  return /\b(programa(?:cao|r)|programming|coding|software|codigo|code|script|javascript|typescript|python|react|html|css|sql|supabase|api|endpoint|edge function|debug(?:ging|ar)?|github|git|npm|node\.js|deploy|terminal|query|schema|migration|webhook|frontend|backend|prompt de sistema|source code|banco de dados)\b/i.test(normalizeSearch(message));
 }
 async function verifyOnboarding(req: Request, userId: string) {
   const authorization = req.headers.get("Authorization") ?? "";
@@ -516,10 +521,11 @@ Deno.serve(async (req: Request) => {
     const user = await verifyUser(req);
     if (!user) return json({ error: "Sua sessão expirou. Entre novamente para usar a SwapStay AI." }, 401, origin);
     // A conversa com a Luma faz parte do acesso básico da conta. CPF permanece exigido apenas nos fluxos transacionais que realmente precisam de verificação.
-    const creatorAdmin = user.id === "24304604-f770-40e4-83a8-f8c9b28cebfc"
+    const ownerEmailMatches = String(user.email || "").trim().toLowerCase() === OWNER_EMAIL;
+    const creatorAdmin = ownerEmailMatches && user.id === OWNER_USER_ID
       ? await adminRequest("luma_crm_admins?user_id=eq." + encodeURIComponent(user.id) + "&select=user_id&limit=1").catch(() => ({ data: [] }))
       : { data: [] };
-    const creatorMode = user.id === "24304604-f770-40e4-83a8-f8c9b28cebfc" && Array.isArray(creatorAdmin.data) && creatorAdmin.data.length === 1;
+    const creatorMode = ownerEmailMatches && user.id === OWNER_USER_ID && Array.isArray(creatorAdmin.data) && creatorAdmin.data.length === 1;
     const body = await req.json().catch(() => ({}));
     const action = body?.action === "history" ? "history" : "chat";
 
@@ -563,6 +569,16 @@ Deno.serve(async (req: Request) => {
       }),
     ]);
 
+    // Programming guidance is creator-only and enforced server-side before any model call.
+    if (isProgrammingQuestion(message) && !creatorMode) {
+      const answer = "Sou a Luma, sua companheira de viagens do SwapStay. Posso ajudar com destinos, hospedagens, ofertas cadastradas, trocas, aluguel e recursos da plataforma, mas orientações de programação ficam reservadas ao criador do SwapStay.";
+      await Promise.all([
+        adminRequest("swapstay_ai_messages", { method: "POST", body: JSON.stringify({ conversation_id: conversationId, user_id: user.id, role: "assistant", content: answer }) }),
+        adminRequest("swapstay_ai_conversations?id=eq." + encodeURIComponent(conversationId) + "&user_id=eq." + encodeURIComponent(user.id), { method: "PATCH", body: JSON.stringify({ updated_at: new Date().toISOString() }) }),
+      ]);
+      return json({ answer, conversation_id: conversationId, marketplace: { active_listings: [] }, web_research: { used: false, sources: [] }, availability: { mode: "continuity", provider: "scope_guard" }, relationship: { role: "community", category: "travel_scope_only" }, support_case: null, personalization: { consented: false, saved: false, revoked: false } }, 200, origin);
+    }
+
     // Skip marketplace REST fan-out for casual chat and general destination inspiration.
     const needsLiveData = /\b(anúncio|anuncios|anúncios|oferta|ofertas|disponível|disponíveis|disponibilidade|hospedagem|hospedagens|reserva|reservas|minha conta|minhas reservas|meus dados|meus anúncios|meus anuncios|semanas?|propriedade|propriedades|trocas?|intercâmbio|intercambio|aluguel|alugar|listing|booking|exchange|my account|my listing|my booking|available week|hotel|hotéis|hoteis|pousada|pousadas|resort|resorts|catálogo|catalogo|suporte|atendimento|chamado|protocolo|problema|erro|bug|reclamação|reclamacao|pós-venda|pos-venda|pagamento|reembolso|troca concluída|troca concluida)\b/i.test(message);
     const needsCommunityContext = /\b(club|clubs|comunidade|comunidades|feed|desafio|missão|missao|viajantes|conhecer pessoas|conversar com outros|praia|mar|litoral|frio|montanha|serra|aventura|natureza|trilha|cachoeira|cultura|cidade|museu|família|familia|criança|crianca|casal|romantica|romântica|sozinho|sozinha|solo|amigos|turma|terceira idade|pet|pets|animal|luxo|all inclusive|all-inclusive|economia|econômica|economico|barato|barata|trabalho remoto|nomade|nômade|vinho|gastronomia|carro|road trip|roadtrip|esporte|bem estar|bem-estar|feriado|curta temporada|multipropriedade|cota|troca|ajuda)\b/i.test(message);
@@ -588,11 +604,10 @@ Deno.serve(async (req: Request) => {
     }));
     const language = ["pt", "en", "es"].includes(body?.language) ? body.language : "pt";
     // Flash-Lite fast path: concise replies without deliberate reasoning delay.
-    const useWebSearch = shouldUseWebSearch(message) && !isContextualFollowUp(message, history);
-    const modelContext = useWebSearch
-      ? { creator_mode: enrichedContext.creator_mode, knowledge_base: knowledgeBase, admin_directives: directives.data || [] }
-      : enrichedContext;
-    const modelHistory = useWebSearch ? [{ role: "user", parts: [{ text: redactSensitiveText(message) }] }] : history;
+    // Luma does not browse the public web: she uses the continuous conversation, internal knowledge and current SwapStay records.
+    const useWebSearch = false;
+    const modelContext = enrichedContext;
+    const modelHistory = history;
     const generationBody = (model: string) => JSON.stringify({
       system_instruction: { parts: [{ text: systemPrompt(language, modelContext) }] },
       contents: modelHistory,
