@@ -1851,7 +1851,7 @@ async function community(){
  }
  if(user){try{await refreshMarket()}catch(marketError){console.warn('Marketplace indisponível temporariamente nos Clubs:',marketError)}}else{try{const publicMarket=await sb.rpc('swapstay_public_flash_swaps');if(publicMarket.error)throw publicMarket.error;market=publicMarket.data||[]}catch(marketError){console.warn('Ofertas públicas indisponíveis temporariamente nos Clubs:',marketError);market=[]}}
  const pr=await sb.from('posts').select('id,author_id,resort_id,club_id,hashtags,content,media_url,created_at,location,tagged_user_ids,profiles!posts_author_id_fkey(full_name,username,avatar_url)').order('created_at',{ascending:false}).limit(100);
- if(pr.error)throw new Error('Falha ao carregar publicações: '+pr.error.message);
+ if(pr.error)console.warn('Feed de publicações indisponível; carregando o restante da comunidade:',pr.error);
  const postIds=(pr.data||[]).map(p=>p.id);
  const relatedPostIds=postIds.length?postIds:['00000000-0000-0000-0000-000000000000'];
  const [lr,cr,fr,sr,ur,nr,mr,per,ev]=await Promise.all([
@@ -1869,7 +1869,7 @@ async function community(){
  const likes=lr.data||[],comments=cr.data||[],following=fr.data||[],stories=sr.data||[],suggestions=ur.data||[],postMedia=mr.data||[],unread=(nr.data||[]).length;
  const feedPreferences=per.data?.preferences||{},feedEvents=ev.data||[];
  const clubQuery=await sb.from('swapstay_clubs').select('id,slug,name,description,emoji,accent,sort_order').eq('is_active',true).order('sort_order');
- if(clubQuery.error)throw new Error('Não foi possível carregar os Clubs: '+clubQuery.error.message);
+ if(clubQuery.error)console.warn('Diretório de Clubs indisponível; o feed social continuará ativo:',clubQuery.error);
  const clubs=clubQuery.data||[];
  const [categoryQuery,categoryMapQuery]=await Promise.all([
   sb.from('swapstay_club_categories').select('id,slug,family,name,description,icon,sort_order').eq('is_active',true).order('sort_order'),
