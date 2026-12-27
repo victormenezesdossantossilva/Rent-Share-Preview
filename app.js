@@ -2825,14 +2825,27 @@ async function verification(){
  }catch(error){err(error)}
 }
 function openAuth(message){$('auth').classList.remove('hidden');if(message)authMsg(message)}function closeAuth(){$('auth').classList.add('hidden')}async function signOut(){try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith('swapstay:bookings:v1:'))localStorage.removeItem(key)}}catch(cacheError){}if(chatChannel){sb.removeChannel(chatChannel);chatChannel=null}if(requestChannel){sb.removeChannel(requestChannel);requestChannel=null}if(messageChannel){sb.removeChannel(messageChannel);messageChannel=null}if(notificationChannel){sb.removeChannel(notificationChannel);notificationChannel=null}if(socialChannel){sb.removeChannel(socialChannel);socialChannel=null}await sb.auth.signOut();user=null;profile=null;revealApp();$('auth').classList.add('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');await loadBase();await go('home');toast('Você saiu da conta.')}
-function openPushSettingsPanel(){
- const permission=('Notification' in window)?Notification.permission:'unsupported';
- const ua=navigator.userAgent||'';
- const browser=/Edg\//.test(ua)?'Edge':/Chrome\//.test(ua)?'Chrome':/Firefox\//.test(ua)?'Firefox':'seu navegador';
- const state=permission==='granted'?'Permissão concedida':permission==='denied'?'Permissão bloqueada pelo navegador':permission==='default'?'Permissão ainda não solicitada':'Recurso não suportado';
- const help=permission==='denied'?'Abra o ícone de controles do site ao lado do endereço, entre em Permissões e altere Notificações para Permitir. Em seguida, volte ao SwapStay e clique em Ativar.':'Se o navegador não mostrar a solicitação, abra as informações do site ao lado do endereço e confira a permissão Notificações.';
- modal('Configurações de notificações','<div class="notice"><b>Status atual: '+esc(state)+'</b><br>Navegador identificado: '+esc(browser)+'.</div><p>O SwapStay sempre abre este painel. A alteração da permissão é controlada pelo navegador e não pode ser forçada por um site.</p><p>'+esc(help)+'</p><div class="notice">No Chrome: Configurações → Privacidade e segurança → Configurações do site → Notificações. No Edge: Configurações → Cookies e permissões do site → Notificações.</div><button type="button" class="btn blue block" data-enablepush '+(permission==='denied'?'disabled':'')+'>Tentar ativar notificações neste dispositivo</button><button type="button" class="btn light block" data-close>Voltar ao SwapStay</button><p class="muted small" role="status" aria-live="polite">Se o navegador bloquear a solicitação, este painel permanece disponível com as instruções de recuperação.</p>');
+async function openPushSettingsPanel(){
+ if(!user){toast('Entre na sua conta para ativar as notificações.');return}
+ if(!('Notification' in window)){toast('Este navegador não oferece suporte a notificações push.');return}
+ let permission=Notification.permission;
+ if(permission==='denied'){
+  toast('As notificações estão bloqueadas no navegador. Altere a permissão deste site nas configurações do Chrome e tente novamente.');
+  return
+ }
+ if(permission==='default'){
+  permission=await requestNotificationPermissionSafely();
+ }
+ if(permission==='granted'){
+  try{await enablePushNotifications();toast('Notificações ativadas neste dispositivo.')}
+  catch(error){toast(error.message||'Não foi possível ativar as notificações neste dispositivo.')}
+  return
+ }
+ if(permission==='denied'){
+  toast('O navegador bloqueou as notificações. Libere a permissão deste site nas configurações do Chrome.');
+ }
 }
+
 document.addEventListener('click',e=>{
  const trigger=e.target?.closest?.('[data-open-push-settings]');
  if(!trigger)return;
