@@ -52,7 +52,7 @@
 - A migração de classificação automática foi aplicada e a primeira execução processou os 7 perfis existentes.
 - A reconciliação RCI buscou 12/12 páginas e importou 300 entradas.
 - A base final foi verificada sem grupos duplicados no catálogo brasileiro.
-- A publicação em Cloudflare Pages só deve ser considerada confirmada quando o workflow detectar o marcador `2026.12.27-swapstay-ops-v3` no site de produção e o smoke test passar.
+- A publicação em Cloudflare Pages só deve ser considerada confirmada quando o workflow detectar o marcador `2026.12.27-swapstay-ops-v4` no site de produção e o smoke test passar.
 
 ### Convites automáticos da Luma
 - Nova rotina `app_private.swapstay_luma_invite_batch`, agendada diariamente às 12:15 UTC (09:15 em Fortaleza).
