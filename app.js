@@ -1928,9 +1928,7 @@ async function renderClubsWorldMap(){
  if(!mapNode||!status||!list)return;
  const paintList=rows=>{list.innerHTML=rows.slice(0,18).map(p=>'<button type="button" data-map-destination="'+esc(p.city)+'">'+esc(p.city)+(p.state?' · '+esc(p.state):'')+'</button>').join('')};
  try{
-  status.textContent='Atualizando coordenadas verificadas dos destinos…';
-  const geo=await sb.functions.invoke('swapstay-geocode-destinations',{body:{}});
-  if(geo.error)console.warn('Geocodificação de destinos:',geo.error);
+  status.textContent='Carregando destinos com localização verificada…';
   let result=await sb.rpc('swapstay_public_destination_map');
   if(result.error)throw result.error;
   const grouped=new Map();
