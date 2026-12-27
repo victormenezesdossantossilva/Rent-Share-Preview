@@ -360,3 +360,40 @@ test('header inbox and notification actions use modern vector icons', async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('#bottom [data-mobile-more] svg.nav-icon')).toBeVisible();
 });
+
+
+test('capture mobile homepage CSS rule usage for safe stylesheet splitting', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await allowLocalSupabaseCors(page);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  await cdp.send('CSS.startRuleUsageTracking');
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(1800);
+  const { ruleUsage } = await cdp.send('CSS.stopRuleUsageTracking');
+  const { headers } = await cdp.send('CSS.getAllStyleSheets');
+  const unused = [];
+  for (const header of headers) {
+    const sheet = await cdp.send('CSS.getStyleSheetText', { styleSheetId: header.styleSheetId }).catch(() => null);
+    if (!sheet?.text) continue;
+    const rules = ruleUsage.filter(rule => rule.styleSheetId === header.styleSheetId && !rule.used);
+    for (const rule of rules) {
+      const snippet = sheet.text.slice(rule.startOffset, rule.endOffset).trim();
+      if (snippet) unused.push({ sourceURL: header.sourceURL || '', title: header.title || '', startOffset: rule.startOffset, endOffset: rule.endOffset, bytes: rule.endOffset - rule.startOffset, rule: snippet.slice(0, 1200) });
+    }
+  }
+  const fs = await import('node:fs/promises');
+  await fs.mkdir('artifacts', { recursive: true });
+  await fs.writeFile('artifacts/css-coverage-mobile.json', JSON.stringify({
+    viewport: { width: 390, height: 844 },
+    unusedRuleCount: unused.length,
+    unusedBytes: unused.reduce((sum, item) => sum + item.bytes, 0),
+    unusedRules: unused.sort((a, b) => b.bytes - a.bytes),
+  }, null, 2));
+  expect(unused.length).toBeGreaterThan(0);
+  await context.close();
+});
