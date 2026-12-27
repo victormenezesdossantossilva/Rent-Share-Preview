@@ -2199,5 +2199,28 @@ img{max-width:100%}
  // Não gravar no carregamento inicial: isso sobrescreveria a posição salva antes do boot restaurar a tela.
 })();
 </script>
+
+<style id="swapstay-clean-performance-v1">
+/* Clean UI: menos ruído, mais espaço e superfícies leves. */
+:root{--ss-space:16px;--ss-radius:16px;--ss-border:#edf0f5;--ss-muted:#778198}
+.card,.post-card,.stories-panel,.composer,.aside-card,.swap-club-card,.ss-vacation-club-card{border:1px solid var(--ss-border)!important;box-shadow:0 2px 12px rgba(20,35,65,.035)!important;border-radius:var(--ss-radius)!important}
+.post-card{padding:22px!important;margin:0 0 20px!important}
+.social-columns{gap:24px!important}
+.stories-panel,.composer,.aside-card{padding:20px!important;margin-bottom:18px!important}
+.posttext{font-size:15px!important;line-height:1.75!important;margin:18px 0!important;color:#26334b}
+.post-media{display:block;max-height:460px!important;border-radius:14px!important;margin:12px 0!important;object-fit:cover}
+.post-actions{gap:22px!important;padding-top:14px!important;margin-top:16px!important;border-color:#f0f2f6!important}
+.feed-reason{display:none!important}
+.social-topline{margin-bottom:24px!important}
+.swap-clubs-grid,.showcase-grid{gap:18px!important}
+.swap-club-card{padding:22px!important}
+.btn,.navbtn,.chip{box-shadow:none!important}
+.btn:hover{transform:translateY(-1px);box-shadow:0 3px 10px rgba(30,50,100,.08)!important}
+.toast{border:0!important;border-left:0!important;box-shadow:0 8px 24px rgba(7,23,53,.16)!important}
+img{background-color:#f1f3f7}
+@media(min-width:761px){.layout{gap:28px!important}.side{gap:7px!important}.navbtn{padding:11px 14px!important}.social-columns{grid-template-columns:minmax(0,1fr) 270px!important}}
+@media(max-width:760px){.post-card{padding:16px!important;margin-bottom:14px!important}.stories-panel,.composer{padding:15px!important}.swap-clubs-grid{gap:12px!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
