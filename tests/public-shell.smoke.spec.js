@@ -313,3 +313,12 @@ test('brand intro no longer blocks entry into the app', async ({ page }) => {
   await expect(page.locator('#main')).toBeVisible();
   await expect(page.locator('[data-page="help"]').first()).toBeEnabled();
 });
+
+
+test('primary navigation renders crisp vector icons', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  const icons = page.locator('.navbtn .nav-icon');
+  await expect(icons.first()).toBeVisible();
+  expect(await icons.count()).toBeGreaterThan(5);
+});
