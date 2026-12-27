@@ -2,7 +2,7 @@ import { withSupabase } from "npm:@supabase/server@1";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-luma-scheduler-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -33,6 +33,18 @@ export default {
     if (req.method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405, headers: cors });
     const admin = ctx.supabaseAdmin;
     if (!admin) return Response.json({ error: "admin_client_unavailable" }, { status: 500, headers: cors });
+
+    const schedulerToken = req.headers.get("x-luma-scheduler-token") || "";
+    if (schedulerToken.length < 32) {
+      return Response.json({ error: "unauthorized" }, { status: 401, headers: cors });
+    }
+    const { data: schedulerAuthorized, error: schedulerAuthError } = await admin.rpc(
+      "luma_verify_scheduler_token",
+      { p_token: schedulerToken }
+    );
+    if (schedulerAuthError || schedulerAuthorized !== true) {
+      return Response.json({ error: "unauthorized" }, { status: 401, headers: cors });
+    }
 
     try {
       const { data: resorts, error: listError } = await admin
