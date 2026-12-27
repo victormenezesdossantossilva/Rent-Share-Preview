@@ -2372,11 +2372,16 @@ img{max-width:100%}
   return el.matches('input,textarea,select');
  };
  function collect(){
-  const fields=[];
+  const fields=[],namePositions=new WeakMap(),nameCounts=new Map();
+  document.querySelectorAll('#main [name]').forEach(el=>{
+   const name=el.name||'';if(!name)return;
+   const index=nameCounts.get(name)||0;
+   namePositions.set(el,index);nameCounts.set(name,index+1);
+  });
   document.querySelectorAll('#main input,#main textarea,#main select').forEach(el=>{
-   if(!safeField(el))return;
    const name=el.name||'';
-   const nameIndex=name?Array.from(document.querySelectorAll('#main [name]')).filter(candidate=>candidate.name===name).indexOf(el):-1;
+   const nameIndex=name?(namePositions.get(el)??-1):-1;
+   if(!safeField(el))return;
    if(!el.id&&!name)return;
    const type=(el.type||'').toLowerCase();
    const value=(type==='checkbox'||type==='radio')?!!el.checked:el.multiple?Array.from(el.selectedOptions).map(option=>option.value):el.value;
