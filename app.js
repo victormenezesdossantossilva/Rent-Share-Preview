@@ -26,7 +26,7 @@ function showStartupRecovery(){
  main.innerHTML='<section class="card" role="alert"><h2>O SwapStay encontrou uma falha ao iniciar</h2><p class="muted">A página não foi apagada. Atualize para tentar novamente; se persistir, envie uma captura desta tela ao suporte.</p><button class="btn blue" onclick="location.reload()">Recarregar SwapStay</button></section>';
 }
 window.addEventListener('error',event=>{console.error('SwapStay runtime error',event.error||event.message);showStartupRecovery()});
-window.addEventListener('unhandledrejection',event=>{console.error('SwapStay async error',event.reason);showStartupRecovery()});
+window.addEventListener('unhandledrejection',event=>{console.error('SwapStay async error',event.reason);event.preventDefault();err(event.reason)});
 let appLanguage='pt',languageInitialized=false;
 const translations={
 en:{'Início':'Home','Painel':'Dashboard','Meu perfil':'My profile','Explorar':'Explore','Salvos':'Saved','Semanas':'Weeks','Viagens':'Trips','Avisos':'Notifications','Entrar / Criar conta':'Log in / Sign up','Sair':'Log out','Compartilhe a liberdade. Sinta-se em casa.':'Share the freedom. Feel at home.','DESCUBRA SUA PRÓXIMA ESTADIA':'DISCOVER YOUR NEXT STAY','Explore possibilidades.':'Explore possibilities.','Resorts para conhecer. Semanas para alugar. Experiências para trocar.':'Resorts to discover. Weeks to rent. Experiences to exchange.','Busque por resort, cidade ou destino...':'Search resorts, cities or destinations...','Pesquise pelo nome do empreendimento, cidade ou estado.':'Search by property, city or region.','Limpar':'Clear','Todas':'All','Aluguel':'Rental','Troca':'Exchange','Semanas para alugar ou trocar':'Weeks to rent or exchange','OPORTUNIDADES ENTRE VIAJANTES':'OPPORTUNITIES AMONG TRAVELLERS','Anúncios publicados por usuários':'Listings posted by users','Nenhuma oferta encontrada':'No listings found','Buscar viajantes...':'Search travellers...','Sugestões para seguir':'People to follow','Mensagens':'Messages','Ver todas':'View all','Minhas semanas':'My weeks','Minhas viagens':'My trips','Salvar':'Save','Cancelar':'Cancel','Publicar':'Publish','Editar perfil':'Edit profile','Criar publicação':'Create post','Compartilhar':'Share','Comentar':'Comment','Curtir':'Like','Seguir':'Follow','Deixar de seguir':'Unfollow','Solicitar troca':'Request exchange','Solicitar aluguel':'Request rental','Quero locar':'I want to rent','Quero trocar':'I want to exchange','Quero locar esta semana':'I want to rent this week','Quero trocar esta semana':'I want to exchange this week','Aceitar':'Accept','Recusar':'Decline','Enviar mensagem':'Send message','Notificações':'Notifications','Ver solicitação de troca':'View exchange request','Ver pedido de aluguel':'View rental request','Ativar notificações push':'Enable push notifications','Desativar push neste dispositivo':'Disable push on this device','E-mail':'Email','Senha':'Password','Nome completo':'Full name','Criar conta':'Create account','Entrar':'Log in','Esqueci minha senha':'Forgot password?','Carregando conteúdo…':'Loading content…','Não foi possível carregar esta tela.':'Could not load this page.','Recarregar':'Reload','Localização':'Location','Cidade':'City','Estado':'State / Region','País':'Country','Buscar lugares…':'Searching places…','Nenhum local encontrado. Tente incluir cidade ou estado.':'No places found. Try adding a city or region.','Não foi possível buscar agora. Você pode informar o local manualmente.':'Could not search right now. You can enter the location manually.'},
@@ -898,7 +898,40 @@ function startLoading(title,detail){loadingTasks++}
 function updateLoading(title,detail,percent){}
 function finishLoading(){loadingTasks=Math.max(0,loadingTasks-1)}
 async function uploadFileWithProgress(bucket,path,file){const ownTask=loadingTasks===0;if(ownTask)startLoading('Enviando arquivo…','Preparando transferência');try{const session=await sb.auth.getSession();const token=session.data.session?.access_token;if(!token)return {data:null,error:new Error('Sua sessão expirou. Entre novamente para enviar arquivos.')};return await new Promise(resolve=>{const xhr=new XMLHttpRequest(),url=SUPA_URL+'/storage/v1/object/'+bucket+'/'+path.split('/').map(encodeURIComponent).join('/');xhr.open('POST',url,true);xhr.setRequestHeader('apikey',SUPA_KEY);xhr.setRequestHeader('Authorization','Bearer '+token);xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');xhr.setRequestHeader('x-upsert','false');xhr.timeout=120000;xhr.upload.onprogress=e=>{if(e.lengthComputable)updateLoading('Enviando '+file.name,'Transferindo arquivo…',e.loaded/e.total*100)};xhr.onload=()=>{let body={};try{body=JSON.parse(xhr.responseText||'{}')}catch{}if(xhr.status>=200&&xhr.status<300){updateLoading('Arquivo enviado','Salvando publicação…',100);resolve({data:{path},error:null})}else resolve({data:null,error:new Error(body.message||body.error||'Falha no upload ('+xhr.status+'). Verifique as permissões do armazenamento.')})};xhr.onerror=()=>resolve({data:null,error:new Error('Falha de conexão durante o upload. Confira sua internet e tente novamente.')});xhr.ontimeout=()=>resolve({data:null,error:new Error('O upload demorou demais. Tente um arquivo menor.')});xhr.send(file)})}finally{if(ownTask)finishLoading()}}
-function err(e){console.error(e);toast(e&&e.message?e.message:'Ocorreu um erro. Tente novamente.')}
+function err(e){
+ console.error(e);
+ const raw=String(e&&e.message?e.message:e||'');
+ const known=[
+  ['cpf_registration_required','Cadastre seu CPF com segurança para continuar.'],
+  ['host_role_required','Ative o modo anfitrião no seu perfil para continuar.'],
+  ['week_already_listed','Esta semana já possui uma oferta ativa.'],
+  ['week_not_available','Esta semana não está disponível no momento.'],
+  ['week_already_booked','Esta semana já recebeu uma solicitação de reserva.'],
+  ['week_no_longer_available','Esta semana acabou de ser reservada. Atualize a página.'],
+  ['listing_unavailable','Esta oferta não está mais disponível.'],
+  ['booking_not_cancellable_after_confirmation','Reservas confirmadas precisam ser tratadas com o suporte.'],
+  ['booking_not_found','Não encontramos essa solicitação de aluguel.'],
+  ['request already answered','Esta solicitação já recebeu uma resposta.'],
+  ['request not found','Não encontramos essa solicitação de troca.'],
+  ['not_authorized','Você não tem permissão para realizar esta ação.'],
+  ['verification_already_pending','Você já tem uma solicitação de verificação aguardando análise.'],
+  ['verification_rate_limited','Você atingiu o limite de tentativas de verificação. Tente novamente mais tarde.'],
+  ['week_committed_cannot_reopen','Esta semana já está vinculada a uma transação concluída e não pode ser reaberta.'],
+  ['pending_requests_must_be_resolved_first','Resolva as solicitações pendentes antes de alterar a disponibilidade.']
+ ];
+ const match=known.find(([code])=>raw.toLowerCase().includes(code.toLowerCase()));
+ if(raw.includes('cpf_registration_required')){
+  toast('Cadastre seu CPF com segurança para continuar.');
+  void go('profile').then(()=>$('trustStart')?.click()).catch(navError=>console.error('CPF navigation',navError));
+  return;
+ }
+ if(raw.includes('host_role_required')){
+  toast('Ative o modo anfitrião no seu perfil para continuar.');
+  void go('profile').catch(navError=>console.error('Host activation navigation',navError));
+  return;
+ }
+ toast(match?match[1]:(raw||'Ocorreu um erro. Tente novamente.'));
+}
 const nativeAddEventListener=EventTarget.prototype.addEventListener;
 EventTarget.prototype.addEventListener=function(type,listener,options){if(type==='submit'&&this instanceof HTMLFormElement&&this.id!=='authform'&&this.id!=='sendform'&&typeof listener==='function'){const form=this;const wrapped=async function(event){if(form.dataset.busySubmit==='1'){event.preventDefault();return}form.dataset.busySubmit='1';const button=form.querySelector('button[type="submit"],button:not([type])');const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Processando…'}startLoading('Salvando informações…');try{return await listener.call(this,event)}finally{if(button){button.disabled=false;button.textContent=previous||'Enviar'}delete form.dataset.busySubmit;finishLoading()}};return nativeAddEventListener.call(this,type,wrapped,options)}return nativeAddEventListener.call(this,type,listener,options)}
 function head(t,s,extra){return '<div class="head"><div><h1>'+t+'</h1><div class="muted small">'+(s||'')+'</div></div>'+(extra||'')+'</div>'}
