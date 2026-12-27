@@ -289,7 +289,11 @@ test('iPhone Safari receives the Add to Home Screen installation guide', async (
   await page.close();
 });
 
-test('Luma shows a retry action when the visitor AI endpoint is temporarily unavailable', async ({ page }) => {
+test('Luma chat code is lazy-loaded on first use and still offers retry on API failure', async ({ page }) => {
+  const lumaModuleRequests = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/luma.js')) lumaModuleRequests.push(request.url());
+  });
   await page.route('**/functions/v1/swapstay-luma-visitor', route => route.fulfill({
     status: 503,
     contentType: 'application/json',
@@ -299,7 +303,10 @@ test('Luma shows a retry action when the visitor AI endpoint is temporarily unav
   await enterPublicApp(page);
   const launcher = page.locator('#swapAiLauncher');
   await expect(launcher).toBeVisible({ timeout: 15000 });
+  expect(lumaModuleRequests).toHaveLength(0);
   await launcher.click();
+  await expect(page.locator('#swapAiPanel')).toBeVisible({ timeout: 15000 });
+  expect(lumaModuleRequests).toHaveLength(1);
   await page.locator('#swapAiInput').fill('Oi, Luma');
   await page.locator('#swapAiComposer button[type="submit"]').click();
   await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible({ timeout: 15000 });
