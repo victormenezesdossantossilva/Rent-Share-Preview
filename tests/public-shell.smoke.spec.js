@@ -115,10 +115,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function enterPublicApp(page) {
-  const entry = page.locator('#enterBrandIntro');
-  if (await entry.isVisible().catch(() => false)) {
-    await entry.click();
-  }
   await page.waitForFunction(() => !document.querySelector('#app')?.classList.contains('hidden'), null, { timeout: 5000 });
 }
 
