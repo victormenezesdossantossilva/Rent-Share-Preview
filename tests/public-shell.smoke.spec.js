@@ -490,3 +490,22 @@ test('probe resized Tripadvisor image variants without changing production conte
   expect(results.length).toBe(variants.length);
   expect(proxyResults.length).toBe(proxyVariants.length);
 });
+
+
+test('loads translation dictionaries only when the visitor selects another language', async ({ page }) => {
+  const dictionaryRequests = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/translations.js')) dictionaryRequests.push(request.url());
+  });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await expect(page.locator('.sub')).toContainText('Compartilhe a liberdade');
+  expect(dictionaryRequests).toHaveLength(0);
+  const dictionaryResponse = page.waitForResponse(response => response.url().endsWith('/translations.js') && response.status() === 200);
+  await page.locator('[data-language="en"]').click();
+  await dictionaryResponse;
+  await expect(page.locator('.sub')).toContainText('Share the freedom');
+  await page.locator('[data-language="pt"]').click();
+  await expect(page.locator('.sub')).toContainText('Compartilhe a liberdade');
+  expect(dictionaryRequests).toHaveLength(1);
+});
