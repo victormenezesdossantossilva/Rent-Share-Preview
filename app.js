@@ -1886,7 +1886,8 @@ async function exchangeModal(id,prefillMessage='',matchRow=null){
   const meta=await sb.from('listings').select('date_flexibility_days').eq('id',id).maybeSingle();
   if(meta.error)throw meta.error;
   if(!meta.data)throw new Error('Esta oferta não está mais disponível.');
-  const flexibility=Number.isFinite(Number(meta.data.date_flexibility_days))?Number(meta.data.date_flexibility_days):7;
+  const flexibilityValue=meta.data.date_flexibility_days===null||meta.data.date_flexibility_days===undefined?7:Number(meta.data.date_flexibility_days);
+  const flexibility=Number.isFinite(flexibilityValue)?Math.max(0,Math.min(60,flexibilityValue)):7;
   const dayDifference=(a,b)=>Math.abs((new Date(a+'T00:00:00Z').getTime()-new Date(b+'T00:00:00Z').getTime())/86400000);
   const availableWeeks=weeks.filter(w=>w.status==='available');
   const compatibleWeeks=availableWeeks.filter(w=>
