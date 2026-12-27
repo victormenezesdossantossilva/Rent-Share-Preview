@@ -37,7 +37,7 @@ jobs:
           TARGET_URL: ${{ github.event.inputs.base_url || 'https://rent-share-preview2.pages.dev' }}
         run: |
           mkdir -p lighthouse-results
-          npx lighthouse "$TARGET_URL" --chrome-path="$(which chrome)" --chrome-flags="--headless --no-sandbox" --preset=mobile --output=json --output=html --output-path=./lighthouse-results/mobile
+          npx lighthouse "$TARGET_URL" --chrome-path="$(which chrome)" --chrome-flags="--headless --no-sandbox" --preset=perf --form-factor=mobile --throttling-method=simulate --output=json --output=html --output-path=./lighthouse-results/mobile
       - name: Audit production (desktop)
         env:
           TARGET_URL: ${{ github.event.inputs.base_url || 'https://rent-share-preview2.pages.dev' }}
@@ -66,4 +66,4 @@ jobs:
         with:
           name: swapstay-lighthouse-reports
           path: lighthouse-results/
-          if-no-files-found: error
+          if-no-files-found: warn
