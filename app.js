@@ -1487,8 +1487,10 @@ function resortCard(r){const photo=r.cover_url&&/^https:\/\//i.test(r.cover_url)
 
 async function socialSearch(){
  const q=String(searchText||'').trim(),term=q.replace(/^@/,'').trim();
- $('main').innerHTML='<section class="social-search-page"><div class="social-search-heading"><span class="home-overline">SWAPSTAY · COMUNIDADE</span><h1>Pesquisar</h1><p>Encontre pessoas, publicações, vídeos, fotos e lugares.</p></div><form id="socialSearchForm" class="social-search-box"><span>⌕</span><input id="socialSearchInput" class="input" value="'+esc(q)+'" placeholder="Buscar pessoas, @, hashtags, lugares..." autocomplete="off"><button class="btn blue" type="submit">Buscar</button></form><div class="social-search-categories"><span>Explore a comunidade</span><span>Perfis · Publicações · Vídeos · Fotos · Lugares</span></div><div id="socialSearchResults">'+(q?'<div class="empty-feed">Pesquisando…</div>':'<div class="empty-feed"><div class="empty-icon">⌕</div><h3>O que você quer descobrir?</h3><p>Digite um nome, @usuário, assunto, hashtag, cidade ou destino para encontrar conteúdo na comunidade.</p></div>')+'</div></section>';
+ $('main').innerHTML='<section class="social-search-page"><div class="social-search-heading"><span class="home-overline">SWAPSTAY · COMUNIDADE</span><h1>Pesquisar</h1><p>Encontre pessoas, publicações, vídeos, fotos e lugares.</p></div><form id="socialSearchForm" class="social-search-box"><span>⌕</span><input id="socialSearchInput" class="input" value="'+esc(q)+'" placeholder="Buscar pessoas, @, hashtags, lugares..." autocomplete="off"><button class="btn blue" type="submit">Buscar</button></form><div class="social-search-categories"><span>Explore a comunidade</span><span>Perfis · Grupos · Publicações · Vídeos · Fotos · Lugares</span></div><section class="ss-custom-groups-search"><div class="ss-custom-groups-head"><div><span class="home-overline">COMUNIDADES DE VIAJANTES</span><h2>Grupos para viver viagens juntos</h2><p>Descubra grupos públicos ou crie um espaço só seu.</p></div><button type="button" class="btn blue ss-soft-action" id="ssCreateGroup">＋ Criar grupo</button></div><div id="ssCustomGroupResults" class="ss-custom-group-grid"><div class="empty-feed">Carregando grupos…</div></div></section><div id="socialSearchResults">'+(q?'<div class="empty-feed">Pesquisando…</div>':'<div class="empty-feed"><div class="empty-icon">⌕</div><h3>O que você quer descobrir?</h3><p>Digite um nome, @usuário, assunto, hashtag, cidade ou destino para encontrar conteúdo na comunidade.</p></div>')+'</div></section>';
  const form=$('socialSearchForm'),input=$('socialSearchInput');form.addEventListener('submit',e=>{e.preventDefault();searchText=input.value.trim();socialSearch()});
+ $('ssCreateGroup')?.addEventListener('click',createCustomGroupModal);
+ loadCustomGroupSearch(term).catch(error=>{console.warn('Busca de grupos indisponível:',error);const box=$('ssCustomGroupResults');if(box)box.innerHTML='<p class="muted small">Não foi possível carregar os grupos agora.</p>'});
  if(!term)return;
  const pattern='%'+term.replace(/[%_]/g,'')+'%';
  try{
@@ -1509,6 +1511,127 @@ async function socialSearch(){
   $('socialSearchResults').innerHTML='<section class="social-result-section"><h2>Perfis <small>'+people.length+'</small></h2>'+(peopleHtml||'<p class="muted small">Nenhum perfil encontrado.</p>')+'</section><section class="social-result-section"><h2>Publicações, fotos e vídeos <small>'+postsFound.length+'</small></h2>'+(postsHtml||'<p class="muted small">Nenhuma publicação encontrada.</p>')+'</section><section class="social-result-section"><h2>Stories <small>'+storiesFound.length+'</small></h2>'+(storiesHtml||'<p class="muted small">Nenhum story encontrado com esse texto.</p>')+'</section><section class="social-result-section"><h2>Lugares e destinos <small>'+places.length+'</small></h2>'+(placesHtml||'<p class="muted small">Nenhum destino cadastrado encontrado.</p>')+(locs.length?'<div class="social-location-tags">'+locs.map(x=>'<span>⌖ '+esc(x)+'</span>').join('')+'</div>':'')+'</section>';
  }catch(e){console.error('social search',e);$('socialSearchResults').innerHTML='<div class="card"><b>Não foi possível concluir a pesquisa.</b><p class="muted">'+esc(e.message||'Tente novamente.')+'</p><button class="btn light" data-reload>Recarregar</button></div>'}
 }
+
+
+async function loadCustomGroupSearch(term=''){
+ const box=$('ssCustomGroupResults');if(!box)return;
+ const clean=String(term||'').replace(/[%_]/g,'').trim();
+ const pattern='%'+clean+'%';
+ const requests=clean?[
+  sb.from('swapstay_custom_groups').select('id,name,description,emoji,visibility,join_policy,creator_id,created_at').eq('visibility','public').ilike('name',pattern).order('created_at',{ascending:false}).limit(12),
+  sb.from('swapstay_custom_groups').select('id,name,description,emoji,visibility,join_policy,creator_id,created_at').eq('visibility','public').ilike('description',pattern).order('created_at',{ascending:false}).limit(12),
+  user?sb.from('swapstay_custom_groups').select('id,name,description,emoji,visibility,join_policy,creator_id,created_at').eq('creator_id',user.id).ilike('name',pattern).order('created_at',{ascending:false}).limit(8):Promise.resolve({data:[],error:null})
+ ]:[
+  sb.from('swapstay_custom_groups').select('id,name,description,emoji,visibility,join_policy,creator_id,created_at').eq('visibility','public').order('created_at',{ascending:false}).limit(12),
+  user?sb.from('swapstay_custom_groups').select('id,name,description,emoji,visibility,join_policy,creator_id,created_at').eq('creator_id',user.id).order('created_at',{ascending:false}).limit(8):Promise.resolve({data:[],error:null})
+ ];
+ const results=await Promise.all(requests);
+ for(const result of results)if(result.error)throw result.error;
+ const groups=[...new Map(results.flatMap(result=>result.data||[]).map(group=>[group.id,group])).values()].slice(0,18);
+ if(!groups.length){box.innerHTML='<div class="ss-custom-group-empty"><span>✦</span><b>'+(clean?'Nenhum grupo encontrado ainda.':'Sua próxima comunidade pode começar aqui.')+'</b><small>Crie um grupo público ou privado e convide seus viajantes.</small><button type="button" class="btn light ss-soft-action" id="ssCreateGroupEmpty">Criar meu grupo</button></div>';box.querySelector('#ssCreateGroupEmpty')?.addEventListener('click',createCustomGroupModal);return}
+ const ids=groups.map(group=>group.id);
+ const memberships=user?await sb.from('swapstay_custom_group_members').select('group_id,role,status').eq('user_id',user.id).in('group_id',ids):{data:[],error:null};
+ if(memberships.error)throw memberships.error;
+ const membershipById=new Map((memberships.data||[]).map(row=>[row.group_id,row]));
+ box.innerHTML=groups.map(group=>{
+  const membership=membershipById.get(group.id),isMember=membership?.status==='active',pending=membership?.status==='pending',isPrivate=group.visibility==='private';
+  const action=!user?'<button type="button" class="btn blue sm ss-soft-action" data-authopen>Entrar para participar</button>':
+   isMember?'<button type="button" class="btn light sm ss-soft-action" data-custom-group-open="'+group.id+'">Abrir grupo</button>':
+   pending?'<button type="button" class="btn light sm" disabled>Solicitação enviada</button>':
+   isPrivate?'<span class="ss-private-label">Convite privado</span>':
+   '<button type="button" class="btn blue sm ss-soft-action" data-custom-group-join="'+group.id+'">'+(group.join_policy==='approval'?'Solicitar entrada':'Entrar no grupo')+'</button>';
+  return '<article class="ss-custom-group-card"><div class="ss-custom-group-symbol">'+esc(group.emoji||'✈️')+'</div><div class="ss-custom-group-card-copy"><div class="ss-custom-group-card-title"><b>'+esc(group.name)+'</b><span>'+(isPrivate?'🔒 Privado':'🌎 Público')+'</span></div><p>'+esc(group.description||'Comunidade de viajantes do SwapStay.')+'</p><small>'+(group.join_policy==='approval'?'Entrada com aprovação':'Entrada livre')+'</small></div><div class="ss-custom-group-card-action">'+action+(isMember?'':'<button type="button" class="ss-link-button" data-custom-group-open="'+group.id+'">Conhecer ↗</button>')+'</div></article>';
+ }).join('');
+ box.querySelectorAll('[data-custom-group-join]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{await joinCustomGroup(button.dataset.customGroupJoin);await loadCustomGroupSearch(clean)}catch(error){button.disabled=false;err(error)}}));
+ box.querySelectorAll('[data-custom-group-open]').forEach(button=>button.addEventListener('click',()=>openCustomGroupRoom(button.dataset.customGroupOpen).catch(err)));
+}
+
+function createCustomGroupModal(){
+ if(!user){openAuth('Entre ou crie sua conta para criar seu próprio grupo.');return}
+ modal('Criar grupo no SwapStay','<form id="ssCustomGroupForm" class="ss-custom-group-form"><label class="label" for="ssGroupName">Nome do grupo</label><input class="input" id="ssGroupName" name="name" maxlength="60" minlength="3" required placeholder="Ex.: Viajantes do Nordeste"><label class="label" for="ssGroupDescription">Sobre o grupo</label><textarea class="input" id="ssGroupDescription" name="description" maxlength="500" rows="3" placeholder="Conte o que as pessoas vão compartilhar por aqui."></textarea><div class="formgrid"><div><label class="label" for="ssGroupEmoji">Ícone</label><select class="input" id="ssGroupEmoji" name="emoji"><option>✈️</option><option>🏖️</option><option>🏔️</option><option>🌴</option><option>👨‍👩‍👧‍👦</option><option>🍽️</option><option>🎒</option><option>🌎</option><option>🏨</option></select></div><div><label class="label" for="ssGroupVisibility">Privacidade</label><select class="input" id="ssGroupVisibility" name="visibility"><option value="public">Público</option><option value="private">Privado · somente convidados</option></select></div></div><label class="label" for="ssGroupJoinPolicy">Como as pessoas entram?</label><select class="input" id="ssGroupJoinPolicy" name="join_policy"><option value="open">Entrada livre</option><option value="approval">Precisa da minha aprovação</option></select><p class="ss-form-hint">Em grupos privados, somente você e as pessoas convidadas poderão encontrar e acessar o conteúdo.</p><div class="ss-custom-group-form-actions"><button type="button" class="btn light ss-soft-action" data-close>Cancelar</button><button type="submit" class="btn blue ss-soft-action" id="ssCreateGroupSubmit">Criar grupo</button></div></form>');
+ const form=$('modalroot').querySelector('#ssCustomGroupForm');
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();const button=form.querySelector('[type=submit]');if(button.disabled)return;
+  const data=new FormData(form),name=String(data.get('name')||'').trim(),description=String(data.get('description')||'').trim();
+  if(name.length<3){toast('Use pelo menos 3 caracteres no nome do grupo.');return}
+  button.disabled=true;button.textContent='Criando…';
+  let createdId=null;
+  try{
+   const created=await sb.from('swapstay_custom_groups').insert({creator_id:user.id,name,description,emoji:String(data.get('emoji')||'✈️'),visibility:String(data.get('visibility')||'public'),join_policy:String(data.get('join_policy')||'open')}).select('id').single();
+   if(created.error)throw created.error;createdId=created.data.id;
+   const owner=await sb.from('swapstay_custom_group_members').insert({group_id:createdId,user_id:user.id,role:'owner',status:'active'});
+   if(owner.error)throw owner.error;
+   closeModal();toast('Seu grupo foi criado. Agora convide seus viajantes!');
+   await loadCustomGroupSearch(String(searchText||'').trim());await openCustomGroupRoom(createdId);
+  }catch(error){
+   if(createdId){const rollback=await sb.from('swapstay_custom_groups').delete().eq('id',createdId);if(rollback.error)console.error('Falha ao desfazer grupo sem proprietário:',rollback.error)}
+   button.disabled=false;button.textContent='Criar grupo';err(error);
+  }
+ });
+}
+
+async function joinCustomGroup(groupId){
+ if(!user){openAuth('Entre para participar deste grupo.');return}
+ const groupResult=await sb.from('swapstay_custom_groups').select('id,visibility,join_policy').eq('id',groupId).maybeSingle();
+ if(groupResult.error)throw groupResult.error;if(!groupResult.data)throw new Error('Este grupo não está disponível.');
+ const group=groupResult.data;if(group.visibility==='private')throw new Error('Este grupo aceita somente convites.');
+ const status=group.join_policy==='approval'?'pending':'active';
+ const joined=await sb.from('swapstay_custom_group_members').insert({group_id:groupId,user_id:user.id,role:'member',status});
+ if(joined.error&&joined.error.code!=='23505')throw joined.error;
+ toast(status==='active'?'Você entrou no grupo!':'Sua solicitação foi enviada ao administrador.');
+ if(status==='active')await openCustomGroupRoom(groupId);
+}
+
+async function openCustomGroupRoom(groupId){
+ const groupResult=await sb.from('swapstay_custom_groups').select('id,name,description,emoji,visibility,join_policy,creator_id,created_at').eq('id',groupId).maybeSingle();
+ if(groupResult.error)throw groupResult.error;if(!groupResult.data){toast('Este grupo não está disponível para sua conta.');return}
+ const group=groupResult.data;
+ const membershipResult=user?await sb.from('swapstay_custom_group_members').select('role,status').eq('group_id',groupId).eq('user_id',user.id).maybeSingle():{data:null,error:null};
+ if(membershipResult.error)throw membershipResult.error;
+ const membership=membershipResult.data,isMember=membership?.status==='active',isAdmin=isMember&&['owner','admin'].includes(membership.role);
+ const [postResult,memberResult]=await Promise.all([
+  sb.from('swapstay_custom_group_posts').select('id,group_id,author_id,content,created_at').eq('group_id',groupId).order('created_at',{ascending:false}).limit(40),
+  isMember?sb.from('swapstay_custom_group_members').select('user_id,role,status,joined_at').eq('group_id',groupId).order('joined_at',{ascending:true}).limit(100):Promise.resolve({data:[],error:null})
+ ]);
+ if(postResult.error)throw postResult.error;if(memberResult.error)throw memberResult.error;
+ const postRows=postResult.data||[],memberRows=memberResult.data||[],postIds=postRows.map(row=>row.id);
+ const [commentsResult,reactionsResult]=postIds.length?await Promise.all([
+  sb.from('swapstay_custom_group_comments').select('id,post_id,author_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:true}),
+  sb.from('swapstay_custom_group_reactions').select('post_id,user_id,reaction').in('post_id',postIds)
+ ]):[{data:[],error:null},{data:[],error:null}];
+ if(commentsResult.error)throw commentsResult.error;if(reactionsResult.error)throw reactionsResult.error;
+ const comments=commentsResult.data||[],reactions=reactionsResult.data||[];
+ const profileIds=[...new Set([...postRows.map(row=>row.author_id),...comments.map(row=>row.author_id),...memberRows.map(row=>row.user_id),group.creator_id].filter(Boolean))];
+ const profilesResult=profileIds.length?await sb.from('profiles').select('id,full_name,username,avatar_url,is_verified').in('id',profileIds):{data:[],error:null};
+ if(profilesResult.error)throw profilesResult.error;
+ const profileById=new Map((profilesResult.data||[]).map(row=>[row.id,row]));
+ const myLikes=new Set(reactions.filter(row=>row.user_id===user?.id&&row.reaction==='like').map(row=>row.post_id));
+ const memberMarkup=memberRows.map(row=>{const person=profileById.get(row.user_id)||{},isSelf=row.user_id===user?.id;return '<div class="ss-group-member"><span class="ss-group-avatar">'+(person.avatar_url?'<img src="'+esc(person.avatar_url)+'" alt="">':esc((person.full_name||'V')[0]))+'</span><span><b>'+esc(person.full_name||'Viajante')+'</b><small>@'+esc(person.username||'viajante')+' · '+esc(row.role==='owner'?'Criador':row.role==='admin'?'Administrador':'Membro')+'</small></span>'+(isAdmin&&!isSelf&&row.role!=='owner'?'<button type="button" class="ss-link-button" data-group-remove="'+row.user_id+'">Remover</button>':'')+'</div>'}).join('');
+ const pendingMarkup=isAdmin?memberRows.filter(row=>row.status==='pending').map(row=>{const person=profileById.get(row.user_id)||{};return '<div class="ss-group-member"><span class="ss-group-avatar">'+esc((person.full_name||'V')[0])+'</span><span><b>'+esc(person.full_name||'Viajante')+'</b><small>Solicitou entrada</small></span><button type="button" class="btn blue sm ss-soft-action" data-group-approve="'+row.user_id+'">Aprovar</button></div>'}).join(''):'';
+ const postsMarkup=postRows.map(post=>{
+  const author=profileById.get(post.author_id)||{},postComments=comments.filter(row=>row.post_id===post.id),likes=reactions.filter(row=>row.post_id===post.id&&row.reaction==='like').length;
+  return '<article class="ss-group-post"><div class="ss-group-post-head"><span class="ss-group-avatar">'+(author.avatar_url?'<img src="'+esc(author.avatar_url)+'" alt="">':esc((author.full_name||'V')[0]))+'</span><span><b>'+esc(author.full_name||'Viajante')+'</b><small>@'+esc(author.username||'viajante')+' · '+date(post.created_at)+'</small></span></div><p>'+esc(post.content)+'</p><div class="ss-group-post-actions"><button type="button" class="ss-link-button '+(myLikes.has(post.id)?'active':'')+'" data-group-like="'+post.id+'">'+(myLikes.has(post.id)?'♥ Curtido':'♡ Curtir')+' · '+likes+'</button><span>'+postComments.length+' comentários</span></div><div class="ss-group-comments">'+postComments.map(comment=>{const person=profileById.get(comment.author_id)||{};return '<div><b>'+esc(person.full_name||'Viajante')+'</b><span>'+esc(comment.content)+'</span></div>'}).join('')+'</div>'+(isMember?'<form class="ss-group-comment-form" data-group-comment="'+post.id+'"><input class="input" name="content" maxlength="2000" placeholder="Escreva um comentário…" required><button class="btn light sm ss-soft-action" type="submit">Enviar</button></form>':'')+'</article>';
+ }).join('');
+ const owner=profileById.get(group.creator_id)||{};
+ const roomBody='<div class="ss-group-room"><header class="ss-group-room-hero"><span class="ss-group-room-emoji">'+esc(group.emoji||'✈️')+'</span><div><span class="home-overline">'+(group.visibility==='private'?'GRUPO PRIVADO':'COMUNIDADE DE VIAJANTES')+'</span><h2>'+esc(group.name)+'</h2><p>'+esc(group.description||'Um espaço para compartilhar experiências de viagem.')+'</p><small>Criado por '+esc(owner.full_name||'Viajante')+' · '+memberRows.filter(row=>row.status==='active').length+' membros'+(group.join_policy==='approval'?' · entrada com aprovação':'')+'</small></div></header>'+
+ (!isMember?'<div class="ss-group-locked-note">'+(membership?.status==='pending'?'Sua solicitação está aguardando aprovação.':group.visibility==='private'?'Este grupo é privado. Peça ao criador um convite.':'Entre no grupo para publicar, comentar e ver os membros.')+'</div>':'')+
+ (isMember?'<div class="ss-group-room-tabs"><span>✦ Mural</span><span>♙ '+memberRows.filter(row=>row.status==='active').length+' membros</span><span>◎ Comunidade</span></div><form id="ssGroupPostForm" class="ss-group-composer"><textarea class="input" name="content" maxlength="5000" rows="3" required placeholder="Compartilhe uma dica, foto ou história com o grupo…"></textarea><div><small>Publicação em texto · até 5.000 caracteres</small><button class="btn blue ss-soft-action" type="submit">Publicar</button></div></form>':'')+
+ '<section class="ss-group-room-content"><div class="ss-group-feed">'+(postsMarkup||'<div class="ss-custom-group-empty"><span>✈️</span><b>O mural está começando agora.</b><small>Seja a primeira pessoa a compartilhar uma história de viagem.</small></div>')+'</div><aside class="ss-group-sidebar">'+(isMember?'<section class="ss-group-side-card"><h3>Viajantes do grupo</h3>'+memberMarkup+'</section>':'')+(isAdmin?'<section class="ss-group-side-card"><h3>Solicitações pendentes</h3>'+(pendingMarkup||'<small>Nenhuma solicitação aguardando.</small>')+'</section><section class="ss-group-side-card"><h3>Convidar viajantes</h3><form id="ssGroupInviteSearch"><input class="input" name="query" placeholder="Buscar por nome ou @usuário" required><button class="btn light sm ss-soft-action" type="submit">Buscar pessoas</button></form><div id="ssGroupInviteResults"></div></section>':'')+'</aside></div>'+
+ (isMember?'<div class="ss-group-room-footer"><button type="button" class="btn light ss-soft-action" id="ssGroupLeave">Sair do grupo</button>'+(membership.role==='owner'?'<button type="button" class="ss-link-button danger" id="ssGroupDelete">Excluir grupo</button>':'')+'</div>':'')+
+ (!isMember&&group.visibility==='public'?'<div class="ss-group-room-footer"><button type="button" class="btn blue ss-soft-action" id="ssGroupJoin">'+(group.join_policy==='approval'?'Solicitar entrada':'Entrar no grupo')+'</button></div>':'')+'</div>';
+ modal('Grupo · '+group.name,roomBody);
+ const root=$('modalroot'),dialog=root.querySelector('.modal');dialog?.classList.add('ss-custom-group-modal');
+ root.querySelector('#ssGroupPostForm')?.addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type=submit]'),content=String(new FormData(form).get('content')||'').trim();if(!content)return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_posts').insert({group_id:groupId,author_id:user.id,content});if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}});
+ root.querySelectorAll('[data-group-comment]').forEach(form=>form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('button'),content=String(new FormData(form).get('content')||'').trim();if(!content)return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_comments').insert({post_id:form.dataset.groupComment,author_id:user.id,content});if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
+ root.querySelectorAll('[data-group-like]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{const postId=button.dataset.groupLike;if(myLikes.has(postId)){const result=await sb.from('swapstay_custom_group_reactions').delete().eq('post_id',postId).eq('user_id',user.id).eq('reaction','like');if(result.error)throw result.error}else{const result=await sb.from('swapstay_custom_group_reactions').insert({post_id:postId,user_id:user.id,reaction:'like'});if(result.error&&result.error.code!=='23505')throw result.error}await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
+ root.querySelector('#ssGroupInviteSearch')?.addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,q=String(new FormData(form).get('query')||'').replace(/^@/,'').replace(/[%_]/g,'').trim(),target=root.querySelector('#ssGroupInviteResults');if(q.length<2){target.innerHTML='<small>Digite pelo menos 2 caracteres.</small>';return}target.textContent='Buscando…';try{const [byName,byHandle]=await Promise.all([sb.from('profiles').select('id,full_name,username,avatar_url').ilike('full_name','%'+q+'%').neq('id',user.id).limit(8),sb.from('profiles').select('id,full_name,username,avatar_url').ilike('username','%'+q+'%').neq('id',user.id).limit(8)]);if(byName.error)throw byName.error;if(byHandle.error)throw byHandle.error;const people=[...new Map([...(byName.data||[]),...(byHandle.data||[])].map(person=>[person.id,person])).values()];target.innerHTML=people.length?people.map(person=>'<div class="ss-group-invite-person"><span class="ss-group-avatar">'+(person.avatar_url?'<img src="'+esc(person.avatar_url)+'" alt="">':esc((person.full_name||'V')[0]))+'</span><span><b>'+esc(person.full_name||'Viajante')+'</b><small>@'+esc(person.username||'viajante')+'</small></span><button type="button" class="btn light sm ss-soft-action" data-group-invite="'+person.id+'">Adicionar</button></div>').join(''):'<small>Nenhuma pessoa encontrada.</small>';target.querySelectorAll('[data-group-invite]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{const added=await sb.from('swapstay_custom_group_members').insert({group_id:groupId,user_id:button.dataset.groupInvite,role:'member',status:'active',invited_by:user.id});if(added.error&&added.error.code!=='23505')throw added.error;toast('Viajante adicionado ao grupo.');await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}))}catch(error){target.textContent='Não foi possível buscar pessoas.';err(error)}});
+ root.querySelectorAll('[data-group-approve]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{const result=await sb.from('swapstay_custom_group_members').update({status:'active'}).eq('group_id',groupId).eq('user_id',button.dataset.groupApprove);if(result.error)throw result.error;toast('Entrada aprovada.');await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
+ root.querySelectorAll('[data-group-remove]').forEach(button=>button.addEventListener('click',async()=>{if(!confirm('Remover esta pessoa do grupo?'))return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_members').delete().eq('group_id',groupId).eq('user_id',button.dataset.groupRemove);if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
+ root.querySelector('#ssGroupJoin')?.addEventListener('click',async button=>{const el=button.currentTarget||button;el.disabled=true;try{await joinCustomGroup(groupId);await openCustomGroupRoom(groupId)}catch(error){el.disabled=false;err(error)}});
+ root.querySelector('#ssGroupLeave')?.addEventListener('click',async()=>{if(!confirm('Deseja sair deste grupo?'))return;const result=await sb.from('swapstay_custom_group_members').delete().eq('group_id',groupId).eq('user_id',user.id);if(result.error){err(result.error);return}closeModal();toast('Você saiu do grupo.')});
+ root.querySelector('#ssGroupDelete')?.addEventListener('click',async()=>{if(!confirm('Excluir este grupo e todo o conteúdo dele? Esta ação não pode ser desfeita.'))return;const result=await sb.from('swapstay_custom_groups').delete().eq('id',groupId);if(result.error){err(result.error);return}closeModal();toast('Grupo excluído.');loadCustomGroupSearch(String(searchText||''))});
+}
+
 
 async function hostPropertyDetails(id){
  const result=await sb.from('host_properties').select('id,owner_id,property_type,title,description,address,city,state,country,latitude,longitude,photo_urls').eq('id',id).eq('publication_status','published').maybeSingle();
