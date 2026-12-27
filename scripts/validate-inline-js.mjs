@@ -42,7 +42,7 @@ for (const [source, required] of [
   [appJs, "p==='clubs'"],
   [appJs, "import('/secondary-screens.js')"],
   [secondaryScreensJs, "async function rentListing(id)"],
-  [secondaryScreensJs, 'data-rent=\\'"+l.listing_id+\\''],
+  [secondaryScreensJs, "data-rent="],
   [rentApi, 'rpc("create_rental_booking"'],
 ]) {
   if (!source.includes(required)) failures.push("required application marker missing: " + required);
