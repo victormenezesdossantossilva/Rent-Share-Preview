@@ -20,8 +20,8 @@ create or replace function public.swapstay_crm_classification_records(
 )
 returns jsonb
 language sql
-security invoker
-set search_path = public, auth, extensions
+security definer
+set search_path = pg_catalog, public, auth, extensions
 as $function$
 with params as (
  select lower(trim(coalesce(p_search,''))) as q,
