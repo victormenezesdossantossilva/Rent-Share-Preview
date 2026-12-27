@@ -34,7 +34,6 @@ for (const [source, required] of [
   [html, 'id="main"'],
   [appJs, "async function go(p)"],
   [appJs, "p==='clubs'"],
-  [appJs, "async function go(p)"],
   [appJs, "import('/luma.js')"],
   [appJs, "import('/secondary-screens.js')"],
   [lumaJs, "export function initLuma(runtime)"],
@@ -44,6 +43,9 @@ for (const [source, required] of [
   [rentApi, 'rpc("create_rental_booking"'],
 ]) {
   if (!source.includes(required)) failures.push("required application marker missing: " + required);
+}
+if (appJs.length > 400_000) {
+  failures.push("initial app.js exceeds the 400 KB lazy-loading budget: " + appJs.length + " bytes");
 }
 if (appJs.includes("data-interest-rent=")) {
   failures.push("rental CTA must create a booking request, not only send a chat message");
