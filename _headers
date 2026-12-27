@@ -3,3 +3,36 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Content-Security-Policy: frame-ancestors 'self'
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/index.html
+  Cache-Control: no-cache, must-revalidate
+
+/app.js
+  Cache-Control: no-cache, must-revalidate
+
+/secondary-screens.js
+  Cache-Control: no-cache, must-revalidate
+
+/brand-wordmark.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/icon-192.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/icon-512.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/icon-maskable.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/icon.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/apple-touch-icon.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/assets/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
