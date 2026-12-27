@@ -22,7 +22,7 @@ function showStartupRecovery(){
  if(!main)return;
  const visible=(main.textContent||'').trim();
  if(visible&&!visible.includes('Carregando conteúdo'))return;
- if(app)app.classList.remove('hidden');
+ revealApp();
  main.innerHTML='<section class="card" role="alert"><h2>O SwapStay encontrou uma falha ao iniciar</h2><p class="muted">A página não foi apagada. Atualize para tentar novamente; se persistir, envie uma captura desta tela ao suporte.</p><button class="btn blue" onclick="location.reload()">Recarregar SwapStay</button></section>';
 }
 window.addEventListener('error',event=>{console.error('SwapStay runtime error',event.error||event.message);showStartupRecovery()});
