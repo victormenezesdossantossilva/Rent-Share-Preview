@@ -1352,7 +1352,7 @@ function pickBrazilRegionalResorts(rows){
   const rowVerified=!!row.details_verified_at,currentVerified=!!current.details_verified_at;
   if(rowRank<currentRank||rowRank===currentRank&&(rowVerified&&!currentVerified||rowVerified===currentVerified&&Number(row.rating||0)>Number(current.rating||0)))chosen[index]=row;
  }
- return chosen.map((item,index)=>item?{...item,featured_region:regions[index].name}:null).filter(Boolean);
+ const used=new Set();return chosen.map((item,index)=>{if(!item||used.has(item.id))return null;used.add(item.id);return {...item,featured_region:regions[index].name}}).filter(Boolean);
 }
 async function home(){
  if(user){try{await refreshMarket()}catch(error){console.warn('Marketplace indisponível ao montar a página inicial; mantendo dados já carregados:',error)}}
