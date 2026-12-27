@@ -1829,7 +1829,7 @@ else if(callbackParams.get('access_token')||callbackParams.get('type')==='signup
 sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const sharedPost=new URLSearchParams(location.search).get('post');if(sharedPost){await go('community');setTimeout(()=>document.getElementById('post-'+sharedPost)?.scrollIntoView({behavior:'smooth',block:'center'}),180)}}).catch(err);if(r.error){authMsg(r.error.message);start();return}start()}).catch(err);
 
 
-const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';aiLaunch.innerHTML='<img src="assets/luma/luma-curious.webp" width="152" height="258" loading="eager" decoding="async" fetchpriority="low" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
+const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';aiLaunch.innerHTML='<img src="assets/luma/luma-curious.webp?v=20261227" width="152" height="258" loading="eager" decoding="async" fetchpriority="low" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
 aiLaunch.setAttribute('aria-label','Abrir conversa com a Luma');
 aiLaunch.setAttribute('title','Conversar com a Luma');
 
