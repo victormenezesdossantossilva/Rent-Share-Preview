@@ -1,0 +1,1 @@
+grant select on public.host_properties to anon, authenticated; grant insert,update,delete on public.host_properties to authenticated;
