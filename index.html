@@ -1286,8 +1286,10 @@ button:disabled{cursor:not-allowed!important}
 
 <style id="swapstay-mobile-full-navigation-v2">
 html.ss-menu-open,body.ss-menu-open{overflow:hidden!important;overscroll-behavior:none!important}
-body.ss-menu-open{position:fixed!important;touch-action:none!important}
-.ss-mobile-menu-backdrop{touch-action:none!important;overscroll-behavior:none!important}
+body.ss-menu-open{position:fixed!important;touch-action:pan-y!important}
+.ss-mobile-menu-backdrop{touch-action:pan-y!important;overscroll-behavior:contain!important}
+.ss-mobile-menu-modal{touch-action:pan-y!important}
+.ss-mobile-menu-icon .nav-icon{display:block;width:22px;height:22px}
 .ss-mobile-menu-modal{display:flex;flex-direction:column;min-height:0;overflow:hidden!important}
 .ss-mobile-menu-modal .modalhead{flex:none;align-items:center;padding-bottom:3px}
 .ss-mobile-menu-modal .modalhead h2{font-size:21px;letter-spacing:-.45px;color:#102746}
