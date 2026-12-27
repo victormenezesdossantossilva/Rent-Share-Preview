@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const rentApi = readFileSync(new URL("../supabase/functions/rent-share-api/index.ts", import.meta.url), "utf8");
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 let checked = 0;
 const failures = [];
@@ -26,8 +27,19 @@ try {
   failures.push("external app.js: " + (error instanceof Error ? error.message : String(error)));
 }
 
-for (const [source, required] of [[html, 'id="app"'], [html, 'id="main"'], [appJs, "async function go(p)"], [appJs, "p==='clubs'"]]) {
+for (const [source, required] of [
+  [html, 'id="app"'],
+  [html, 'id="main"'],
+  [appJs, "async function go(p)"],
+  [appJs, "p==='clubs'"],
+  [appJs, "async function rentListing(id)"],
+  [appJs, 'data-rent="\'+l.listing_id+\''],
+  [rentApi, 'rpc("create_rental_booking"'],
+]) {
   if (!source.includes(required)) failures.push("required application marker missing: " + required);
+}
+if (appJs.includes("data-interest-rent=")) {
+  failures.push("rental CTA must create a booking request, not only send a chat message");
 }
 
 if (failures.length) {
@@ -36,4 +48,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log("SwapStay validation passed: " + checked + " inline scripts parsed; app shell and Clubs route markers found.");
+console.log("SwapStay validation passed: " + checked + " inline scripts parsed; app shell, Clubs route and real rental booking contract found.");
