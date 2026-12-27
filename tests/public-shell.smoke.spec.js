@@ -331,7 +331,7 @@ test('Supabase CDN failures show a retry screen instead of a blank app', async (
 test('served shell advertises the final operations release', async ({ request }) => {
   const response = await request.get(baseURL);
   expect(response.ok()).toBeTruthy();
-  expect(await response.text()).toContain('2026.12.27-swapstay-ops-v6');
+  expect(await response.text()).toContain('2026.12.27-social-groups-v1');
 });
 
  
