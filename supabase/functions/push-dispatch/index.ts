@@ -19,6 +19,19 @@ const admin = createClient(
 const APP_URL = "https://rent-share-preview2.pages.dev";
 const MAX_DEVICE_ATTEMPTS = 6;
 const RETRY_SECONDS = [30, 120, 600, 1800, 7200, 28800];
+const allowedPushHosts = new Set([
+  "fcm.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "push.services.mozilla.com",
+  "web.push.apple.com",
+]);
+function isAllowedPushEndpoint(parsed: URL): boolean {
+  return parsed.protocol === "https:" &&
+    parsed.port === "" &&
+    !parsed.username &&
+    !parsed.password &&
+    allowedPushHosts.has(parsed.hostname.toLowerCase());
+}
 
 const titles: Record<string, string> = {
   message: "Nova mensagem",
@@ -36,6 +49,10 @@ const titles: Record<string, string> = {
   verification_status: "Atualização da verificação",
   new_post: "Nova publicação",
   listing_match: "Encontramos uma oferta para você",
+  group_invite: "Convite para grupo",
+  group_join_request: "Pedido para entrar em grupo",
+  group_join_approved: "Entrada no grupo aprovada",
+  group_removed: "Atualização de grupo",
 };
 
 type Preferences = {
@@ -269,6 +286,27 @@ async function processNotification(notificationId: string, queueMessageId: numbe
       const { error: upsertError } = await admin.from("push_delivery_attempts")
         .upsert(attemptRow, { onConflict: "notification_id,subscription_id" });
       if (upsertError) throw upsertError;
+
+      let parsedEndpoint: URL | null = null;
+      try { parsedEndpoint = new URL(sub.endpoint); } catch { /* invalid stored endpoint */ }
+      if (!parsedEndpoint || !isAllowedPushEndpoint(parsedEndpoint)) {
+        await admin.from("push_subscriptions").delete().eq("id", sub.id);
+        await admin.from("push_delivery_attempts").update({
+          status: "invalid_subscription",
+          error_code: "untrusted_push_endpoint",
+          error_message: "Push endpoint host is not allowlisted.",
+          updated_at: new Date().toISOString(),
+        }).eq("notification_id", notificationId).eq("subscription_id", sub.id);
+        if (sub.device_id) {
+          await admin.from("push_device_states").update({
+            registration_state: "unregistered",
+            last_error_code: "untrusted_push_endpoint",
+            updated_at: new Date().toISOString(),
+          }).eq("user_id", notification.user_id).eq("device_id", sub.device_id);
+        }
+        await recordPushEvent(notificationId, notification.user_id, sub.id, "invalid_token", { code: "untrusted_push_endpoint" });
+        continue;
+      }
 
       try {
         const response: any = await webpush.sendNotification({
