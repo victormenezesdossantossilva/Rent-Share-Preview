@@ -11,6 +11,11 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'app.js'
+      - 'sw.js'
+      - 'luma-crm.html'
+      - 'luma-intelligence.html'
+      - 'manifest.webmanifest'
       - 'tests/**'
       - '.github/workflows/browser-smoke.yml'
 
