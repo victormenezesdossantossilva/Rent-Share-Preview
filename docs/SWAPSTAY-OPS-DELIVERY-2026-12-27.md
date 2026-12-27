@@ -43,7 +43,7 @@
 ## Serviços implantados no Supabase
 - `swapstay-ai` v62
 - `swapstay-luma-visitor` v21
-- `luma-crm-dashboard` v18
+- `luma-crm-dashboard` v20
 - `rci-directory-sync` v6
 - Cron CRM: `*/5 * * * *`
 - Cron RCI: `15 7 1 * *`
@@ -69,3 +69,9 @@
 - O diretório importado é o índice brasileiro da Mahindra powered by RCI; ele não comprova que todos os resorts existentes na rede global RCI estejam representados.
 - Não há disponibilidade, preço, inventário ou elegibilidade de intercâmbio confirmados pela importação.
 - Os dois consentimentos de marketing atuais permitem e-mail, não o canal in-app. Portanto, a rotina diária de convites está ativa, mas não dispara para essas contas até que habilitem explicitamente “Convites da Luma dentro do app”.
+
+### CRM preparado para crescer
+- A busca da carteira agora é executada no servidor, não apenas nos 50 registros visíveis na página.
+- Pesquisa por nome, @usuário, e-mail exato, segmento e intenção; paginação de 50 por página e limite técnico de 100.
+- Índices trigram em nome e username, índices de segmento/intenção e índice de ordenação por classificação recente.
+- A busca de e-mail é restrita ao endpoint administrativo; os endereços não são enviados à Luma para classificação.
