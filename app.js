@@ -1820,7 +1820,7 @@ async function findExchangeMatches(listingId){
   const rows=result.data||[];
   const html=rows.length?'<div class="match-results">'+rows.map(row=>'<article class="match-result-card"><div class="match-result-score"><b>'+Number(row.compatibility_score||0)+'</b><small>compatibilidade</small></div><div class="match-result-info"><h3>'+esc(row.title||row.resort_name)+'</h3><p>'+esc([row.resort_name,row.city,row.state].filter(Boolean).join(' · '))+'</p><small>'+date(row.start_date)+' – '+date(row.end_date)+'</small><ul>'+((row.match_reasons||[]).map(reason=>'<li>'+esc(reason)+'</li>').join(''))+'</ul><button class="btn blue sm" type="button" data-match-proposal="'+row.listing_id+'">Preparar proposta ↗</button></div></article>').join('')+'</div>':'<div class="account-empty"><h3>Ainda não encontramos uma troca recíproca.</h3><p>O motor só considera ofertas ativas em que os dois cotistas indicaram o destino um do outro e as datas respeitam a flexibilidade informada.</p><p>Edite sua oferta para incluir mais destinos desejados e aumentar as possibilidades.</p></div>';
   modal('Matches de troca',html);
-  document.querySelectorAll('#modalroot [data-match-proposal]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const row=rows.find(x=>x.listing_id===button.dataset.matchProposal);if(!row)return;const message='Encontrei este possível match recíproco no SwapStay. Gostaria de conversar para confirmar datas, condições, taxas e regras do empreendimento antes de avançarmos.';exchangeModal(row.listing_id,message,row)}));
+  document.querySelectorAll('#modalroot [data-match-proposal]').forEach(button=>button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const row=rows.find(x=>x.listing_id===button.dataset.matchProposal);if(!row)return;const message='Encontrei este possível match recíproco no SwapStay. Gostaria de conversar para confirmar datas, condições, taxas e regras do empreendimento antes de avançarmos.';await exchangeModal(row.listing_id,message,row)}));
  }catch(error){err(error)}
  finally{finishLoading()}
 }
@@ -1878,7 +1878,30 @@ async function sendListingInterest(id,interestType){
  }catch(e){err(e)}
 }
 async function rentListing(id){if(!confirm('Enviar pedido de aluguel real? Nenhum pagamento será cobrado agora.'))return;try{await callApi('rent_listing',{listing_id:id});await track('rent_booking',null,null);toast('Pedido enviado ao proprietário.');await go('trips')}catch(e){err(e)}}
-function exchangeModal(id,prefillMessage='',matchRow=null){const l=market.find(x=>x.listing_id===id)||matchRow;if(!l)return;const availableWeeks=weeks.filter(w=>w.status==='available');const opts=availableWeeks.map(w=>'<option value="'+w.id+'">'+esc(w.ownerships?.resorts?.name||'Resort')+' · '+date(w.start_date)+' – '+date(w.end_date)+'</option>').join('');modal('Propor troca','<p><b>'+esc(l.title||l.resort_name||'Oportunidade de troca')+'</b></p><p class="muted small">O match indica compatibilidade, não garante a troca. Se oferecer uma semana, as datas precisam respeitar a flexibilidade indicada no anúncio. Confira também taxas, regras do empreendimento e elegibilidade.</p><label class="label">Sua semana disponível (opcional)</label><select id="offeredweek" class="input"><option value="">Ainda não quero indicar uma semana</option>'+opts+'</select>'+(availableWeeks.length?'':'<div class="notice">Você ainda não tem semanas disponíveis cadastradas. É possível enviar a solicitação mesmo assim.</div>')+'<label class="label">Mensagem (edite antes de enviar)</label><textarea id="exchangemsg" class="input" rows="3" maxlength="750" placeholder="Conte qual período ou destino procura">'+esc(prefillMessage)+'</textarea><button class="btn blue block" data-confirmexchange="'+id+'">Revisar e enviar proposta</button>');}
+async function exchangeModal(id,prefillMessage='',matchRow=null){
+ const l=market.find(x=>x.listing_id===id)||matchRow;
+ if(!l)return;
+ if(!user){openAuth('Entre para propor uma troca.');return}
+ try{
+  const meta=await sb.from('listings').select('date_flexibility_days').eq('id',id).maybeSingle();
+  if(meta.error)throw meta.error;
+  if(!meta.data)throw new Error('Esta oferta não está mais disponível.');
+  const flexibility=Number.isFinite(Number(meta.data.date_flexibility_days))?Number(meta.data.date_flexibility_days):7;
+  const dayDifference=(a,b)=>Math.abs((new Date(a+'T00:00:00Z').getTime()-new Date(b+'T00:00:00Z').getTime())/86400000);
+  const availableWeeks=weeks.filter(w=>w.status==='available');
+  const compatibleWeeks=availableWeeks.filter(w=>
+   Number.isFinite(dayDifference(l.start_date,w.start_date))&&
+   Number.isFinite(dayDifference(l.end_date,w.end_date))&&
+   dayDifference(l.start_date,w.start_date)<=flexibility&&
+   dayDifference(l.end_date,w.end_date)<=flexibility
+  );
+  const opts=compatibleWeeks.map(w=>'<option value="'+w.id+'">'+esc(w.ownerships?.resorts?.name||'Resort')+' · '+date(w.start_date)+' – '+date(w.end_date)+'</option>').join('');
+  const noCompatibleWeeks=availableWeeks.length>0&&compatibleWeeks.length===0
+   ?'<div class="notice">Nenhuma das suas semanas está dentro da flexibilidade de até '+flexibility+' dias deste anúncio. Você ainda pode iniciar a conversa sem indicar uma semana.</div>'
+   :'';
+  modal('Propor troca','<p><b>'+esc(l.title||l.resort_name||'Oportunidade de troca')+'</b></p><p class="muted small">O anfitrião aceita diferenças de até '+flexibility+' dias nas datas de início e término. O match não garante a troca; confira também taxas, regras do empreendimento e elegibilidade.</p>'+noCompatibleWeeks+'<label class="label">Sua semana disponível (opcional)</label><select id="offeredweek" class="input"><option value="">Ainda não quero indicar uma semana</option>'+opts+'</select>'+(availableWeeks.length?'':'<div class="notice">Você ainda não tem semanas disponíveis cadastradas. É possível iniciar a conversa sem indicar uma semana.</div>')+'<label class="label">Mensagem (edite antes de enviar)</label><textarea id="exchangemsg" class="input" rows="3" maxlength="750" placeholder="Conte qual período ou destino procura">'+esc(prefillMessage)+'</textarea><button class="btn blue block" data-confirmexchange="'+id+'">Revisar e enviar proposta</button>');
+ }catch(error){err(error)}
+}
 async function sendExchange(id,offeredWeekId,message){if(!id||id==='undefined'||id==='null'){toast('Esta oferta não está disponível. Atualize a página e tente novamente.');return}if(!user){openAuth('Entre para solicitar esta troca.');return}const weekId=offeredWeekId||null;const note=String(message||'').trim();if(note.length>750){toast('A mensagem pode ter no máximo 750 caracteres quando você informa uma semana.');return}const offered=weekId?weeks.find(w=>w.id===weekId&&w.status==='available'):null;if(weekId&&!offered){toast('A semana selecionada não está mais disponível. Atualize suas semanas e tente novamente.');return}const offeredSummary=offered?'Semana oferecida: '+(offered.ownerships?.resorts?.name||'Resort')+' · '+date(offered.start_date)+' – '+date(offered.end_date)+'.':'';const fullMessage=[offeredSummary,note].filter(Boolean).join('\n\n');try{const sent=await sb.rpc('send_exchange_request',{p_listing_id:id,p_offered_week_id:weekId,p_message:fullMessage||null});if(sent.error)throw sent.error;closeModal();await track('exchange_request');toast('Proposta enviada! Você pode acompanhar em Mensagens > Solicitações > Enviadas.');chatTab='requests';requestTab='sent';await go('chat')}catch(e){err(e)}}
 async function renderWeeks(){
  const [wr,or,lr]=await Promise.all([sb.from('weeks').select('id,ownership_id,start_date,end_date,status,ownerships(id,resort_id,unit_identifier,ownership_type,verified,resorts(id,name,city,state))').order('start_date'),sb.from('ownerships').select('id,resort_id,unit_identifier,ownership_type,verified,resorts(id,name,city,state)').order('created_at',{ascending:false}),sb.from('listings').select('id,week_id,listing_type,status,title,desired_regions,desired_resort_ids,date_flexibility_days').eq('owner_id',user.id)]);
@@ -2863,7 +2886,7 @@ if(b.dataset.homesearch){searchText=$('homesearch').value.trim();filterType='Tod
 if(b.dataset.filter){filterType=b.dataset.filter;await go('explore');return}
 if(b.dataset.listing){selectedListing=b.dataset.listing;await go('details');return}if(b.dataset.publicprofile){await publicProfileModal(b.dataset.publicprofile);return}if(b.dataset.hostProperty){await hostPropertyDetails(b.dataset.hostProperty);return}if(b.dataset.resort){selectedResortId=b.dataset.resort;await go('resort');return}if(b.dataset.saveListing){await toggleSavedListing(b.dataset.saveListing);return}
 if(b.dataset.interestRent){await sendListingInterest(b.dataset.interestRent,'rent');return}if(b.dataset.interestExchange){await sendListingInterest(b.dataset.interestExchange,'exchange');return}if(b.dataset.rent){await rentListing(b.dataset.rent);return}
-if(b.dataset.exchange){exchangeModal(b.dataset.exchange);return}
+if(b.dataset.exchange){await exchangeModal(b.dataset.exchange);return}
 if(b.dataset.confirmexchange){await sendExchange(b.dataset.confirmexchange,$('offeredweek')?.value,$('exchangemsg')?.value);return}
 if(b.dataset.addownership!==undefined){ownershipModal();return}
 if(b.dataset.addresort!==undefined){resortModal();return}
