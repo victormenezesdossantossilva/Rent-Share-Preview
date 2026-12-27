@@ -1569,7 +1569,7 @@ img{max-width:100%}
 <script>
 (function(){
  const main=document.getElementById('main');
- if(main)main.innerHTML='<section class="card swapstay-boot-loading"><div class="boot-spinner" aria-hidden="true"></div><h2>Preparando sua próxima viagem</h2><p class="muted">Conectando ao SwapStay com segurança…</p></section>';
+ if(main)main.innerHTML='<section class="home-hero" aria-label="SwapStay"><div class="home-hero-content"><p class="home-eyebrow">COMPARTILHE A LIBERDADE · SINTA-SE EM CASA</p><h1>Viajar melhor. Compartilhar possibilidades.</h1><p>Descubra resorts, encontre semanas para alugar ou trocar e conecte-se com uma comunidade que também ama viajar.</p><span class="muted small" role="status">Preparando sua próxima viagem…</span></div></section>';
  const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0','https://unpkg.com/@supabase/supabase-js@2.121.0'];
  const load=src=>new Promise((resolve,reject)=>{
   const script=document.createElement('script');let settled=false;
@@ -1579,7 +1579,7 @@ img{max-width:100%}
   script.onerror=()=>{if(settled)return;settled=true;window.clearTimeout(timer);script.remove();reject(new Error('CDN unavailable'))};
   document.head.appendChild(script);
  });
- window.__swapstaySupabaseReady=(async()=>{let lastError;for(const src of sources){try{await load(src);return true}catch(e){lastError=e}}throw lastError||new Error('Supabase could not be loaded')})();
+ window.__swapstaySupabaseReady=(async()=>{await new Promise(resolve=>{if('requestAnimationFrame'in window)requestAnimationFrame(()=>requestAnimationFrame(resolve));else setTimeout(resolve,32)});let lastError;for(const src of sources){try{await load(src);return true}catch(e){lastError=e}}throw lastError||new Error('Supabase could not be loaded')})();
  window.__swapstaySupabaseReady.catch(()=>{});
 })();
 </script><script src="/app.js" defer></script><script>
