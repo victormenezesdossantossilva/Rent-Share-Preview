@@ -446,8 +446,8 @@ textarea{line-height:1.55;resize:vertical}
 @media(max-width:600px){.brand{font-size:21px!important;gap:8px}.brand .swapstay-symbol{width:32px;height:32px}.authlogo{font-size:28px!important}.authlogo .swapstay-symbol{width:42px;height:42px}}
 
 /* SwapStay animated brand introduction */
-.brand-intro{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:#071735;color:#fff;opacity:1;visibility:visible;transition:opacity .65s ease,visibility .65s ease}
-.brand-intro.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
+.brand-intro{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:#071735;color:#fff;opacity:1;visibility:visible;transition:opacity .25s ease}
+.brand-intro.is-leaving{opacity:0;pointer-events:none}
 .brand-intro:before{content:"";position:absolute;width:min(72vw,620px);height:min(72vw,620px);border:1px solid #bfc8d51c;border-radius:50%;animation:intro-orbit 3.4s ease-out both}
 .brand-intro:after{content:"";position:absolute;width:min(52vw,440px);height:min(52vw,440px);border:1px solid #bfc8d510;border-radius:50%;animation:intro-orbit 3.4s .15s ease-out both}
 .brand-intro-inner{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:24px;text-align:center}
@@ -1574,7 +1574,7 @@ img{max-width:100%}
  const load=src=>new Promise((resolve,reject)=>{
   const script=document.createElement('script');let settled=false;
   const timer=window.setTimeout(()=>{if(settled)return;settled=true;script.remove();reject(new Error('CDN timeout'))},4500);
-  script.src=src;
+  script.crossOrigin='anonymous';script.src=src;
   script.onload=()=>{if(settled)return;settled=true;window.clearTimeout(timer);window.supabase?.createClient?resolve(true):reject(new Error('Supabase global unavailable'))};
   script.onerror=()=>{if(settled)return;settled=true;window.clearTimeout(timer);script.remove();reject(new Error('CDN unavailable'))};
   document.head.appendChild(script);
@@ -2237,7 +2237,7 @@ img{max-width:100%}
  let lastPath='';
  const page=()=>{const path=location.pathname;if(path!==lastPath){lastPath=path;send('page_view')}};
  // Analytics is non-critical: wait for idle so its first request does not compete with LCP resources.
- const scheduleInitialPageView=()=>{if('requestIdleCallback'in window)requestIdleCallback(page,{timeout:1800});else setTimeout(page,1200)};
+ const scheduleInitialPageView=()=>{const schedule=()=>{if('requestIdleCallback'in window)requestIdleCallback(page,{timeout:5000});else setTimeout(page,3500)};if(document.readyState==='complete')setTimeout(schedule,3000);else window.addEventListener('load',()=>setTimeout(schedule,3000),{once:true})};
  scheduleInitialPageView();
  try{window.__swapstaySupabase?.auth?.onAuthStateChange((event)=>{if(event==='SIGNED_IN')send('login',{source:'auth'})})}catch(e){}
  window.addEventListener('popstate',page);window.addEventListener('hashchange',page);
@@ -2283,7 +2283,7 @@ img{max-width:100%}
    if(!img.hasAttribute('decoding'))img.decoding='async';
    if(img.loading==='lazy'&&!img.hasAttribute('fetchpriority'))img.fetchPriority='low';
    setDimensions(img);
-   if(!(img.naturalWidth>0&&img.naturalHeight>0))img.addEventListener('load',()=>setDimensions(img),{once:true});
+   const fallback=img.getAttribute('data-fallback-src');if(fallback)img.addEventListener('error',()=>{img.removeAttribute('srcset');img.removeAttribute('sizes');img.removeAttribute('data-fallback-src');img.src=fallback},{once:true});if(!(img.naturalWidth>0&&img.naturalHeight>0))img.addEventListener('load',()=>setDimensions(img),{once:true});
   });
  };
  const schedule=root=>{
