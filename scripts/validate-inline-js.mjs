@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const lumaJs = readFileSync(new URL("../luma.js", import.meta.url), "utf8");
+const secondaryJs = readFileSync(new URL("../secondary-screens.js", import.meta.url), "utf8");
 const rentApi = readFileSync(new URL("../supabase/functions/rent-share-api/index.ts", import.meta.url), "utf8");
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 let checked = 0;
@@ -32,7 +34,12 @@ for (const [source, required] of [
   [html, 'id="main"'],
   [appJs, "async function go(p)"],
   [appJs, "p==='clubs'"],
-  [appJs, "async function rentListing(id)"],
+  [appJs, "async function go(p)"],
+  [appJs, "import('/luma.js')"],
+  [appJs, "import('/secondary-screens.js')"],
+  [lumaJs, "export function initLuma(runtime)"],
+  [secondaryJs, "async function rentListing(id)"],
+  [secondaryJs, "async function community()"],
   [appJs, `data-rent="'+l.listing_id+'`],
   [rentApi, 'rpc("create_rental_booking"'],
 ]) {
@@ -40,6 +47,9 @@ for (const [source, required] of [
 }
 if (appJs.includes("data-interest-rent=")) {
   failures.push("rental CTA must create a booking request, not only send a chat message");
+}
+if (/<script[^>]+src=["']\/?(?:luma|secondary-screens)\.js/i.test(html)) {
+  failures.push("lazy modules must not be loaded eagerly by index.html");
 }
 
 if (failures.length) {
