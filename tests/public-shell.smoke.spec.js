@@ -86,7 +86,7 @@ async function allowLocalSupabaseCors(page) {
   };
   await page.route('https://zefkspyjhpdcsqtyobck.supabase.co/**', async route => {
     const request=route.request(),url=new URL(request.url()),method=request.method();
-    if(method==='OPTIONS')return route.fulfill({status:204,headers});
+    if(method==='OPTIONS')return route.fulfill({status:204,headers:{...headers,'access-control-allow-headers':request.headers()['access-control-request-headers']||'*'}});
     if(url.pathname.includes('/functions/v1/luma-analytics'))return route.fulfill({status:200,headers,body:'{}'});
     if(url.pathname.includes('/functions/v1/swapstay-luma-visitor'))return route.fulfill({status:503,headers,body:JSON.stringify({error:'A proteção da conversa está temporariamente indisponível.'})});
     if(url.pathname.includes('/functions/v1/'))return route.fulfill({status:200,headers,body:'{}'});
