@@ -47,7 +47,7 @@ jobs:
         run: npx playwright test tests/public-shell.smoke.spec.js --reporter=line
       - name: Verify Cloudflare Pages production release
         run: |
-          expected="2026.12.27-performance-v3"
+          expected="2026.12.27-performance-v4"
           for attempt in {1..12}; do
             live="$(curl -fsS https://rent-share-preview2.pages.dev/ || true)"
             if printf '%s' "$live" | grep -q "swapstay-release.*$expected"; then
