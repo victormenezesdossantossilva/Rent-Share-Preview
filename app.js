@@ -1047,7 +1047,7 @@ function boot(){
    profile={full_name:'viajante',id:null};
    $('app').classList.remove('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');
    if(authCallbackMessage){$('auth').classList.remove('hidden');authMsg(authCallbackMessage)}else $('auth').classList.add('hidden');
-   await loadBase();const publicResort=new URLSearchParams(location.search).get('openResort');if(publicResort){selectedResortId=publicResort;await go('resort')}else await go('home');return;
+   const publicResort=new URLSearchParams(location.search).get('openResort');if(publicResort){await loadBase();selectedResortId=publicResort;await go('resort')}else{const catalogLoad=loadBase();await go('home');catalogLoad.then(()=>{if(!user&&page==='home')home().catch(err)}).catch(error=>{console.warn('Catálogo público ainda não disponível; a página inicial permanece acessível:',error)})}return;
   }
   const fallbackProfile={id:user.id,full_name:user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split('@')[0]||'Usuário',username:'',avatar_url:null,bio:'',city:'',state:'',country:'BR',is_verified:false};
   try{
