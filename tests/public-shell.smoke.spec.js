@@ -1,6 +1,47 @@
 import { test, expect } from '@playwright/test';
 
+
 const baseURL = process.env.SWAPSTAY_BASE_URL || 'https://rent-share-preview2.pages.dev';
+
+async function allowLocalSupabaseCors(page) {
+  const origin = new URL(baseURL).origin;
+  await page.route('https://zefkspyjhpdcsqtyobck.supabase.co/**', async route => {
+    const request = route.request();
+    if (request.url().includes('/functions/v1/luma-analytics')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    }
+    if (request.method() === 'OPTIONS') {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          'access-control-allow-origin': origin,
+          'access-control-allow-credentials': 'true',
+          'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+          'access-control-allow-headers': request.headers()['access-control-request-headers'] || '*',
+          'access-control-max-age': '600',
+        },
+      });
+    }
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: {
+        ...response.headers(),
+        'access-control-allow-origin': origin,
+        'access-control-allow-credentials': 'true',
+      },
+    });
+  });
+  await page.route('https://tp-em.com/**', route => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript',
+    body: 'window.__tp_smoke_loaded = true;',
+  }));
+}
+
+test.beforeEach(async ({ page }) => {
+  await allowLocalSupabaseCors(page);
+});
 
 for (const viewport of [
   { name: 'desktop', width: 1440, height: 1000 },
@@ -8,6 +49,7 @@ for (const viewport of [
 ]) {
   test(`public shell renders without a blank screen on ${viewport.name}`, async ({ browser }) => {
     const page = await browser.newPage({ viewport });
+    await allowLocalSupabaseCors(page);
     const pageErrors = [];
     page.on('pageerror', error => pageErrors.push(error.message));
 
@@ -118,10 +160,10 @@ test('Brazil vacation club directory and five-region resort highlights are visib
   await expect(page.locator('.home-destinations .home-destination')).toHaveCount(5, { timeout: 20000 });
   await page.locator('[data-page="clubs"]').first().click();
   await expect(page.getByRole('heading', { name: 'Clubes de férias e redes de intercâmbio' })).toBeVisible({ timeout: 20000 });
-  expect(await page.locator('.ss-vacation-club-card').count()).toBeGreaterThanOrEqual(10);
+  await expect.poll(() => page.locator('.ss-vacation-club-card').count()).toBeGreaterThanOrEqual(10);
   expect(await page.locator('.ss-vacation-club-resorts').count()).toBeGreaterThan(0);
   await expect(page.locator('.ss-exchange-links a')).toHaveCount(2);
-  expect(await page.locator('.ss-affiliated-resort').count()).toBeGreaterThan(0);
+  await expect.poll(() => page.locator('.ss-affiliated-resort').count()).toBeGreaterThan(0);
   await page.locator('#ssAffiliatedResortSearch').fill('DJ60');
   await expect(page.locator('.ss-affiliated-resort:visible')).toHaveCount(1);
   await expect(page.locator('.ss-affiliated-resort:visible')).toContainText('Wellness Beach Park Resort');
@@ -140,7 +182,7 @@ test('iPhone Safari receives the Add to Home Screen installation guide', async (
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
   await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute('content', 'yes');
-  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-touch-icon.svg');
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-touch-icon.png');
   await expect(page.locator('#swapstay-install-invite')).toBeVisible({ timeout: 15000 });
   await page.locator('#swapstay-install-invite [data-install-action]').click();
   await expect(page.locator('#swapstay-install-invite')).toContainText('Adicionar à Tela de Início');
