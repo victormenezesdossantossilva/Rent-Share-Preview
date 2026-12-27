@@ -2281,7 +2281,6 @@ img{max-width:100%}
    if(!img.hasAttribute('decoding'))img.decoding='async';
    if(img.loading==='lazy'&&!img.hasAttribute('fetchpriority'))img.fetchPriority='low';
    setDimensions(img);
-   requestAnimationFrame(()=>setDimensions(img));
    if(!(img.naturalWidth>0&&img.naturalHeight>0))img.addEventListener('load',()=>setDimensions(img),{once:true});
   });
  };
