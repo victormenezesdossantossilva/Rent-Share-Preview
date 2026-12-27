@@ -106,14 +106,11 @@ Deno.serve(async(req:Request)=>{
   if(requestBody?.action==="classification_records"){
    const page=Math.max(0,Math.min(10000,Math.floor(Number(requestBody.page)||0)));
    const pageSize=Math.max(10,Math.min(100,Math.floor(Number(requestBody.page_size)||50)));
-   const from=page*pageSize,to=from+pageSize-1;
-   const {data:rows,count,error:rowsError}=await db.from("luma_crm_records").select("user_id,auto_segment,auto_intent,auto_confidence,auto_reasons,auto_uses_preferences,auto_classified_at",{count:"exact"}).order("auto_classified_at",{ascending:false,nullsFirst:false}).order("user_id",{ascending:true}).range(from,to);
-   if(rowsError)throw new Error("Could not load classified CRM records.");
-   const ids=(rows||[]).map((x:any)=>x.user_id);
-   const profiles:any[]=[];
-   for(let i=0;i<ids.length;i+=500){const batch=await db.from("profiles").select("id,full_name,username").in("id",ids.slice(i,i+500));if(batch.error)throw new Error("Could not load CRM profile labels.");profiles.push(...(batch.data||[]));}
-   const profileMap=new Map(profiles.map((x:any)=>[x.id,{full_name:x.full_name,username:x.username}]));
-   return reply({ok:true,total:count||0,page,page_size:pageSize,records:(rows||[]).map((x:any)=>({...x,profile:profileMap.get(x.user_id)||null}))});
+   const search=String(requestBody.search||"").trim().slice(0,100);
+   const {data,error}=await db.rpc("swapstay_crm_classification_records",{p_search:search||null,p_page:page,p_page_size:pageSize});
+   if(error)throw new Error("Could not load the paginated CRM search.");
+   const result=data||{};
+   return reply({ok:true,total:Number(result.total)||0,page,page_size:pageSize,records:Array.isArray(result.records)?result.records:[]});
   }
   if(requestBody?.action==="classification_summary"){
    const {data:rows,error:classificationError}=await readAllRows(()=>db.from("luma_crm_records").select("auto_segment,auto_intent,auto_confidence,auto_classified_at").order("auto_classified_at",{ascending:true}).order("user_id",{ascending:true}));
