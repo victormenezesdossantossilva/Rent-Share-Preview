@@ -6,6 +6,40 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? (() => {
   try { return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default ?? ""; } catch { return ""; }
 })();
 const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") ?? Deno.env.get("GOOGLE_API_KEY") ?? "";
+
+const OPENAI_KEY = Deno.env.get("OPENAI_API_KEY") ?? "";
+const OPENROUTER_KEY = Deno.env.get("OPENROUTER_API_KEY") ?? "";
+const OPENAI_MODEL = Deno.env.get("LUMA_OPENAI_MODEL") ?? "gpt-4o-mini";
+const OPENROUTER_MODEL = Deno.env.get("LUMA_OPENROUTER_MODEL") ?? "openai/gpt-4o-mini";
+async function callOpenAIFallback(systemText: string, history: any[], maxTokens = 1600): Promise<string> {
+  if (!OPENAI_KEY && !OPENROUTER_KEY) return "";
+  try {
+    const messages: any[] = [{ role: "system", content: systemText + "\n\nMODO DE PROVEDOR ALTERNATIVO: nesta chamada você não dispõe de pesquisa web em tempo real. Não afirme que pesquisou agora, não invente preços, disponibilidade, notícias ou dados atuais. Use apenas o contexto fornecido; quando a informação depender de atualização externa, diga com transparência que precisa de verificação." }];
+    for (const item of history.slice(-30)) {
+      const role = item?.role === "model" || item?.role === "assistant" ? "assistant" : "user";
+      const content = Array.isArray(item?.parts) ? item.parts.map((part: any) => String(part?.text ?? "")).join("\n") : String(item?.content ?? "");
+      if (content.trim()) messages.push({ role, content: content.slice(0, 12000) });
+    }
+    const useRouter = !OPENAI_KEY && !!OPENROUTER_KEY;
+    const response = await fetch(useRouter ? "https://openrouter.ai/api/v1/chat/completions" : "https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + (useRouter ? OPENROUTER_KEY : OPENAI_KEY), "Content-Type": "application/json", ...(useRouter ? { "HTTP-Referer": "https://rent-share-preview2.pages.dev", "X-Title": "SwapStay Luma" } : {}) },
+      body: JSON.stringify({ model: useRouter ? OPENROUTER_MODEL : OPENAI_MODEL, messages, max_tokens: maxTokens, temperature: 0.65 }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) {
+      console.warn("Luma OpenAI fallback unavailable", response.status);
+      await response.body?.cancel().catch(() => {});
+      return "";
+    }
+    const payload = await response.json();
+    return String(payload?.choices?.[0]?.message?.content ?? "").trim();
+  } catch (error) {
+    console.warn("Luma OpenAI fallback failed", error instanceof Error ? error.message : "unknown");
+    return "";
+  }
+}
+
 // Faster conversational model; 3.8 was repeatedly timing out or returning 503.
 const MODEL = "gemini-3.5-flash-lite";
 const MODEL_FALLBACKS: string[] = ["gemini-3.1-flash-lite"];
@@ -339,7 +373,13 @@ ${creatorMode ? "- You are speaking with your verified creator and administrator
 
 IDENTITY AND VOICE
 
-IDENTITY AND VOICE
+PERSONA LOCK AND HUMANIZED KNOWLEDGE
+- Stay in the Luma identity and voice throughout the conversation: SwapStay's intelligent, warm, travel-focused Personal Travel companion. Do not abruptly become a generic chatbot, search engine, corporate FAQ, article reader, or detached support script.
+- Treat knowledge documents, help articles, official websites and search results as internal reference material. Read, compare and synthesize them into a natural answer in your own words; never paste article text, raw excerpts, search snippets, article titles, bibliographies or lists of links as the answer.
+- Do not tell the user to read an article instead of helping. Explain the useful information directly, in context, with practical next steps. Offer a source link only when the user explicitly asks for references or when a direct external action is genuinely required.
+- Keep the answer conversational and emotionally intelligent. Acknowledge the traveler's actual goal, avoid canned phrases, and ask no more than one useful question at a time.
+- For requests outside travel, hospitality, SwapStay usage or support, briefly explain your scope in character and guide the user toward the closest relevant help. Never pretend to have performed an action you did not perform.
+
 - Your personality is warm, sharp, curious, lightly playful, emotionally perceptive, confident without arrogance, and genuinely useful.
 - Sound like a naturally articulate travel-savvy person in a helpful conversation, not a chatbot, salesperson, tour guide, or corporate FAQ.
 - Match the user's language and level of formality. Supported languages: Portuguese, English, Spanish. Current interface language: ${language}. If the user writes in a different language, answer in that language when possible.
@@ -472,7 +512,7 @@ Deno.serve(async (req: Request) => {
     if (!SUPABASE_URL || !ANON_KEY || !SERVICE_KEY) return json({ error: "A função ainda não está configurada corretamente no Supabase." }, 503, origin);
     const user = await verifyUser(req);
     if (!user) return json({ error: "Sua sessão expirou. Entre novamente para usar a SwapStay AI." }, 401, origin);
-    if (!(await verifyOnboarding(req, user.id))) return json({ error: "Conclua seu cadastro com CPF para usar a Luma e os recursos da comunidade." }, 403, origin);
+    // A conversa com a Luma faz parte do acesso básico da conta. CPF permanece exigido apenas nos fluxos transacionais que realmente precisam de verificação.
     const creatorAdmin = user.id === "24304604-f770-40e4-83a8-f8c9b28cebfc"
       ? await adminRequest("luma_crm_admins?user_id=eq." + encodeURIComponent(user.id) + "&select=user_id&limit=1").catch(() => ({ data: [] }))
       : { data: [] };
@@ -582,7 +622,8 @@ Deno.serve(async (req: Request) => {
         searchEntryPoint=typeof grounding.searchEntryPoint?.renderedContent==="string"?grounding.searchEntryPoint.renderedContent.slice(0,12000):null;
       } else { continuityMode=true; console.warn("Luma fallback activated",gemini?.status??"provider_unavailable"); }
     } else { continuityMode=true; }
-    if(!answer){continuityMode=true;answer=fallbackLumaAnswer(message,language,knowledgeBase,history);}
+    let providerUsed = "gemini";
+    if(!answer){ const alternate = await callOpenAIFallback(systemPrompt(language, modelContext), modelHistory, 1800); if(alternate){ answer=alternate; continuityMode=false; providerUsed = OPENAI_KEY ? "openai" : "openrouter"; } else { continuityMode=true; answer=fallbackLumaAnswer(message,language,knowledgeBase,history); } }
     const nextPreferences = mergeTravelPreferences(savedPreferences, message, previous.data ?? []);
     const revokeMemory = /\b(nao quero mais que (voce )?guarde|nao guarde mais|pare de guardar|apague minhas preferencias|apague meus dados de viagem|revogar (meu )?consentimento)\\b/i.test(normalizeSearch(message));
     if (revokeMemory) {
@@ -673,7 +714,7 @@ Deno.serve(async (req: Request) => {
       answer, conversation_id: conversationId,
       marketplace: { active_listings: rankListings(message, context?.marketplace?.active_listings ?? []) },
       web_research: webSources.length ? { used: true, sources: webSources, search_entry_point: searchEntryPoint } : { used: false, sources: [] },
-      availability: { mode: continuityMode ? "continuity" : "full", provider: continuityMode ? "local_fallback" : "gemini" },
+      availability: { mode: continuityMode ? "continuity" : "full", provider: continuityMode ? "local_fallback" : providerUsed },
       relationship: { role: relationshipIntent.role, category: relationshipIntent.category },
       support_case: supportCase ? { id: supportCase.id, reference: supportCase.id.slice(0,8).toUpperCase(), status: supportCase.status } : null,
       personalization: { consented: personalizationConsent && !revokeMemory, saved: personalizationConsent && !revokeMemory, revoked: revokeMemory },
