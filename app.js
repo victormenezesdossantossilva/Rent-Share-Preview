@@ -1374,7 +1374,7 @@ async function home(){
  '<section class="home-community-banner"><div><span class="home-overline">MAIS QUE UMA PLATAFORMA DE VIAGENS</span><h2>Uma comunidade para quem vive novas experiências.</h2><p>Compartilhe momentos, acompanhe viajantes e descubra ideias para sua próxima viagem.</p><button class="btn light" data-page="community">Acessar o feed <b>→</b></button></div><div class="home-community-symbol">◎</div></section>'+
  '<footer class="home-footer"><b>SwapStay</b><span>Multipropriedade. Trocas. Aluguéis. Experiências.</span><button data-page="explore">Começar a explorar ↑</button></footer>';
  const main=$('main');
- const splitHomeSections=markup=>{const parts=[],tags=/<\\/?section\\b[^>]*>/gi;let depth=0,start=0,match;while((match=tags.exec(markup))){if(match[0][1]==='/'){depth--;if(depth===0){parts.push(markup.slice(start,tags.lastIndex));start=tags.lastIndex}}else depth++}if(start<markup.length)parts.push(markup.slice(start));return parts};
+ const splitHomeSections=markup=>{const parts=[],tags=/<\/?section\b[^>]*>/gi;let depth=0,start=0,match;while((match=tags.exec(markup))){if(match[0][1]==='/'){depth--;if(depth===0){parts.push(markup.slice(start,tags.lastIndex));start=tags.lastIndex}}else depth++}if(start<markup.length)parts.push(markup.slice(start));return parts};
  const homeParts=splitHomeSections(homeMarkup);
  const homeRenderToken={};main.__homeRenderToken=homeRenderToken;
  main.innerHTML=homeParts.shift()||'';
