@@ -1388,29 +1388,33 @@ async function customerDashboard(){
 function pickBrazilRegionalResorts(rows){const regions=[{name:'Norte',states:['AC','AP','AM','PA','RO','RR','TO'],prefer:['Salinas Park Resort','Beach GAV Resorts','Salinas Exclusive Resort']},{name:'Nordeste',states:['AL','BA','CE','MA','PB','PE','PI','RN','SE'],prefer:['Dom Pedro Laguna Beach Resort & Golf','Cana Brava All Inclusive Resort','Ipioca Beach Residence & Resort']},{name:'Centro-Oeste',states:['DF','GO','MT','MS'],prefer:['Encontro das Águas Thermas Resort','Ilhas do Lago Eco Resort','Resort do Lago']},{name:'Sudeste',states:['ES','MG','RJ','SP'],prefer:['Búzios Beach Resort','Aldeia das Águas Park Resort','Hot Beach Resort']},{name:'Sul',states:['PR','RS','SC'],prefer:['Solar Pedra da Ilha','Golden Gramado Resort Laghetto','Jangal das Araucárias']}];const chosen=[],used=new Set();for(const region of regions){const candidates=rows.filter(r=>region.states.includes(String(r.state||'').toUpperCase())&&r.cover_url);candidates.sort((a,b)=>{const ap=region.prefer.indexOf(a.name),bp=region.prefer.indexOf(b.name);return(ap<0?999:ap)-(bp<0?999:bp)||Number(!!b.details_verified_at)-Number(!!a.details_verified_at)||Number(b.rating||0)-Number(a.rating||0)});const item=candidates[0];if(item&&!used.has(item.id)){chosen.push({...item,featured_region:region.name});used.add(item.id)}}return chosen}
 async function home(){
  if(user)refreshMarket().catch(error=>console.warn('Atualização do marketplace em segundo plano:',error));
- let needsPushOptIn=false;
- if(user){try{const pushState=await sb.from('push_subscriptions').select('id',{count:'exact',head:true}).eq('user_id',user.id);needsPushOptIn=!pushState.error&&!(pushState.count||0)}catch(e){console.warn('Status de push indisponível:',e)}}
- let showClubsWelcome=!user;
+
+ let needsPushOptIn=false,showClubsWelcome=!user,personalizedResorts=[],personalizedClubs=[];
  if(user){
+  const [pushResult,joinedResult]=await Promise.allSettled([
+   sb.from('push_subscriptions').select('id',{count:'exact',head:true}).eq('user_id',user.id),
+   sb.from('swapstay_club_members').select('club_id').eq('user_id',user.id).limit(1)
+  ]);
+  if(pushResult.status==='fulfilled'&&!pushResult.value.error)needsPushOptIn=!(pushResult.value.count||0);else console.warn('Status de push indisponível:',pushResult.status==='rejected'?pushResult.reason:pushResult.value.error);
+  if(joinedResult.status==='fulfilled'&&!joinedResult.value.error)showClubsWelcome=!(joinedResult.value.data||[]).length;else{showClubsWelcome=true;console.warn('Visibilidade de boas-vindas dos Clubs em modo seguro:',joinedResult.status==='rejected'?joinedResult.reason:joinedResult.value.error)}
   try{
-   const joinedCheck=await sb.from('swapstay_club_members').select('club_id').eq('user_id',user.id).limit(1);
-   showClubsWelcome=joinedCheck.error?true:!(joinedCheck.data||[]).length;
-  }catch(e){showClubsWelcome=true;console.warn('Visibilidade de boas-vindas dos Clubs em modo seguro:',e)}
- }
- const catalog=resorts.filter(r=>r.is_catalog);
- const featured=pickBrazilRegionalResorts(catalog.filter(r=>r.country==='Brasil'));
- const offers=user?market.slice(0,3):[];
- const offerCount=user?market.length:null;
- let personalizedResorts=[],personalizedClubs=[];
- if(user){
-  try{
-   const consent=await sb.from('luma_personalization_consents').select('consented,revoked_at').eq('user_id',user.id).maybeSingle();
-   if(consent.data?.consented===true&&!consent.data?.revoked_at){
-    const pref=await sb.from('luma_travel_profiles').select('travel_preferences').eq('user_id',user.id).maybeSingle();
+   const [consentResult,prefResult]=await Promise.allSettled([
+    sb.from('luma_personalization_consents').select('consented,revoked_at').eq('user_id',user.id).maybeSingle(),
+    sb.from('luma_travel_profiles').select('travel_preferences').eq('user_id',user.id).maybeSingle()
+   ]);
+   const consent=consentResult.status==='fulfilled'?consentResult.value:null,pref=prefResult.status==='fulfilled'?prefResult.value:null;
+   if(consent?.data?.consented===true&&!consent.data?.revoked_at&&pref&&!pref.error){
     const raw=pref.data?.travel_preferences||{},travel=raw.travel||raw;
     const signals=[travel.climate_preference,travel.dream_destination,travel.stay_style,travel.preferred_season,...(Array.isArray(travel.interests)?travel.interests:[])].filter(Boolean).map(normalizeTravelSearch);
-    if(signals.length)personalizedResorts=catalog.slice().map(r=>{const blob=normalizeTravelSearch([r.name,r.city,r.state,r.description,r.model,(r.amenities||[]).join(' '),(r.differentiators||[]).join(' ')].join(' '));const score=signals.reduce((n,s)=>n+(s&&blob.includes(s)?2:0),0)+(/praia|mar/.test(signals.join(' '))&&/praia|mar|litoral/.test(blob)?2:0)+(/frio|montanha|serra/.test(signals.join(' '))&&/frio|montanha|serra|gramado/.test(blob)?2:0);return {resort:r,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.resort);
-    if(signals.length){const clubRes=await sb.from('swapstay_clubs').select('id,name,description,slug,emoji').eq('is_active',true).order('sort_order');const joined=await sb.from('swapstay_club_members').select('club_id').eq('user_id',user.id);const joinedIds=new Set((joined.data||[]).map(x=>x.club_id));if(!clubRes.error)personalizedClubs=(clubRes.data||[]).filter(c=>!joinedIds.has(c.id)).map(c=>{const blob=normalizeTravelSearch([c.name,c.description,c.slug].join(' '));const score=signals.reduce((n,signal)=>n+(signal&&blob.includes(signal)?2:0),0)+(/praia|mar/.test(signals.join(' '))&&/praia|mar|litoral/.test(blob)?2:0)+(/frio|montanha|serra/.test(signals.join(' '))&&/frio|montanha|serra/.test(blob)?2:0);return {...c,score}}).filter(c=>c.score>0).sort((a,b)=>b.score-a.score).slice(0,3);}
+    if(signals.length){
+     personalizedResorts=catalog.slice().map(r=>{const blob=normalizeTravelSearch([r.name,r.city,r.state,r.description,r.model,(r.amenities||[]).join(' '),(r.differentiators||[]).join(' ')].join(' '));const score=signals.reduce((n,s)=>n+(s&&blob.includes(s)?2:0),0)+(/praia|mar/.test(signals.join(' '))&&/praia|mar|litoral/.test(blob)?2:0)+(/frio|montanha|serra/.test(signals.join(' '))&&/frio|montanha|serra|gramado/.test(blob)?2:0);return {resort:r,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.resort);
+     const [clubResult,memberResult]=await Promise.allSettled([
+      sb.from('swapstay_clubs').select('id,name,description,slug,emoji').eq('is_active',true).order('sort_order'),
+      sb.from('swapstay_club_members').select('club_id').eq('user_id',user.id)
+     ]);
+     const clubRes=clubResult.status==='fulfilled'?clubResult.value:null,joined=memberResult.status==='fulfilled'?memberResult.value:null,joinedIds=new Set((joined?.data||[]).map(x=>x.club_id));
+     if(clubRes&&!clubRes.error)personalizedClubs=(clubRes.data||[]).filter(c=>!joinedIds.has(c.id)).map(c=>{const blob=normalizeTravelSearch([c.name,c.description,c.slug].join(' '));const score=signals.reduce((n,signal)=>n+(signal&&blob.includes(signal)?2:0),0)+(/praia|mar/.test(signals.join(' '))&&/praia|mar|litoral/.test(blob)?2:0)+(/frio|montanha|serra/.test(signals.join(' '))&&/frio|montanha|serra/.test(blob)?2:0);return {...c,score}}).filter(c=>c.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
+    }
    }
   }catch(e){console.warn('Recomendações personalizadas indisponíveis:',e)}
  }
