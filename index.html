@@ -1474,8 +1474,7 @@ img{max-width:100%}
 <div id="modalroot"></div><div id="toast" class="toast hidden" role="status"></div>
 <script>
 (function(){
- const app=document.getElementById('app'),main=document.getElementById('main');
- if(app)app.classList.remove('hidden');
+ const main=document.getElementById('main');
  if(main)main.innerHTML='<section class="card swapstay-boot-loading"><div class="boot-spinner" aria-hidden="true"></div><h2>Preparando sua próxima viagem</h2><p class="muted">Conectando ao SwapStay com segurança…</p></section>';
  const sources=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','https://unpkg.com/@supabase/supabase-js@2'];
  const load=src=>new Promise((resolve,reject)=>{
@@ -1498,7 +1497,7 @@ img{max-width:100%}
   if(closed)return;
   closed=true;
   intro.classList.add('is-leaving');
-  window.setTimeout(()=>intro.remove(),280);
+  window.setTimeout(()=>{intro.remove();document.getElementById('app')?.classList.remove('hidden')},280);
  };
  const enter=document.getElementById('enterBrandIntro');
  if(enter)enter.addEventListener('click',close,{once:true});
