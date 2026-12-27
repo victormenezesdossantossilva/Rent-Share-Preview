@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS public.exchange_requests_one_pending_per_requester_listing_idx;
