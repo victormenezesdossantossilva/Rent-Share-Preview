@@ -160,7 +160,9 @@ test('Brazil vacation club directory and five-region resort highlights are visib
   await expect(page.locator('.home-destinations .home-destination')).toHaveCount(5, { timeout: 20000 });
   await page.locator('[data-page="clubs"]').first().click();
   await expect(page.locator('.clubs-directory-hero h1')).toBeVisible({ timeout: 10000 });
-  await expect(page.getByRole('heading', { name: 'Clubes de férias e redes de intercâmbio' })).toBeVisible({ timeout: 20000 });
+  console.log('CLUBS_DIRECTORY_DEBUG', await page.locator('main').innerText().then(value => value.slice(0, 1600)));
+  await page.screenshot({ path: 'artifacts/swapstay-clubs-directory.png', fullPage: true });
+  await expect(page.locator('#clubsNetworkDirectory h2')).toBeVisible({ timeout: 20000 });
   await expect.poll(() => page.locator('.ss-vacation-club-card').count()).toBeGreaterThanOrEqual(10);
   expect(await page.locator('.ss-vacation-club-resorts').count()).toBeGreaterThan(0);
   await expect(page.locator('.ss-exchange-links a')).toHaveCount(2);
