@@ -8,10 +8,11 @@ on:
         required: false
         default: https://rent-share-preview2.pages.dev
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
     paths:
       - 'index.html'
       - 'app.js'
+      - 'luma.js'
       - 'sw.js'
       - 'luma-crm.html'
       - 'luma-intelligence.html'
