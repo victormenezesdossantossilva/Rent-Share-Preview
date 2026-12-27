@@ -318,7 +318,10 @@ test('secondary screens are lazy-loaded on first navigation and help search stil
   page.on('request', request => {
     if (request.url().endsWith('/secondary-screens.js')) secondaryModuleRequests.push(request.url());
   });
+  const appResponsePromise = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/app.js'));
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  const appResponse = await appResponsePromise;
+  expect((await appResponse.body()).length).toBeLessThan(400000);
   await enterPublicApp(page);
   expect(secondaryModuleRequests).toHaveLength(0);
   await page.locator('[data-page="help"]').first().click();
