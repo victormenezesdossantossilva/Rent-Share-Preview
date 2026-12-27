@@ -45,14 +45,20 @@ jobs:
         env:
           SWAPSTAY_BASE_URL: ${{ github.event.inputs.base_url || 'http://127.0.0.1:4173' }}
         run: npx playwright test tests/public-shell.smoke.spec.js --reporter=line
-      - name: Check Cloudflare Pages production release
-        continue-on-error: true
+      - name: Verify Cloudflare Pages production release
         run: |
-          if curl -fsS https://rent-share-preview2.pages.dev/ | grep -q 'swapstay-release.*2026.12.27-social-groups-v1'; then
-            echo "Production is serving the current Club release."
-          else
-            echo "::warning::Cloudflare Pages is still serving an older release. The current code is committed on main and local browser tests validate the source."
-          fi
+          expected="2026.12.27-stability-v2"
+          for attempt in {1..12}; do
+            live="$(curl -fsS https://rent-share-preview2.pages.dev/ || true)"
+            if printf '%s' "$live" | grep -q "swapstay-release.*$expected"; then
+              echo "Production is serving release $expected."
+              exit 0
+            fi
+            echo "Waiting for Cloudflare Pages release $expected (attempt $attempt/12)."
+            sleep 30
+          done
+          echo "::error::Cloudflare Pages did not publish release $expected from main."
+          exit 1
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
