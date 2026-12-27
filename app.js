@@ -1,6 +1,9 @@
 
-(function(){
+(async function(){
 'use strict';
+if(!window.supabase?.createClient&&window.__swapstaySupabaseReady){
+ try{await window.__swapstaySupabaseReady}catch(e){console.warn('SwapStay Supabase CDN fallback failed',e)}
+}
 if(!window.supabase?.createClient){
  const app=document.getElementById('app');
  const main=document.getElementById('main');
