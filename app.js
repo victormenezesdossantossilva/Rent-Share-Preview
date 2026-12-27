@@ -1413,7 +1413,7 @@ async function home(){
       sb.from('swapstay_club_members').select('club_id').eq('user_id',user.id)
      ]);
      const clubRes=clubResult.status==='fulfilled'?clubResult.value:null,joined=memberResult.status==='fulfilled'?memberResult.value:null,joinedIds=new Set((joined?.data||[]).map(x=>x.club_id));
-     if(clubRes&&!clubRes.error)personalizedClubs=(clubRes.data||[]).filter(c=>!joinedIds.has(c.id)).map(c=>{const blob=normalizeTravelSearch([c.name,c.description,c.slug].join(' '));const score=signals.reduce((n,signal)=>n+(signal&&blob.includes(signal)?2:0),0)+(/praia|mar/.test(signals.join(' '))&&/praia|mar|litoral/.test(blob)?2:0)+(/frio|montanha|serra/.test(signals.join(' '))&&/frio|montanha|serra/.test(blob)?2:0);return {...c,score}}).filter(c=>c.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
+     if(clubRes&&!clubRes.error&&joined&&!joined.error)personalizedClubs=(clubRes.data||[]).filter(c=>!joinedIds.has(c.id)).map(c=>{const blob=normalizeTravelSearch([c.name,c.description,c.slug].join(' '));const score=signals.reduce((n,signal)=>n+(signal&&blob.includes(signal)?2:0),0)+(/praia|mar/.test(signals.join(' '))&&/praia|mar|litoral/.test(blob)?2:0)+(/frio|montanha|serra/.test(signals.join(' '))&&/frio|montanha|serra/.test(blob)?2:0);return {...c,score}}).filter(c=>c.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
     }
    }
   }catch(e){console.warn('Recomendações personalizadas indisponíveis:',e)}
