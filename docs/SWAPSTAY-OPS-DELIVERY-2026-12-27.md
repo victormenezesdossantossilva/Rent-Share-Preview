@@ -30,7 +30,7 @@
 ### Luma
 - Prompt atualizado para manter a persona de Personal Travel e transformar artigos/documentos em explicações naturais.
 - A interface não despeja mais a lista de fontes/artigos abaixo das respostas.
-- Quando o resort não existe no catálogo, a Luma deve pesquisar fontes oficiais e agências confiáveis, apresentar links úteis e deixar claro que disponibilidade/preço só são confirmados no fornecedor.
+- Quando o resort não existe no catálogo, a Luma deve priorizar parceiros e agências já integrados à Central de Viagem, além de fontes oficiais e agências confiáveis, apresentar links úteis e deixar claro que disponibilidade/preço só são confirmados no fornecedor.
 
 ### Catálogo RCI / Interval
 - Importadas as 12 páginas do diretório brasileiro de intercâmbio da Mahindra, identificado pela própria página como diretório externo powered by RCI: 300 códigos/listagens.
@@ -41,8 +41,8 @@
 - Diretórios de afiliação não representam inventário, datas livres, tarifas, elegibilidade ou disponibilidade confirmada.
 
 ## Serviços implantados no Supabase
-- `swapstay-ai` v61
-- `swapstay-luma-visitor` v20
+- `swapstay-ai` v62
+- `swapstay-luma-visitor` v21
 - `luma-crm-dashboard` v18
 - `rci-directory-sync` v6
 - Cron CRM: `*/5 * * * *`
