@@ -336,8 +336,8 @@ test('primary navigation renders crisp vector icons', async ({ page }) => {
 
 
 test('Supabase CDN failures show a retry screen instead of a blank app', async ({ page }) => {
-  await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', route => route.abort());
-  await page.route('https://unpkg.com/@supabase/supabase-js@2', route => route.abort());
+  await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0', route => route.abort());
+  await page.route('https://unpkg.com/@supabase/supabase-js@2.121.0', route => route.abort());
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await expect(page.locator('#main')).toContainText(/Não foi possível iniciar o SwapStay/i, { timeout: 12000 });
   await expect(page.locator('#main button')).toBeVisible();
