@@ -357,6 +357,12 @@ test('Supabase CDN failures show a retry screen instead of a blank app', async (
 });
 
 
+test('installed app shell receives the refreshed v66 cache', async ({ request }) => {
+  const response = await request.get(new URL('/sw.js', baseURL).toString());
+  expect(response.ok()).toBeTruthy();
+  expect(await response.text()).toContain("swapstay-shell-v66");
+});
+
 test('served shell advertises the final operations release', async ({ request }) => {
   const response = await request.get(baseURL);
   expect(response.ok()).toBeTruthy();
