@@ -1815,7 +1815,8 @@ async function clubsDirectoryPage(){
  const byId=new Map(categories.map(c=>[c.id,c])),mapped=new Map();
  links.forEach(link=>{const cat=byId.get(link.category_id);if(!cat)return;const rows=mapped.get(link.club_id)||[];rows.push(Object.assign({},cat,{is_primary:link.is_primary}));mapped.set(link.club_id,rows)});
  const memberIds=new Set(members.map(m=>m.club_id)),counts=new Map(stats.map(s=>[s.club_id,Number(s.member_count)||0]));
- const chips='<button type="button" class="active" data-club-filter="all">Todos</button>'+categories.map(c=>'<button type="button" data-club-filter="'+esc(c.slug)+'" data-club-category="'+esc(c.slug)+'"><span>'+esc(c.icon||'✦')+'</span> '+esc(c.name)+'</button>').join('');
+ const activeCategoryIds=new Set(links.map(x=>x.category_id));
+ const chips='<button type="button" class="active" data-club-filter="all">Todos</button>'+categories.map(c=>{const available=activeCategoryIds.has(c.id);return '<button type="button" data-club-filter="'+esc(c.slug)+'" data-club-category="'+esc(c.slug)+'" '+(available?'':'disabled title="Em breve"')+'><span>'+esc(c.icon||'✦')+'</span> '+esc(c.name)+(available?'':' <small>Em breve</small>')+'</button>'}).join('');
  const cards=clubs.map(club=>{
   const tags=mapped.get(club.id)||[],primary=tags.find(t=>t.is_primary)||tags[0],icon=primary&&primary.icon||club.emoji||'✈️',joined=memberIds.has(club.id);
   const searchText=[club.name,club.description].concat(tags.map(t=>t.name)).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
