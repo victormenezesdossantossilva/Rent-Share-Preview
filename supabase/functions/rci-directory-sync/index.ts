@@ -17,10 +17,10 @@ function decodeHtml(value: string) {
 }
 function plain(value: string) { return decodeHtml(value.replace(/<[^>]*>/g," ").replace(/\s+/g," ")).trim(); }
 function key(value: string) { return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(); }
-const STATE_NAMES:Record<string,string>={alagoas:"AL",bahia:"BA",ceara:"CE",distritofederal:"DF",espiritosanto:"ES",goias:"GO",maranhao:"MA",matogrosso:"MT",matogrossodosul:"MS",minasgerais:"MG",para:"PA",paraiba:"PB",parana:"PR",pernambuco:"PE",piaui:"PI",riodejaneiro:"RJ",riograndedonorte:"RN",riograndedosul:"RS",rondonia:"RO",roraima:"RR",santacatarina:"SC",saopaulo:"SP",sergipe:"SE",tocantins:"TO",acre:"AC",amapa:"AP",amazonas:"AM"};
-function stateName(value:string){return STATE_NAMES[key(value).replace(/\\s/g,"").replace(/[^a-z]/g,"")]||null}
+const STATE_NAMES:Record<string,string>={alagoas:"AL",bahia:"BA",ceara:"CE",distritofederal:"DF",espiritosanto:"ES",espiritusanto:"ES",goias:"GO",maranhao:"MA",matogrosso:"MT",matogrossodosul:"MS",minasgerais:"MG",para:"PA",paraiba:"PB",parana:"PR",pernambuco:"PE",piaui:"PI",riodejaneiro:"RJ",riograndedonorte:"RN",riograndedosul:"RS",rondonia:"RO",roraima:"RR",santacatarina:"SC",saopaulo:"SP",sergipe:"SE",tocantins:"TO",acre:"AC",amapa:"AP",amazonas:"AM"};
+function stateName(value:string){return STATE_NAMES[key(value).replace(/\s/g,"").replace(/[^a-z]/g,"")]||null}
 function normalizeCityAlias(value:string,ibge:Map<string,Set<string>>){
-  const clean=value.replace(/,?\\s*Brazil\\s*$/i,"").trim();
+  const clean=value.replace(/,?\s*Brazil\s*$/i,"").trim();
   const parts=clean.split(",").map(x=>x.trim()).filter(Boolean);
   if(parts.length>1){
     const last=parts[parts.length-1],state=stateName(last);
@@ -28,6 +28,9 @@ function normalizeCityAlias(value:string,ibge:Map<string,Set<string>>){
     const candidates=ibge.get(key(last));
     if(candidates?.size===1)return last;
   }
+  const alias=key(clean);
+  if(alias==="cidade de barretos")return "Barretos";
+  if(alias==="foz de iguacu")return "Foz do Iguaçu";
   return clean;
 }
 async function loadIbgeCities(){
@@ -45,8 +48,8 @@ async function loadIbgeCities(){
   return map;
 }
 function parseLocation(raw:string,ibge:Map<string,Set<string>>){
-  let value=raw.replace(/,?\\s*Brazil\\s*$/i,"").trim(),state:string|null=null;
-  const match=value.match(/^(.*?),\\s*([A-Z]{2})$/i);
+  let value=raw.replace(/,?\s*Brazil\s*$/i,"").trim(),state:string|null=null;
+  const match=value.match(/^(.*?),\s*([A-Z]{2})$/i);
   if(match)return {city:match[1].trim().replace(/[.,]+$/,""),state:match[2].toUpperCase()};
   const parts=value.split(",").map(x=>x.trim()).filter(Boolean);
   if(parts.length>1){
@@ -57,7 +60,10 @@ function parseLocation(raw:string,ibge:Map<string,Set<string>>){
       if(known?.size===1){value=last;state=[...known][0];}
     }
   }
-  const known=ibge.get(key(value));
+  const alias=key(value);
+  if(alias==="cidade de barretos")return {city:"Barretos",state:"SP"};
+  if(alias==="foz de iguacu")return {city:"Foz do Iguaçu",state:"PR"};
+  const known=ibge.get(alias);
   if(!state&&known?.size===1)state=[...known][0];
   return {city:value.replace(/[.,]+$/,"").trim(),state};
 }
