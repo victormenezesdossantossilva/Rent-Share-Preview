@@ -1,0 +1,68 @@
+name: SwapStay Lighthouse performance audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Public URL to audit
+        required: false
+        default: https://rent-share-preview2.pages.dev
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'app.js'
+      - 'secondary-screens.js'
+      - 'assets/**'
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chrome
+        uses: browser-actions/setup-chrome@v1
+      - name: Install Lighthouse
+        run: npm install --no-save lighthouse
+      - name: Audit production (mobile)
+        env:
+          TARGET_URL: ${{ github.event.inputs.base_url || 'https://rent-share-preview2.pages.dev' }}
+        run: |
+          mkdir -p lighthouse-results
+          npx lighthouse "$TARGET_URL" --chrome-path="$(which chrome)" --chrome-flags="--headless --no-sandbox" --preset=mobile --output=json --output=html --output-path=./lighthouse-results/mobile
+      - name: Audit production (desktop)
+        env:
+          TARGET_URL: ${{ github.event.inputs.base_url || 'https://rent-share-preview2.pages.dev' }}
+        run: |
+          npx lighthouse "$TARGET_URL" --chrome-path="$(which chrome)" --chrome-flags="--headless --no-sandbox" --preset=desktop --output=json --output=html --output-path=./lighthouse-results/desktop
+      - name: Summarize key metrics
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          for (const mode of ['mobile','desktop']) {
+            const r = JSON.parse(fs.readFileSync(`lighthouse-results/${mode}.report.json`, 'utf8'));
+            const a = r.audits;
+            const score = id => a[id]?.score == null ? 'n/a' : Math.round(a[id].score * 100);
+            const value = id => a[id]?.displayValue || 'n/a';
+            console.log(`## ${mode}`);
+            console.log(`Performance: ${score('performance')}; LCP: ${value('largest-contentful-paint')}; TBT: ${value('total-blocking-time')}; CLS: ${value('cumulative-layout-shift')}; SI: ${value('speed-index')}`);
+            for (const id of ['forced-reflow','lcp-breakdown','network-dependency-tree-insight','uses-long-cache-ttl',' modern-image-formats','uses-optimized-images','legacy-javascript','third-party-summary','bootup-time','mainthread-work-breakdown','unused-javascript','unused-css-rules','long-tasks','non-composited-animations']) {
+              const item = a[id];
+              if (item && item.score !== 1) console.log(`- ${id}: ${item.displayValue || item.title}`);
+            }
+          }
+          NODE
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: swapstay-lighthouse-reports
+          path: lighthouse-results/
+          if-no-files-found: error
