@@ -1,6 +1,6 @@
 /* SwapStay service worker: offline app shell + push.
    Never cache authenticated Supabase/API responses or private user data. */
-const SHELL_CACHE = 'swapstay-shell-v65';
+const SHELL_CACHE = 'swapstay-shell-v66';
 const SHELL_ASSETS = ['/', '/index.html', '/app.js', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon.svg', '/brand-wordmark.svg', '/apple-touch-icon.svg', '/apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
@@ -47,8 +47,23 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Stale-while-revalidate for same-origin static assets only.
-  if (/\.(?:css|js|svg|png|webp|avif|woff2?|ico|webmanifest)$/i.test(url.pathname)) {
+  // JavaScript must be fresh: stale application bundles can keep fatal runtime errors alive.
+  if (/\.js$/i.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      try {
+        const response = await fetch(request, { cache: 'no-store' });
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch (_) {
+        return (await cache.match(request)) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // Stale-while-revalidate for other same-origin static assets only.
+  if (/\.(?:css|svg|png|webp|avif|woff2?|ico|webmanifest)$/i.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL_CACHE);
       const cached = await cache.match(request);
