@@ -292,3 +292,24 @@ test('Luma shows a retry action when the visitor AI endpoint is temporarily unav
   await page.locator('#swapAiComposer button[type="submit"]').click();
   await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible({ timeout: 15000 });
 });
+
+
+test('help center opens for guests and the manual search filters practical guidance', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await page.locator('[data-page="help"]').first().click();
+  await expect(page.getByRole('heading', { name: /Viajar fica mais simples/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Como usar o SwapStay/i })).toBeVisible();
+  const search = page.locator('#helpSearch');
+  await expect(search).toBeVisible();
+  await search.fill('troca');
+  await expect(page.locator('[data-help-topic]:visible')).toHaveCount(1);
+  await expect(page.locator('[data-help-topic]:visible')).toContainText(/Solicitar uma troca/i);
+});
+
+test('brand intro no longer blocks entry into the app', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await expect(page.locator('#brandIntro')).toBeHidden({ timeout: 5000 });
+  await expect(page.locator('#main')).toBeVisible();
+  await expect(page.locator('[data-page="help"]').first()).toBeEnabled();
+});
