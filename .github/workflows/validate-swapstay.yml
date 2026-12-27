@@ -21,3 +21,5 @@ jobs:
         run: node scripts/validate-inline-js.mjs
       - name: Parse lazy-loaded JavaScript modules
         run: node --check luma.js
+      - name: Parse lazy-loaded secondary screens
+        run: node --check secondary-screens.js
