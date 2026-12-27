@@ -53,3 +53,11 @@
 - A reconciliação RCI buscou 12/12 páginas e importou 300 entradas.
 - A base final foi verificada sem grupos duplicados no catálogo brasileiro.
 - A publicação em Cloudflare Pages só deve ser considerada confirmada quando o workflow detectar o marcador `2026.12.27-swapstay-ops-v1` no site de produção e o smoke test passar.
+
+### Convites automáticos da Luma
+- Nova rotina `app_private.swapstay_luma_invite_batch`, agendada diariamente às 12:15 UTC (09:15 em Fortaleza).
+- Convites são notificações internas do app, com texto adaptado ao segmento do CRM e botão para abrir a conversa com a Luma.
+- Exige consentimento explícito: `marketing_opt_in=true`, canal `in_app` permitido, `do_not_contact=false` e alertas internos ativos.
+- Respeita horário silencioso, limite diário de notificações e intervalo mínimo de 14 dias por pessoa.
+- A Central de Preferências do perfil permite autorizar ou revogar convites. Não há disparo por e-mail ou WhatsApp nesta rotina.
+- O teste transacional confirmou a criação de uma notificação quando as condições são atendidas e fez rollback; nenhum convite de teste ficou gravado. Os usuários atuais que autorizaram apenas e-mail não recebem convites no app até habilitarem esse canal.
