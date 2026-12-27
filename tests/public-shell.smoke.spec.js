@@ -367,6 +367,8 @@ test('capture mobile homepage CSS rule usage for safe stylesheet splitting', asy
   const page = await context.newPage();
   await allowLocalSupabaseCors(page);
   const cdp = await context.newCDPSession(page);
+  const styleSheets = new Map();
+  cdp.on('CSS.styleSheetAdded', event => styleSheets.set(event.header.styleSheetId, event.header));
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
   await cdp.send('CSS.startRuleUsageTracking');
@@ -375,7 +377,7 @@ test('capture mobile homepage CSS rule usage for safe stylesheet splitting', asy
   await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(1800);
   const { ruleUsage } = await cdp.send('CSS.stopRuleUsageTracking');
-  const { headers } = await cdp.send('CSS.getAllStyleSheets');
+  const headers = [...styleSheets.values()];
   const unused = [];
   for (const header of headers) {
     const sheet = await cdp.send('CSS.getStyleSheetText', { styleSheetId: header.styleSheetId }).catch(() => null);
@@ -411,9 +413,14 @@ test('probe resized Tripadvisor image variants without changing production conte
     ['500x278', '?w=500&h=278&s=1'],
     ['480x267', '?w=480&h=267&s=1'],
   ];
+  const sourcePath = 'dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/dom-pedro-laguna.jpg';
+  const proxyVariants = [
+    ['weserv', 'https://images.weserv.nl/?url=' + encodeURIComponent(sourcePath) + '&w=480&h=320&fit=cover&output=webp&q=75'],
+    ['wsrv', 'https://wsrv.nl/?url=' + encodeURIComponent(sourcePath) + '&w=480&h=320&output=webp&q=75'],
+  ];
   const responses = [];
   page.on('response', response => {
-    if (response.url().includes('dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/')) {
+    if (response.url().includes('dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/') || /(?:images\.weserv\.nl|wsrv\.nl)/.test(response.url())) {
       responses.push({ url: response.url(), status: response.status(), contentLength: response.headers()['content-length'] || null, contentType: response.headers()['content-type'] || null });
     }
   });
@@ -424,8 +431,16 @@ test('probe resized Tripadvisor image variants without changing production conte
     image.onerror = () => { clearTimeout(timer); resolve({ label, loaded: false, error: true }); };
     image.src = base + query;
   }))), { base, variants });
+  const proxyResults = await page.evaluate(async ({ proxyVariants }) => Promise.all(proxyVariants.map(([label, url]) => new Promise(resolve => {
+    const image = new Image();
+    const timer = setTimeout(() => resolve({ label, loaded: false, timeout: true }), 12000);
+    image.onload = () => { clearTimeout(timer); resolve({ label, loaded: true, width: image.naturalWidth, height: image.naturalHeight }); };
+    image.onerror = () => { clearTimeout(timer); resolve({ label, loaded: false, error: true }); };
+    image.src = url;
+  }))), { proxyVariants });
   const fs = await import('node:fs/promises');
   await fs.mkdir('artifacts', { recursive: true });
-  await fs.writeFile('artifacts/tripadvisor-image-variants.json', JSON.stringify({ results, responses }, null, 2));
+  await fs.writeFile('artifacts/tripadvisor-image-variants.json', JSON.stringify({ results, proxyResults, responses }, null, 2));
   expect(results.length).toBe(variants.length);
+  expect(proxyResults.length).toBe(proxyVariants.length);
 });
