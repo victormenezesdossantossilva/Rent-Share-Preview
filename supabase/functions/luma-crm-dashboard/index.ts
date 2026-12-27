@@ -79,6 +79,20 @@ Deno.serve(async(req:Request)=>{
    if(!updated)return reply({error:"Support case not found"},404);
    return reply({ok:true,case:updated});
   }
+  if(requestBody?.action==="outreach_summary"){
+   const since=new Date(Date.now()-30*24*60*60*1000).toISOString();
+   const [sent,contacts,prefs,last]=await Promise.all([
+    db.from("notifications").select("id",{count:"exact",head:true}).eq("type","luma_invite").gte("created_at",since),
+    readAllRows(()=>db.from("luma_contact_preferences").select("user_id,marketing_opt_in,allowed_channels,do_not_contact")),
+    readAllRows(()=>db.from("notification_preferences").select("user_id,in_app_enabled")),
+    db.from("notifications").select("created_at").eq("type","luma_invite").order("created_at",{ascending:false}).limit(1).maybeSingle()
+   ]);
+   if(sent.error||contacts.error||prefs.error||last.error)throw new Error("Could not load Luma outreach metrics.");
+   const prefMap=new Map((prefs.data||[]).map((x:any)=>[x.user_id,x.in_app_enabled]));
+   const eligible=(contacts.data||[]).filter((x:any)=>x.marketing_opt_in&&!x.do_not_contact&&Array.isArray(x.allowed_channels)&&x.allowed_channels.includes("in_app")&&prefMap.get(x.user_id)===true).length;
+   const optedIn=(contacts.data||[]).filter((x:any)=>x.marketing_opt_in&&!x.do_not_contact&&Array.isArray(x.allowed_channels)&&x.allowed_channels.includes("in_app")).length;
+   return reply({ok:true,sent_30d:sent.count||0,eligible_in_app:eligible,opted_in_in_app:optedIn,last_sent_at:last.data?.created_at||null,frequency_cap_days:14});
+  }
   if(requestBody?.action==="catalog_summary"){
    const [resortsCount,rci,interval]=await Promise.all([
     db.from("resorts").select("id",{count:"exact",head:true}).eq("country","BR").eq("is_catalog",true),
