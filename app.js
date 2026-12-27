@@ -1175,7 +1175,7 @@ async function saveFeedPreferences(){if(!user)return;const split=id=>($(id)?.val
 async function travelerCenterPage(){
  if(!user){openAuth('Entre na sua conta para acessar sua Central do Viajante.');return}
  const key='swapstay:traveler-center:v1:'+user.id;
- const read=()=>{try{const x=JSON.parse(localStorage.getItem(key)||'{}');return {plans:Array.isArray(x.plans)?x.plans:[],checks:Array.isArray(x.checks)?x.checks:[]}}catch(e){return {plans:[],checks:[]}}};
+ const read=()=>{try{const x=JSON.parse(localStorage.getItem(key)||'{}');return {plans:Array.isArray(x.plans)?x.plans.filter(p=>p&&typeof p==='object'&&typeof p.destination==='string').map(p=>({destination:String(p.destination).slice(0,100),start:typeof p.start==='string'?p.start:'',end:typeof p.end==='string'?p.end:'',people:String(p.people||'1')})):[],checks:Array.isArray(x.checks)?x.checks.filter(v=>typeof v==='string'&&['docs','booking','insurance','money','connectivity','health'].includes(v)):[]}}catch(e){return {plans:[],checks:[]}}};
  let data=read();
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(data));return true}catch(e){toast('Não foi possível salvar neste dispositivo. Verifique o espaço disponível.');return false}};
  const first=esc((profile?.full_name||user.email||'viajante').trim().split(/\s+/)[0]);
@@ -2465,6 +2465,56 @@ document.addEventListener('click',e=>{
  e.preventDefault();e.stopImmediatePropagation();
  try{openPushSettingsPanel()}catch(error){console.error('push settings panel failed',error);toast('Não foi possível abrir o painel. Recarregue a página e tente novamente.')}
 },true);
+
+/* Instagram-style notification popover: header bell never navigates away. */
+let swapstayNoticePopoverOpen=false;
+function closeSwapstayNoticePopover(){
+ const panel=$('swapstayNoticePopover');if(panel)panel.remove();
+ swapstayNoticePopoverOpen=false;
+}
+async function openSwapstayNoticePopover(){
+ if(!user){openAuth('Entre na sua conta para acompanhar suas notificações.');return}
+ if(swapstayNoticePopoverOpen){closeSwapstayNoticePopover();return}
+ closeSwapstayNoticePopover();swapstayNoticePopoverOpen=true;
+ const panel=document.createElement('section');panel.id='swapstayNoticePopover';panel.className='swapstay-notice-popover';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Notificações recentes');
+ panel.innerHTML='<div class="swapstay-notice-head"><div><b>Notificações</b><small>O que está acontecendo na sua viagem</small></div><button type="button" class="swapstay-notice-close" aria-label="Fechar">×</button></div><div class="swapstay-notice-body"><div class="swapstay-notice-loading">Carregando novidades…</div></div><div class="swapstay-notice-foot"><button type="button" class="swapstay-notice-all">Ver todas as notificações</button></div>';
+ document.body.appendChild(panel);
+ panel.querySelector('.swapstay-notice-close').addEventListener('click',closeSwapstayNoticePopover);
+ panel.querySelector('.swapstay-notice-all').addEventListener('click',()=>{closeSwapstayNoticePopover();go('notifications')});
+ try{
+  const r=await sb.from('notifications').select('id,type,message,created_at,read_at,conversation_id,listing_id').eq('user_id',user.id).order('created_at',{ascending:false}).limit(12);
+  if(r.error)throw r.error;
+  if(!panel.isConnected)return;
+  const rows=r.data||[];
+  panel.querySelector('.swapstay-notice-body').innerHTML=rows.length?rows.map(n=>{
+   const icon=n.type==='message'?'✉':n.type==='like'?'♡':n.type==='follow'?'◎':n.type==='booking'?'▦':n.type==='comment'?'▤':'♧';
+   const when=new Date(n.created_at).toLocaleString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+   return '<button type="button" class="swapstay-notice-row '+(n.read_at?'':'is-unread')+'" data-pop-notice="'+esc(n.id)+'" data-pop-conversation="'+esc(n.conversation_id||'')+'" data-pop-type="'+esc(n.type||'')+'" data-pop-listing="'+esc(n.listing_id||'')+'"><span class="swapstay-notice-icon">'+icon+'</span><span class="swapstay-notice-copy"><b>'+esc(notificationTypeLabel(n.type))+'</b><span>'+esc(n.message||'Você tem uma nova atualização no SwapStay.')+'</span><small>'+esc(when)+'</small></span>'+(n.read_at?'':'<i aria-label="Não lida"></i>')+'</button>';
+  }).join(''):'<div class="swapstay-notice-empty"><span>✦</span><b>Tudo em dia!</b><p>Quando algo acontecer, você verá por aqui.</p></div>';
+  panel.querySelectorAll('[data-pop-notice]').forEach(row=>row.addEventListener('click',async()=>{
+   const id=row.dataset.popNotice,conversation=row.dataset.popConversation,type=row.dataset.popType,listing=row.dataset.popListing;
+   row.disabled=true;
+   try{await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id);await refreshUnreadNotificationCount?.().catch(()=>{});}catch(error){console.warn('Notification read update',error)}
+   closeSwapstayNoticePopover();
+   if(conversation){activeChat=conversation;await go('chatroom')}
+   else if(listing){selectedListing=listing;await go('details')}
+   else if(type==='exchange_request'||type==='rental_request'){await go('trips')}
+   else if(type==='club_post'){await go('community')}
+   else await go('notifications');
+  }));
+ }catch(error){
+  console.error('Notification popover failed',error);
+  if(panel.isConnected)panel.querySelector('.swapstay-notice-body').innerHTML='<div class="swapstay-notice-error">Não foi possível carregar agora. <button type="button" class="swapstay-notice-retry">Tentar novamente</button></div>';
+  panel.querySelector('.swapstay-notice-retry')?.addEventListener('click',()=>{closeSwapstayNoticePopover();openSwapstayNoticePopover()});
+ }
+}
+document.addEventListener('click',e=>{
+ const bell=e.target?.closest?.('header [data-page="notifications"]');
+ if(bell){e.preventDefault();e.stopImmediatePropagation();openSwapstayNoticePopover();return}
+ if(swapstayNoticePopoverOpen&&!e.target?.closest?.('#swapstayNoticePopover'))closeSwapstayNoticePopover();
+},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSwapstayNoticePopover()});
+
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const busy=!!(b.dataset.notificationOpenchat||b.dataset.notificationExchanges||b.dataset.notificationRentals||b.dataset.follow||b.dataset.msgrequestaccept||b.dataset.msgrequestdecline||b.dataset.chatmain||b.dataset.chatrequesttab||b.dataset.postdelete||b.dataset.postmenu||b.dataset.profilepostmenu||b.dataset.profiledelete||b.dataset.profilestorydelete||b.dataset.storymenu||b.dataset.storyedit||b.dataset.storydeleteconfirm||b.dataset.storydelete||b.id==='forgot'||b.id==='savepassword'||b.id==='sendotp'||b.id==='verifyotp'||b.id==='signout'||b.dataset.listing||b.dataset.resort||b.dataset.saveListing||b.dataset.interestRent||b.dataset.interestExchange||b.dataset.rent||b.dataset.confirmexchange||b.dataset.weekstatus||b.dataset.contact||b.dataset.createstory||b.dataset.story||b.dataset.publishquick||b.dataset.like||b.dataset.follow||b.dataset.messageuser||b.dataset.respond||b.dataset.rentalrespond||b.dataset.cancelexchange||b.dataset.openchat||b.dataset.readnotice||b.dataset.readall||b.dataset.enablepush||b.dataset.disablepush||b.dataset.verification||b.dataset.reload||b.dataset.findmatches);const oldButtonText=b.textContent;if(busy){b.disabled=true;b.setAttribute('aria-busy','true')}try{
 if(b.hasAttribute('data-mobile-more-page')){const targetPage=b.dataset.page;closeModal();if(targetPage)await go(targetPage);return}if(b.hasAttribute('data-mobile-more')){openMobileNavigationMenu();return}if(b.id==='accountbtn'){openAuth();return}if(b.id==='closeauth'){closeAuth();return}if(b.dataset.authopen){openAuth('Entre ou crie sua conta para participar da comunidade.');return}if(b.dataset.newpost){const composer=$('quickpost');if(composer){composer.scrollIntoView({behavior:'smooth',block:'center'});composer.focus()}else toast('Abra a Comunidade para fazer uma publicação.');return}if(b.dataset.page){await go(b.dataset.page);return}
 if(b.dataset.authmode){setAuthMode(b.dataset.authmode);return}
