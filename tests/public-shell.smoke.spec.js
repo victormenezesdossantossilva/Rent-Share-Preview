@@ -333,3 +333,12 @@ test('served shell advertises the final operations release', async ({ request })
   expect(response.ok()).toBeTruthy();
   expect(await response.text()).toContain('2026.12.27-swapstay-ops-v6');
 });
+
+ 
+test('header inbox and notification actions use modern vector icons', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await expect(page.locator('header button[data-page="chat"] svg.header-action-icon')).toBeVisible();
+  await expect(page.locator('header button[data-page="notifications"] svg.header-action-icon')).toBeVisible();
+  await expect(page.locator('#bottom [data-mobile-more] svg.nav-icon')).toBeVisible();
+});
