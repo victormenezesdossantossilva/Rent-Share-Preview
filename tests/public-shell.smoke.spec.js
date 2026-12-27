@@ -397,3 +397,33 @@ test('capture mobile homepage CSS rule usage for safe stylesheet splitting', asy
   expect(unused.length).toBeGreaterThan(0);
   await context.close();
 });
+
+
+test('probe resized Tripadvisor image variants without changing production content', async ({ page }) => {
+  const base = 'https://dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/dom-pedro-laguna.jpg';
+  const variants = [
+    ['640x480', '?w=640&h=480&s=1'],
+    ['640x500', '?w=640&h=500&s=1'],
+    ['640x360', '?w=640&h=360&s=1'],
+    ['600x333', '?w=600&h=333&s=1'],
+    ['500x278', '?w=500&h=278&s=1'],
+    ['480x267', '?w=480&h=267&s=1'],
+  ];
+  const responses = [];
+  page.on('response', response => {
+    if (response.url().includes('dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/')) {
+      responses.push({ url: response.url(), status: response.status(), contentLength: response.headers()['content-length'] || null, contentType: response.headers()['content-type'] || null });
+    }
+  });
+  const results = await page.evaluate(async ({ base, variants }) => Promise.all(variants.map(([label, query]) => new Promise(resolve => {
+    const image = new Image();
+    const timer = setTimeout(() => resolve({ label, loaded: false, timeout: true }), 9000);
+    image.onload = () => { clearTimeout(timer); resolve({ label, loaded: true, width: image.naturalWidth, height: image.naturalHeight }); };
+    image.onerror = () => { clearTimeout(timer); resolve({ label, loaded: false, error: true }); };
+    image.src = base + query;
+  }))), { base, variants });
+  const fs = await import('node:fs/promises');
+  await fs.mkdir('artifacts', { recursive: true });
+  await fs.writeFile('artifacts/tripadvisor-image-variants.json', JSON.stringify({ results, responses }, null, 2));
+  expect(results.length).toBe(variants.length);
+});
