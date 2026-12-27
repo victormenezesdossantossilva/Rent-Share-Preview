@@ -21,11 +21,12 @@ async function allowLocalSupabaseCors(page) {
   ];
   const categoryIds = categorySlugs.map((_,i)=>'22222222-2222-4222-8222-'+String(i+1).padStart(12,'0'));
   const resorts = [
-    {id:'44444444-4444-4444-8444-444444444441',name:'Acqua Beach Park Resort',city:'Aquiraz',state:'CE',country:'BR',is_catalog:true},
-    {id:'44444444-4444-4444-8444-444444444442',name:'Wellness Beach Park Resort',city:'Aquiraz',state:'CE',country:'BR',is_catalog:true},
-    {id:'44444444-4444-4444-8444-444444444443',name:'Ohana Beach Park Resort',city:'Aquiraz',state:'CE',country:'BR',is_catalog:true},
-    {id:'44444444-4444-4444-8444-444444444444',name:'Costão do Santinho Resort',city:'Florianópolis',state:'SC',country:'BR',is_catalog:true},
-    {id:'44444444-4444-4444-8444-444444444445',name:'Jurema Águas Quentes',city:'Iretama',state:'PR',country:'BR',is_catalog:true},
+    {id:'44444444-4444-4444-8444-444444444441',name:'Salinas Park Resort',city:'Salinópolis',state:'PA',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
+    {id:'44444444-4444-4444-8444-444444444442',name:'Acqua Beach Park Resort',city:'Aquiraz',state:'CE',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
+    {id:'44444444-4444-4444-8444-444444444443',name:'Encontro das Águas Thermas Resort',city:'Caldas Novas',state:'GO',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
+    {id:'44444444-4444-4444-8444-444444444444',name:'Aldeia das Águas Park Resort',city:'Barra do Piraí',state:'RJ',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
+    {id:'44444444-4444-4444-8444-444444444445',name:'Costão do Santinho Resort',city:'Florianópolis',state:'SC',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
+    {id:'44444444-4444-4444-8444-444444444446',name:'Wellness Beach Park Resort',city:'Aquiraz',state:'CE',country:'BR',is_catalog:true,cover_url:'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85'},
   ];
   const vacationClubIds = Array.from({length:10},(_,i)=>'33333333-3333-4333-8333-'+String(i+1).padStart(12,'0'));
   const vacationNames = [
@@ -54,9 +55,9 @@ async function allowLocalSupabaseCors(page) {
     category_id,club_id:clubIds[i===0?0:i===1?1:i===2?2:i===3?3:i===4?4:i===5?5:i%6],is_primary:i<6,
   }));
   const affiliations = [
-    {resort_id:resorts[0].id,network:'RCI',resort_code:'C792',source_url:'https://www.rci.com/resort-directory/resort-directory/list-view'},
-    {resort_id:resorts[1].id,network:'RCI',resort_code:'DJ60',source_url:'https://www.rci.com/resort-directory/resort-directory/list-view'},
-    {resort_id:resorts[3].id,network:'Interval International',resort_code:'PHR',source_url:'https://www.intervalworld.com/web/cs?a=1502&areaCode=917'},
+    {resort_id:resorts[1].id,network:'RCI',resort_code:'C792',source_url:'https://www.rci.com/resort-directory/resort-directory/list-view'},
+    {resort_id:resorts[5].id,network:'RCI',resort_code:'DJ60',source_url:'https://www.rci.com/resort-directory/resort-directory/list-view'},
+    {resort_id:resorts[4].id,network:'Interval International',resort_code:'PHR',source_url:'https://www.intervalworld.com/web/cs?a=1502&areaCode=917'},
   ];
   const fixtures = {
     swapstay_clubs:clubs,
@@ -67,9 +68,9 @@ async function allowLocalSupabaseCors(page) {
     vacation_clubs:vacationClubs,
     resort_exchange_affiliations:affiliations,
     vacation_club_resorts:[
-      {vacation_club_id:vacationClubIds[1],resort_id:resorts[0].id},
+      {vacation_club_id:vacationClubIds[1],resort_id:resorts[5].id},
       {vacation_club_id:vacationClubIds[1],resort_id:resorts[1].id},
-      {vacation_club_id:vacationClubIds[3],resort_id:resorts[3].id},
+      {vacation_club_id:vacationClubIds[3],resort_id:resorts[4].id},
     ],
     posts:[],post_likes:[],comments:[],stories:[],profiles:[],notifications:[],post_media:[],
     follows:[],user_preferences:[],user_events:[],saved_posts:[],club_helpful_marks:[],
