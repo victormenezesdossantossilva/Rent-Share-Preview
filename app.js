@@ -2714,10 +2714,10 @@ async function verification(){
    $('trustStart')?.click();
    return;
   }
-  const docs=await sb.from('documents').select('id').eq('user_id',user.id).in('document_type',['identity','ownership']).limit(1);
+  const docs=await sb.from('documents').select('id').eq('user_id',user.id).eq('document_type','identity').limit(1);
   if(docs.error)throw docs.error;
   if(!docs.data?.length){
-   toast('Envie primeiro um documento de identidade ou comprovante de propriedade.');
+   toast('Envie primeiro um documento de identidade para solicitar a verificação do perfil. Comprovantes de propriedade podem ser anexados separadamente.');
    return;
   }
   const existing=await sb.from('verification_requests').select('id,status').eq('user_id',user.id).eq('status','pending').limit(1);
