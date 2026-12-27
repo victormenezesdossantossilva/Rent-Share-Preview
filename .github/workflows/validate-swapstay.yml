@@ -19,3 +19,5 @@ jobs:
           node-version: 22
       - name: Parse inline JavaScript and verify shell markers
         run: node scripts/validate-inline-js.mjs
+      - name: Parse lazy-loaded JavaScript modules
+        run: node --check luma.js
