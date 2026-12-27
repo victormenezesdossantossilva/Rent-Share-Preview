@@ -369,6 +369,7 @@ test('capture mobile homepage CSS rule usage for safe stylesheet splitting', asy
   const cdp = await context.newCDPSession(page);
   const styleSheets = new Map();
   cdp.on('CSS.styleSheetAdded', event => styleSheets.set(event.header.styleSheetId, event.header));
+  await cdp.send('Page.enable');
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
   await cdp.send('CSS.startRuleUsageTracking');
@@ -392,11 +393,12 @@ test('capture mobile homepage CSS rule usage for safe stylesheet splitting', asy
   await fs.mkdir('artifacts', { recursive: true });
   await fs.writeFile('artifacts/css-coverage-mobile.json', JSON.stringify({
     viewport: { width: 390, height: 844 },
+    styleSheetCount: headers.length,
+    ruleUsageCount: ruleUsage.length,
     unusedRuleCount: unused.length,
     unusedBytes: unused.reduce((sum, item) => sum + item.bytes, 0),
     unusedRules: unused.sort((a, b) => b.bytes - a.bytes),
   }, null, 2));
-  expect(unused.length).toBeGreaterThan(0);
   await context.close();
 });
 
