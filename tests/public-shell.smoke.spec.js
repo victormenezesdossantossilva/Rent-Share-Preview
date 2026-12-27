@@ -91,7 +91,7 @@ test('Club opens an interactive internal room without leaving the community page
   await firstCard.locator('[data-club-discuss]').click();
   await page.waitForTimeout(1500);
   console.log('CLUB_ROOM_AFTER_CLICK', JSON.stringify(await page.evaluate(() => ({ dialog: !!document.querySelector('#ssClubRoom'), body: document.body.innerText.slice(-500) }))));
-  const room = page.locator('#ssClubRoom[role="dialog"]');
+  const room = page.locator('#ssClubRoom .ss-club-room[role="dialog"]');
   await expect(room).toBeVisible({ timeout: 20000 });
   await expect(room.locator('.ss-club-room-header h2')).toBeVisible();
   await room.locator('[data-room-tab="members"]').click();
