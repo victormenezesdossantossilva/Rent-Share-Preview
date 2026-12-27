@@ -989,21 +989,26 @@ function translateSwapStay(lang,save=true,root=document.body){
 }
 function initLanguage(){
  let lang='pt';try{lang=localStorage.getItem('swapstay-language')||'pt'}catch(e){}
- translateSwapStay(lang,false);
+ // O idioma padrão da interface já é português. Evite percorrer todo o DOM e
+ // executar centenas de substituições regex no primeiro carregamento.
+ appLanguage=['pt','en','es'].includes(lang)?lang:'pt';
+ if(appLanguage==='pt'){
+  document.documentElement.lang='pt-BR';
+  document.querySelectorAll('[data-language]').forEach(button=>button.classList.toggle('active',button.dataset.language==='pt'));
+ }else translateSwapStay(appLanguage,false);
  if(languageInitialized)return;
  languageInitialized=true;
  document.querySelectorAll('[data-language]').forEach(b=>b.addEventListener('click',()=>translateSwapStay(b.dataset.language)));
- // Tradução incremental de todas as regiões que recebem conteúdo dinâmico.
- // Cabeçalho, navegação lateral e barra inferior também são observados para evitar
- // que os nomes das abas permaneçam em português após trocar o idioma.
+ // Tradução incremental somente quando um idioma adicional estiver ativo.
+ // O conteúdo nativo e dinâmico do SwapStay é escrito em português.
  const targets=['main','modalroot','side','bottom','auth','toast']
   .map(id=>document.getElementById(id)).filter(Boolean);
  const header=document.querySelector('.top');if(header)targets.push(header);
  targets.forEach(target=>{
   let queued=false;
   new MutationObserver(()=>{
-   if(queued)return;queued=true;
-   requestAnimationFrame(()=>{queued=false;translateSwapStay(appLanguage,false,target)});
+   if(appLanguage==='pt'||queued)return;queued=true;
+   requestAnimationFrame(()=>{queued=false;if(appLanguage!=='pt')translateSwapStay(appLanguage,false,target)});
   }).observe(target,{childList:true,subtree:true,characterData:true});
  });
 }
