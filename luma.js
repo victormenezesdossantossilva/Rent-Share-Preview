@@ -263,26 +263,6 @@ lumaIntegratedLayout.textContent=`
 document.head.appendChild(lumaIntegratedLayout);
 
 
-const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';aiLaunch.innerHTML='<img src="assets/luma/luma-main.webp" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
-aiLaunch.setAttribute('aria-label','Abrir conversa com a Luma');
-
-/* LUMA COMPACT LAUNCHER — rosto circular com mensagem contextual no hover */
-const lumaCompactLauncherCss=document.createElement('style');
-lumaCompactLauncherCss.id='swapstay-luma-compact-launcher-v1';
-lumaCompactLauncherCss.textContent=`
-#swapAiLauncher{width:58px!important;height:58px!important;min-width:58px!important;min-height:58px!important;padding:3px!important;display:grid!important;place-items:center!important;gap:0!important;border:2px solid #ffffff!important;border-radius:50%!important;background:#10264a!important;box-shadow:0 8px 26px #07173545,0 0 0 1px #ffffff70!important;overflow:visible!important;transition:transform .18s ease,box-shadow .18s ease!important}
-#swapAiLauncher>img{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:50%!important;object-fit:cover!important;object-position:center 20%!important;padding:0!important;background:#17345f!important}
-#swapAiLauncher>span{display:none!important}
-#swapAiLauncher:after{content:attr(data-tooltip);position:absolute;right:calc(100% + 12px);top:50%;transform:translate(5px,-50%);width:max-content;max-width:min(280px,calc(100vw - 112px));white-space:normal;text-align:left;line-height:1.4;font-size:12px;font-weight:700;color:#fff;background:#10264a;padding:11px 14px;border:1px solid #ffffff25;border-radius:13px;box-shadow:0 10px 28px #07173535;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,transform .18s ease,visibility .18s ease}
-#swapAiLauncher:before{content:"";position:absolute;right:calc(100% + 6px);top:50%;width:9px;height:9px;background:#10264a;border-right:1px solid #ffffff25;border-top:1px solid #ffffff25;transform:translateY(-50%) rotate(45deg);opacity:0;visibility:hidden;transition:opacity .18s ease}
-#swapAiLauncher:hover,#swapAiLauncher:focus-visible{transform:scale(1.045)!important;box-shadow:0 10px 30px #07173555,0 0 0 4px #7189df45!important}
-#swapAiLauncher:hover:after,#swapAiLauncher:focus-visible:after{opacity:1;visibility:visible;transform:translate(0,-50%)}
-#swapAiLauncher:hover:before,#swapAiLauncher:focus-visible:before{opacity:1;visibility:visible}
-@media(max-width:760px){#swapAiLauncher{width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important;padding:2px!important}#swapAiLauncher:after,#swapAiLauncher:before{display:none!important}}
-@media(prefers-reduced-motion:reduce){#swapAiLauncher,#swapAiLauncher:after,#swapAiLauncher:before{transition:none!important}}
-`;
-document.head.appendChild(lumaCompactLauncherCss);
-
 const aiPanel=document.createElement('section');aiPanel.id='swapAiPanel';aiPanel.innerHTML='<aside id="swapAiStage" aria-label="Luma, sua concierge de viagens"><div class="luma-orbit"><img src="assets/luma/luma-full-clean.webp" alt="Luma, concierge virtual da SwapStay"></div><div class="luma-caption"><strong>Luma</strong><span>Sua concierge inteligente de viagens</span><div class="luma-status">Online para ajudar</div></div></aside><div class="swap-ai-chat"><header id="swapAiHeader"><div class="mark"><img src="assets/luma/luma-main.webp" alt="Luma"></div><div class="copy"><strong>Luma</strong><small></small></div><button type="button" id="swapAiClose" aria-label="Close">×</button></header><div id="swapAiTools"><span class="small muted">✦ Luma · SwapStay</span><div class="ai-tool-actions"><button type="button" id="swapAiNew"></button><button type="button" id="swapAiEnd">Finalizar</button></div></div><div id="swapAiMessages" aria-live="polite"></div><form id="swapAiComposer"><textarea id="swapAiInput" rows="1" maxlength="2000"></textarea><div class="compose"><small>Não compartilhe senhas ou dados de pagamento.</small><button type="button" id="swapAiVoice" title="Ouvir respostas" aria-pressed="false">🔊</button><button type="button" id="swapAiMic" class="swap-ai-record" title="Toque para falar com a Luma" aria-label="Gravar mensagem de voz" aria-pressed="false"><span class="swap-ai-record-icon" aria-hidden="true">🎙</span><span class="swap-ai-record-label">Falar</span></button><button id="swapAiSend" type="submit"></button></div></form></div>';document.body.appendChild(aiPanel);
 // Luma: preservar integralmente a fotografia original. Nenhum recorte ou remoção automática de fundo.
 const lumaPortrait=aiPanel.querySelector('#swapAiStage .luma-orbit img');
