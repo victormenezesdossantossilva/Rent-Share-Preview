@@ -7,6 +7,11 @@ const cors = {
 };
 
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const normalizeAdmin = (value: string) => normalize(value)
+  .replace(/^(estado|state|province|provincia|departamento|department|region)\\s+(de|do|da|of|del|the)\\s+/, "")
+  .replace(/^(estado|state|province|provincia|departamento|department|region)\\s+/, "")
+  .replace(/\\s+(state|province|provincia|department|region)$/, "")
+  .trim();
 const countryCodes: Record<string,string> = {
   "brasil":"BR","brazil":"BR","br":"BR","usa":"US","us":"US","united states":"US","mexico":"MX",
   "dominican republic":"DO","aruba":"AW","spain":"ES","espanha":"ES",
@@ -72,7 +77,7 @@ export default {
         const queryCity = cityAliases[normalize(group.city)] || group.city.replace(/\s*\([^)]*\)\s*/g, " ").trim();
         const usedMunicipalityAlias = normalize(queryCity) !== normalize(group.city);
         const geoUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
-        geoUrl.search = new URLSearchParams({ name: queryCity, count: "10", language: "en", format: "json" }).toString();
+        geoUrl.search = new URLSearchParams({ name: queryCity, count: "50", language: "en", format: "json" }).toString();
         let geoData: any = null;
         try {
           const geoResponse = await fetch(geoUrl, { headers: { "User-Agent": "SwapStay/1.0 destination-geocoding" } });
@@ -86,15 +91,15 @@ export default {
 
         const results = Array.isArray(geoData?.results) ? geoData.results : [];
         const wantedCountryCode = countryCodes[normalize(group.country)];
-        const expectedState = group.state && wantedCountryCode === "BR"
-          ? normalize(brazilStates[String(group.state).toUpperCase()] || group.state)
-          : normalize(group.state || "");
+        const expectedState = normalizeAdmin(group.state && wantedCountryCode === "BR"
+          ? (brazilStates[String(group.state).toUpperCase()] || group.state)
+          : (group.state || ""));
         const exact = results.find((item: any) => {
           const sameName = normalize(String(item.name || "")) === normalize(queryCity);
           const sameCountry = wantedCountryCode
             ? String(item.country_code || "").toUpperCase() === wantedCountryCode
             : normalize(String(item.country || "")) === normalize(group.country);
-          const actualState = normalize(String(item.admin1 || ""));
+          const actualState = normalizeAdmin(String(item.admin1 || ""));
           const sameState = !expectedState || actualState === expectedState;
           return sameName && sameCountry && sameState;
         });
