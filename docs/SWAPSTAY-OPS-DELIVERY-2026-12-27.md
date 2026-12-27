@@ -75,3 +75,5 @@
 - Pesquisa por nome, @usuário, e-mail exato, segmento e intenção; paginação de 50 por página e limite técnico de 100.
 - Índices trigram em nome e username, índices de segmento/intenção e índice de ordenação por classificação recente.
 - A busca de e-mail é restrita ao endpoint administrativo; os endereços não são enviados à Luma para classificação.
+
+- A busca CRM que lê e-mail executa em função `SECURITY DEFINER` com `search_path` fixo; execução revogada para `anon`/`authenticated` e concedida apenas a `service_role`. Nenhum acesso direto a `auth.users` foi concedido ao cliente.
