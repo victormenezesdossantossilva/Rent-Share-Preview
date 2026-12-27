@@ -159,6 +159,7 @@ test('Brazil vacation club directory and five-region resort highlights are visib
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await expect(page.locator('.home-destinations .home-destination')).toHaveCount(5, { timeout: 20000 });
   await page.locator('[data-page="clubs"]').first().click();
+  await expect(page.locator('.clubs-directory-hero h1')).toBeVisible({ timeout: 10000 });
   await expect(page.getByRole('heading', { name: 'Clubes de férias e redes de intercâmbio' })).toBeVisible({ timeout: 20000 });
   await expect.poll(() => page.locator('.ss-vacation-club-card').count()).toBeGreaterThanOrEqual(10);
   expect(await page.locator('.ss-vacation-club-resorts').count()).toBeGreaterThan(0);
