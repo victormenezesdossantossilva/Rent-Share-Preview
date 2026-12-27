@@ -2494,7 +2494,7 @@ async function openSwapstayNoticePopover(){
   panel.querySelectorAll('[data-pop-notice]').forEach(row=>row.addEventListener('click',async()=>{
    const id=row.dataset.popNotice,conversation=row.dataset.popConversation,type=row.dataset.popType,listing=row.dataset.popListing;
    row.disabled=true;
-   try{await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id);await refreshUnreadNotificationCount?.().catch(()=>{});}catch(error){console.warn('Notification read update',error)}
+   try{await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id);const count=await sb.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('read_at',null);if(!count.error){unreadNotificationCount=count.count||0;drawNav()}}catch(error){console.warn('Notification read update',error)}
    closeSwapstayNoticePopover();
    if(conversation){activeChat=conversation;await go('chatroom')}
    else if(listing){selectedListing=listing;await go('details')}
