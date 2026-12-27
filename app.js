@@ -903,6 +903,7 @@ function err(e){
  const raw=String(e&&e.message?e.message:e||'');
  const known=[
   ['cpf_registration_required','Cadastre seu CPF com segurança para continuar.'],
+  ['identity_verification_required','Cadastre seu CPF com segurança para publicar ofertas.'],
   ['host_role_required','Ative o modo anfitrião no seu perfil para continuar.'],
   ['host_has_active_marketplace_items','Resolva suas ofertas e solicitações antes de desativar o modo anfitrião.'],
   ['week_already_listed','Esta semana já possui uma oferta ativa.'],
@@ -921,7 +922,7 @@ function err(e){
   ['pending_requests_must_be_resolved_first','Resolva as solicitações pendentes antes de alterar a disponibilidade.']
  ];
  const match=known.find(([code])=>raw.toLowerCase().includes(code.toLowerCase()));
- if(raw.includes('cpf_registration_required')){
+ if(raw.includes('cpf_registration_required')||raw.includes('identity_verification_required')){
   toast('Cadastre seu CPF com segurança para continuar.');
   void go('profile').then(()=>$('trustStart')?.click()).catch(navError=>console.error('CPF navigation',navError));
   return;
