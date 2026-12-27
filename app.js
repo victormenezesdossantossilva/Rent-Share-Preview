@@ -904,6 +904,7 @@ function err(e){
  const known=[
   ['cpf_registration_required','Cadastre seu CPF com segurança para continuar.'],
   ['host_role_required','Ative o modo anfitrião no seu perfil para continuar.'],
+  ['host_has_active_marketplace_items','Resolva suas ofertas e solicitações antes de desativar o modo anfitrião.'],
   ['week_already_listed','Esta semana já possui uma oferta ativa.'],
   ['week_not_available','Esta semana não está disponível no momento.'],
   ['week_already_booked','Esta semana já recebeu uma solicitação de reserva.'],
