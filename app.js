@@ -7,7 +7,7 @@ if(!window.supabase?.createClient&&window.__swapstaySupabaseReady){
 if(!window.supabase?.createClient){
  const app=document.getElementById('app');
  const main=document.getElementById('main');
- if(app)app.classList.remove('hidden');
+ if(app&&!document.getElementById('brandIntro'))app.classList.remove('hidden');
  if(main)main.innerHTML='<section class="card" role="alert"><h2>Não foi possível iniciar o SwapStay</h2><p class="muted">A conexão segura não carregou. Verifique sua internet e tente novamente.</p><button class="btn blue" onclick="location.reload()">Tentar novamente</button></section>';
  return;
 }
@@ -16,6 +16,7 @@ const SUPA_KEY='sb_publishable_dcCHrPRnjKNHjkN4HdGcag_g1OWSVjq';
 const sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 window.__swapstaySupabase=sb;
 const $=id=>document.getElementById(id);
+const revealApp=()=>{const app=$('app');if(app&&!document.getElementById('brandIntro'))app.classList.remove('hidden')};
 function showStartupRecovery(){
  const main=$('main'),app=$('app');
  if(!main)return;
@@ -1050,7 +1051,7 @@ function boot(){
   isLumaAdmin=false;
   if(!user){
    profile={full_name:'viajante',id:null};
-   $('app').classList.remove('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');
+   revealApp();$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');
    if(authCallbackMessage){$('auth').classList.remove('hidden');authMsg(authCallbackMessage)}else $('auth').classList.add('hidden');
    const publicResort=new URLSearchParams(location.search).get('openResort');if(publicResort){await loadBase();selectedResortId=publicResort;await go('resort')}else{const catalogLoad=loadBase();await go('home');catalogLoad.then(()=>{if(!user&&page==='home')home().catch(err)}).catch(error=>{console.warn('Catálogo público ainda não disponível; a página inicial permanece acessível:',error)})}return;
   }
@@ -1065,7 +1066,7 @@ function boot(){
     if(up.error){console.warn('profile create',up.error);profile=fallbackProfile}else profile=up.data||fallbackProfile;
    }
   }catch(profileError){console.warn('profile fallback',profileError);profile=fallbackProfile}
-  $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
+  $('auth').classList.add('hidden');revealApp();$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
   try{await loadBase()}catch(dataError){console.error('loadBase',dataError);toast('Você entrou. Alguns dados ainda não carregaram; tente atualizar a página.')}
   if(profile?.onboarding_completed!==true){try{const quickStart=await sb.rpc('complete_my_onboarding',{p_roles:['traveler']});if(!quickStart.error&&quickStart.data===true){profile={...profile,account_roles:['traveler'],onboarding_completed:true};const refreshed=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at,account_roles,onboarding_completed').eq('id',user.id).maybeSingle();if(!refreshed.error&&refreshed.data)profile=refreshed.data}else console.warn('Onboarding não bloqueia o acesso inicial:',quickStart.error||quickStart.data)}catch(onboardingError){console.warn('Onboarding adiado; app permanece acessível:',onboardingError)}}
   try{await initNotificationRealtime()}catch(notificationError){console.warn('Notificações em tempo real indisponíveis; a navegação continuará:',notificationError)}
@@ -1075,9 +1076,9 @@ function boot(){
   console.error('boot',e);
   if(user){
    profile=profile||{id:user.id,full_name:user.email||'Usuário',username:'',bio:'',city:'',state:'',country:'BR',is_verified:false};
-   $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
+   $('auth').classList.add('hidden');revealApp();$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
    $('main').innerHTML='<section class="card"><h2>Sua conta está autenticada</h2><p>Ocorreu uma falha ao carregar parte do SwapStay: '+esc(e.message||'erro inesperado')+'</p><button class="primary" onclick="location.reload()">Tentar novamente</button></section>';
-  }else{$('app').classList.remove('hidden');$('main').innerHTML='<section class="card" role="alert"><h2>Não foi possível carregar o SwapStay</h2><p class="muted">'+esc(e.message||'Ocorreu uma falha na conexão. Verifique sua internet e tente novamente.')+'</p><button class="btn blue" onclick="location.reload()">Tentar novamente</button></section>';err(e);$('auth').classList.remove('hidden')}
+  }else{revealApp();$('main').innerHTML='<section class="card" role="alert"><h2>Não foi possível carregar o SwapStay</h2><p class="muted">'+esc(e.message||'Ocorreu uma falha na conexão. Verifique sua internet e tente novamente.')+'</p><button class="btn blue" onclick="location.reload()">Tentar novamente</button></section>';err(e);$('auth').classList.remove('hidden')}
  }).finally(()=>{bootPromise=null;finishLoading()});
  return bootPromise;
 }
@@ -2536,7 +2537,7 @@ async function profilePage(){const [r,d,ownPosts,ownStories,ownMedia,followers,f
  });
 }
 async function verification(){try{const existing=await sb.from('verification_requests').select('id,status').eq('user_id',user.id).eq('status','pending').limit(1);if(existing.error)throw existing.error;if(existing.data&&existing.data.length){toast('Você já tem uma solicitação aguardando análise.');await go('profile');return}const r=await sb.from('verification_requests').insert({user_id:user.id,status:'pending',notes:'Solicitação enviada pelo aplicativo.'});if(r.error)throw r.error;toast('Solicitação de verificação registrada.');await go('profile')}catch(e){err(e)}}
-function openAuth(message){$('auth').classList.remove('hidden');if(message)authMsg(message)}function closeAuth(){$('auth').classList.add('hidden')}async function signOut(){try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith('swapstay:bookings:v1:'))localStorage.removeItem(key)}}catch(cacheError){}if(chatChannel){sb.removeChannel(chatChannel);chatChannel=null}if(requestChannel){sb.removeChannel(requestChannel);requestChannel=null}if(messageChannel){sb.removeChannel(messageChannel);messageChannel=null}if(notificationChannel){sb.removeChannel(notificationChannel);notificationChannel=null}if(socialChannel){sb.removeChannel(socialChannel);socialChannel=null}await sb.auth.signOut();user=null;profile=null;$('app').classList.remove('hidden');$('auth').classList.add('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');await loadBase();await go('home');toast('Você saiu da conta.')}
+function openAuth(message){$('auth').classList.remove('hidden');if(message)authMsg(message)}function closeAuth(){$('auth').classList.add('hidden')}async function signOut(){try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith('swapstay:bookings:v1:'))localStorage.removeItem(key)}}catch(cacheError){}if(chatChannel){sb.removeChannel(chatChannel);chatChannel=null}if(requestChannel){sb.removeChannel(requestChannel);requestChannel=null}if(messageChannel){sb.removeChannel(messageChannel);messageChannel=null}if(notificationChannel){sb.removeChannel(notificationChannel);notificationChannel=null}if(socialChannel){sb.removeChannel(socialChannel);socialChannel=null}await sb.auth.signOut();user=null;profile=null;revealApp();$('auth').classList.add('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');await loadBase();await go('home');toast('Você saiu da conta.')}
 function openPushSettingsPanel(){
  const permission=('Notification' in window)?Notification.permission:'unsupported';
  const ua=navigator.userAgent||'';
@@ -2661,7 +2662,7 @@ $('authform').addEventListener('submit',authSubmit);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeStoryViewer();closeModal();closeAuth()}if(e.target.id==='homesearch'&&e.key==='Enter'){searchText=e.target.value.trim();go('explore')}});
 window.addEventListener('online',()=>toast('Conexão restabelecida. Seus dados serão atualizados.'));
 window.addEventListener('offline',()=>toast('Você está offline. Clubs e histórico salvo continuam disponíveis para consulta.'));
-sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){aiLoadedUser=null;aiConversation=null;if(notificationChannel){sb.removeChannel(notificationChannel);notificationChannel=null}if(messageChannel){sb.removeChannel(messageChannel);messageChannel=null}unreadNotificationCount=0;unreadMessageCount=0;user=null;profile=null;$('app').classList.remove('hidden');$('auth').classList.add('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');loadBase().then(()=>go('home')).catch(err)}else if(event==='PASSWORD_RECOVERY'){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('recoverywrap').classList.remove('hidden');$('newpassword').focus();authMsg('Link validado. Defina sua nova senha abaixo.')}else if(event==='SIGNED_IN'&&session){boot().catch(err)}});
+sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){aiLoadedUser=null;aiConversation=null;if(notificationChannel){sb.removeChannel(notificationChannel);notificationChannel=null}if(messageChannel){sb.removeChannel(messageChannel);messageChannel=null}unreadNotificationCount=0;unreadMessageCount=0;user=null;profile=null;revealApp();$('auth').classList.add('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');loadBase().then(()=>go('home')).catch(err)}else if(event==='PASSWORD_RECOVERY'){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('recoverywrap').classList.remove('hidden');$('newpassword').focus();authMsg('Link validado. Defina sua nova senha abaixo.')}else if(event==='SIGNED_IN'&&session){boot().catch(err)}});
 wireLocationFields($('authform'));setAuthMode('login');
 const callbackParams=new URLSearchParams(location.hash.slice(1));
 const callbackQuery=new URLSearchParams(location.search);
