@@ -424,8 +424,6 @@ async function hostPropertyDetails(id){
  modal(p.title,'<div class="host-property-modal">'+(photos.length?'<div class="host-property-gallery">'+photos.map(url=>'<img loading="lazy" src="'+esc(url)+'" alt="'+esc(p.title)+'">').join('')+'</div>':'')+'<p class="home-overline">'+esc(({multiproperty:'MULTIPROPRIEDADE / TIME SHARE',room:'QUARTO',house:'CASA / APARTAMENTO',hotel:'HOTEL / RESORT',inn:'POUSADA'})[p.property_type]||'HOSPEDAGEM')+'</p><h3>'+esc(p.title)+'</h3><p>'+esc(p.description||'')+'</p><p>⌖ '+esc(place)+'</p><a class="btn light" href="'+mapUrl+'" target="_blank" rel="noopener noreferrer">Ver localização no mapa ↗</a><div class="host-property-owner"><span>'+(host.avatar_url?'<img src="'+esc(host.avatar_url)+'" alt="">':esc((host.full_name||'A')[0]))+'</span><div><b>'+esc(host.full_name||'Anfitrião SwapStay')+(host.is_verified?' ✓':'')+'</b><small>@'+esc(host.username||'anfitrião')+'</small></div></div><button class="btn blue block" data-contact="'+p.owner_id+'">Conversar com anfitrião</button></div>');
 }
 
-function normalizeTravelSearch(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9\s-]/g,' ').replace(/\s+/g,' ').trim()}
-
 function interpretTravelIntent(value){
  const q=normalizeTravelSearch(value),stop=new Set(['quero','queria','procuro','busco','uma','um','para','pra','por','com','sem','na','no','nas','nos','em','de','do','da','dos','das','me','minha','meu','viagem','semana','hospedagem','lugar','algum','alguma','que','tenha','ter','ser','e','ou']);
  const tokens=q.split(' ').filter(x=>x.length>2&&!stop.has(x));
@@ -713,8 +711,6 @@ function publishModal(weekId){modal('Publicar semana','<form id="publishform"><i
 function renderPostPreview(){const box=$('postPreview');if(!box)return;box.innerHTML=selectedPostFiles.map((file,i)=>{const url=URL.createObjectURL(file),video=file.type.startsWith('video/');return '<div class="upload-thumb">'+(video?'<video src="'+url+'" muted playsinline></video>':'<img src="'+url+'" alt="">')+'<button type="button" data-removefile="'+i+'" aria-label="Remover arquivo">×</button><small>'+esc(file.name.length>18?file.name.slice(0,15)+'…':file.name)+'</small></div>'}).join('');box.querySelectorAll('[data-removefile]').forEach(btn=>btn.onclick=e=>{e.preventDefault();e.stopPropagation();selectedPostFiles.splice(Number(btn.dataset.removefile),1);renderPostPreview()})}
 
 function postMediaMarkup(p){const media=p.media||[];if(!media.length)return '';const first=media[0];const visual=first.media_type==='video'?'<video class="post-media" src="'+esc(first.media_url)+'" controls playsinline preload="metadata"></video>':'<img class="post-media" loading="lazy" decoding="async" src="'+esc(first.media_url)+'" alt="Mídia da publicação">';return '<div class="post-carousel" data-post-carousel="'+p.id+'" data-index="0">'+visual+(media.length>1?'<button class="carousel-arrow prev" data-media-nav="prev" data-post="'+p.id+'" aria-label="Mídia anterior">‹</button><button class="carousel-arrow next" data-media-nav="next" data-post="'+p.id+'" aria-label="Próxima mídia">›</button><span class="carousel-count">1 / '+media.length+'</span><div class="carousel-dots">'+media.map((m,i)=>'<i class="'+(i===0?'active':'')+'"></i>').join('')+'</div>':'')+'</div>'}
-
-function movePostMedia(id,direction){const post=posts.find(p=>p.id===id);if(!post||!post.media?.length)return;const wrap=document.querySelector('[data-post-carousel="'+id+'"]');if(!wrap)return;let index=Number(wrap.dataset.index||0);index=(index+(direction==='next'?1:-1)+post.media.length)%post.media.length;wrap.dataset.index=String(index);const m=post.media[index];const visual=m.media_type==='video'?'<video class="post-media" src="'+esc(m.media_url)+'" controls playsinline preload="metadata"></video>':'<img class="post-media" loading="lazy" decoding="async" src="'+esc(m.media_url)+'" alt="Mídia da publicação">';const old=wrap.querySelector('.post-media');if(old)old.outerHTML=visual;const count=wrap.querySelector('.carousel-count');if(count)count.textContent=(index+1)+' / '+post.media.length;wrap.querySelectorAll('.carousel-dots i').forEach((dot,i)=>dot.classList.toggle('active',i===index))}
 
 function ensureClubsLeaflet(){
  if(window.L)return Promise.resolve(window.L);
@@ -1570,7 +1566,6 @@ const api={
  joinCustomGroup,
  openCustomGroupRoom,
  hostPropertyDetails,
- normalizeTravelSearch,
  interpretTravelIntent,
  matchesTravelIntent,
  explore,
@@ -1590,7 +1585,6 @@ const api={
  publishModal,
  renderPostPreview,
  postMediaMarkup,
- movePostMedia,
  ensureClubsLeaflet,
  renderClubsWorldMap,
  closeClubRoom,
