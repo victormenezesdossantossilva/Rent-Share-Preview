@@ -340,5 +340,6 @@ test('header inbox and notification actions use modern vector icons', async ({ p
   await enterPublicApp(page);
   await expect(page.locator('header button[data-page="chat"] svg.header-action-icon')).toBeVisible();
   await expect(page.locator('header button[data-page="notifications"] svg.header-action-icon')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('#bottom [data-mobile-more] svg.nav-icon')).toBeVisible();
 });
