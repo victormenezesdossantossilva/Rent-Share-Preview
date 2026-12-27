@@ -844,10 +844,11 @@ function translateSwapStay(lang,save=true,root=document.body){
  let node;
  while((node=walker.nextNode())){
   const parent=node.parentElement;
-  if(!parent||parent.closest('script,style,noscript,textarea,input,select,option,code,pre,[contenteditable="true"]'))continue;
+  if(!parent||parent.closest('script,style,noscript,textarea,input,select,option,code,pre,[contenteditable="true"],[data-no-translate]'))continue;
   translateNode(node);
  }
  root.querySelectorAll('[placeholder],[aria-label],[title],[alt],option,input[type="button"],input[type="submit"],input[type="reset"]').forEach(el=>{
+  if(el.closest('[data-no-translate]'))return;
   for(const attr of ['placeholder','aria-label','title','alt']){
    if(el.hasAttribute(attr)){const raw=el.getAttribute(attr),next=translateValue(raw);if(next!==raw)el.setAttribute(attr,next)}
   }
