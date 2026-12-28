@@ -530,3 +530,17 @@
 .public-profile-hero .public-profile-eyebrow{color:#64748b!important}
 .public-profile-hero .public-profile-handle,.public-profile-hero .public-profile-location{color:#65748b!important}
 .public-profile-hero .public-profile-identity>.public-profile-maininfo{isolation:isolate!important}
+
+
+/* Capa branca do perfil público */
+.public-profile-hero .public-profile-cover{
+ background:#fff!important;
+ background-image:none!important;
+ border-bottom:1px solid #edf1f5!important;
+}
+.public-profile-hero .public-profile-cover>span{
+ color:#64748b!important;
+ font-weight:700!important;
+ letter-spacing:.12em!important;
+}
+.public-profile-hero .public-profile-cover-orbit{display:none!important}
