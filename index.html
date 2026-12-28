@@ -521,5 +521,26 @@ input,textarea,select,.input{font-size:14px}
 }
 </style>
 
+
+<style id="swapstay-story-modal-compact-v1">
+/* Ajuste exclusivo da janela de criação de stories. */
+#modalroot .modal:has(#storyform){width:min(440px,calc(100vw - 32px));max-width:440px}
+#modalroot .modal:has(#storyform) .modal-body{padding:16px 18px}
+#modalroot #storyform{display:flex;flex-direction:column;gap:9px;font-size:13px;line-height:1.4}
+#modalroot #storyform p{margin:0 0 2px;font-size:12px;line-height:1.4}
+#modalroot #storyform .label{display:block;margin:3px 0 0;font-size:12px;line-height:1.3}
+#modalroot #storyform input[type=file]{font-size:12px;padding:8px;min-height:38px}
+#modalroot #storyform small{font-size:11px;line-height:1.35}
+#modalroot #storyform textarea{font-size:13px;line-height:1.4;min-height:64px;padding:9px 10px}
+#modalroot #storyform button{font-size:13px;min-height:38px;padding:9px 14px}
+#modalroot #storyform .post-upload-preview{gap:7px}
+#modalroot #storyform .upload-thumb{width:68px;max-width:68px}
+#modalroot #storyform .upload-thumb small{font-size:10px}
+@media(max-width:520px){
+ #modalroot .modal:has(#storyform){width:calc(100vw - 24px);max-width:none}
+ #modalroot .modal:has(#storyform) .modal-body{padding:13px 14px}
+}
+</style>
+
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
