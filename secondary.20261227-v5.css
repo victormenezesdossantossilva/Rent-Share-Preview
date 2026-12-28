@@ -480,3 +480,6 @@
 
 /* FIX: mantém somente o avatar sobre a capa; nome e ações começam abaixo dela */
 @media(min-width:641px){.public-profile-identity{margin-top:0!important;align-items:flex-start!important}.public-profile-avatar{margin-top:-48px!important}.public-profile-maininfo{padding-top:12px!important}.public-profile-actions{padding-top:12px!important}}
+
+/* PERFIL SEM CAPA: identidade limpa, sem banner */
+.public-profile-identity{margin-top:0!important;align-items:center!important;padding:22px 26px 0!important;gap:17px!important}.public-profile-avatar{margin:0!important;flex:none!important}.public-profile-maininfo{padding:0!important;margin:0!important;flex:1 1 auto!important;min-width:0!important}.public-profile-actions{padding:0!important}@media(max-width:640px){.public-profile-identity{padding:18px 16px 0!important;align-items:flex-start!important;gap:10px!important}.public-profile-avatar{margin:0!important}.public-profile-maininfo{margin:0!important;padding:0!important;flex-basis:calc(100% - 100px)!important}}
