@@ -613,7 +613,7 @@ async function publicProfileModal(id){
    '<section class="public-profile-hero">'+
     '<div class="public-profile-cover"><span>SWAPSTAY · TRAVEL COMMUNITY</span><div class="public-profile-cover-orbit"></div></div>'+
     '<div class="public-profile-identity">'+avatar+
-     '<div class="public-profile-maininfo"><span class="public-profile-eyebrow">PERFIL DO VIAJANTE</span><h1>'+esc(p.full_name||'Viajante')+(p.is_verified?'<span class="public-profile-verified" title="Perfil verificado">✓</span>':'')+'</h1>'+
+     '<div class="public-profile-maininfo"><span class="public-profile-eyebrow" style="color:#64748b!important">PERFIL DO VIAJANTE</span><h1 style="color:#172b4d!important;font-weight:800!important;text-shadow:none!important;position:relative!important;z-index:2!important">'+esc(p.full_name||'Viajante')+(p.is_verified?'<span class="public-profile-verified" title="Perfil verificado">✓</span>':'')+'</h1>'+
       '<div class="public-profile-handle">@'+esc(p.username||'viajante')+'</div>'+
       (location?'<div class="public-profile-location">⌖ '+esc(location)+'</div>':'')+
      '</div>'+
