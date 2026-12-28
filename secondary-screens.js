@@ -611,7 +611,7 @@ async function publicProfileModal(id){
   $('main').innerHTML=
    '<div class="public-profile-back"><button class="btn light" data-page="explore">← Voltar às oportunidades</button></div>'+
    '<section class="public-profile-hero">'+
-    '<div class="public-profile-cover"><span>SWAPSTAY · TRAVEL COMMUNITY</span><div class="public-profile-cover-orbit"></div></div>'+
+    ''+
     '<div class="public-profile-identity">'+avatar+
      '<div class="public-profile-maininfo"><span class="public-profile-eyebrow">PERFIL DO VIAJANTE</span><h1>'+esc(p.full_name||'Viajante')+(p.is_verified?'<span class="public-profile-verified" title="Perfil verificado">✓</span>':'')+'</h1>'+
       '<div class="public-profile-handle">@'+esc(p.username||'viajante')+'</div>'+
