@@ -1180,75 +1180,7 @@ function openPostComposerModal(){
 }
 function newStoryModal(){if(!user){openAuth('Entre para compartilhar um story.');return}modal('Compartilhar story','<form id="storyform"><p class="muted small">Sua foto ou vídeo ficará disponível por 24 horas.</p><label class="label">Foto ou vídeo</label><input class="input" type="file" name="media" accept="image/*,video/mp4,video/webm,video/quicktime" multiple required><small class="muted">Selecione até 10 fotos ou vídeos. Você poderá conferir a prévia antes de publicar.</small><div id="storyMediaPreview" class="post-upload-preview"></div><label class="label">Legenda (opcional)</label><textarea class="input" name="caption" maxlength="240" rows="2" placeholder="Conte esse momento..."></textarea><button class="btn blue block" type="submit">Publicar story</button></form>');const form=$('storyform');if(form){attachEmojiPicker(form.elements.caption);form.elements.media.onchange=()=>{const files=Array.from(form.elements.media.files||[]);if(files.length>10){toast('Você pode selecionar até 10 mídias por sequência de stories.');form.elements.media.value='';$('storyMediaPreview').innerHTML='';return}const preview=$('storyMediaPreview');if(preview)preview.innerHTML=files.map(file=>{const url=URL.createObjectURL(file);return '<div class="upload-thumb">'+(file.type.startsWith('video/')?'<video src="'+url+'" muted playsinline></video>':'<img src="'+url+'" alt="Prévia do story">')+'<small>'+esc(file.name.length>18?file.name.slice(0,15)+'…':file.name)+'</small></div>'}).join('')};form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button[type="submit"]');if(button?.disabled)return;if(button){button.disabled=true;button.textContent='Publicando…'}try{await createStory()}catch(ex){err(ex)}finally{if(button?.isConnected){button.disabled=false;button.textContent='Publicar story'}}}}}
 
-async function createStory(){
- startLoading('Publicando seus stories…','Validando conteúdo');
- const uploaded=[];
- let createdStoryIds=[];
- let storiesCommitted=false;
- let stage='session';
- const cleanup=async()=>{
-  if(createdStoryIds.length){
-   try{const removed=await sb.from('stories').delete().in('id',createdStoryIds).eq('author_id',user.id);if(removed.error)console.warn('[SwapStay] Não foi possível reverter stories incompletos:',removed.error)}catch(cleanupError){console.warn('[SwapStay] Falha ao reverter stories incompletos:',cleanupError)}
-  }
-  if(uploaded.length){
-   try{const removed=await sb.storage.from('post-media').remove(uploaded);if(removed.error)console.warn('[SwapStay] Não foi possível limpar mídias temporárias dos stories:',removed.error)}catch(cleanupError){console.warn('[SwapStay] Falha ao limpar mídias temporárias dos stories:',cleanupError)}
-  }
- };
- try{
-  if(!user?.id)throw new Error('Sua sessão expirou. Entre novamente para publicar stories.');
-  stage='session';
-  const sessionResult=await sb.auth.getSession();
-  if(sessionResult.error)throw Object.assign(new Error('Não foi possível validar sua sessão: '+sessionResult.error.message),{stage,backendError:sessionResult.error});
-  if(!sessionResult.data?.session?.access_token)throw new Error('Sua sessão expirou. Entre novamente para publicar stories.');
-  const form=$('storyform');
-  if(!form)throw new Error('Abra novamente a janela de story.');
-  const files=Array.from(form.elements.media?.files||[]);
-  const caption=String(form.elements.caption?.value||'').trim();
-  if(!files.length)throw new Error('Escolha ao menos uma foto ou vídeo.');
-  if(files.length>10)throw new Error('Escolha no máximo 10 arquivos por sequência de stories.');
-  if(caption.length>240)throw new Error('A legenda pode ter no máximo 240 caracteres.');
-  const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];
-  for(const file of files){
-   if(!allowed.includes(file.type))throw new Error('Formato não permitido: '+file.name);
-   const limit=file.type.startsWith('video/')?25*1024*1024:12*1024*1024;
-   if(!file.size)throw new Error('O arquivo '+file.name+' está vazio. Selecione-o novamente.');
-   if(file.size>limit)throw new Error(file.type.startsWith('video/')?'O vídeo precisa ter até 25 MB.':'A foto precisa ter até 12 MB.');
-  }
-  stage='storage-upload';
-  const rows=[];
-  for(let i=0;i<files.length;i++){
-   const file=files[i];
-   const safeName=file.name.replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'story-media';
-   const path=user.id+'/stories/'+crypto.randomUUID()+'-'+safeName;
-   uploaded.push(path);
-   updateLoading('Enviando story '+(i+1)+' de '+files.length,'Preparando '+file.name);
-   const up=await uploadFileWithProgress('post-media',path,file);
-   if(up?.error)throw Object.assign(new Error('Não foi possível enviar '+file.name+': '+up.error.message),{code:up.error.code||null,details:up.error.details||null,hint:up.error.hint||null,status:up.status||up.error.status||null,statusText:up.statusText||up.error.statusText||null,stage:'storage-upload',fileName:file.name,backendError:up.error});
-   const publicUrl=sb.storage.from('post-media').getPublicUrl(path)?.data?.publicUrl;
-   if(!publicUrl)throw new Error('O arquivo '+file.name+' foi enviado, mas não consegui gerar o endereço da mídia.');
-   rows.push({author_id:user.id,media_url:publicUrl,media_type:file.type.startsWith('video/')?'video':'image',caption:caption||null,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()});
-  }
-  stage='insert-stories';
-  updateLoading('Salvando stories…','Gravando os stories na comunidade');
-  const saved=await sb.from('stories').insert(rows).select('id,author_id,media_url,media_type,caption,created_at,expires_at');
-  if(saved.error)throw Object.assign(new Error('Não foi possível salvar os stories: '+saved.error.message),{code:saved.error.code||null,details:saved.error.details||null,hint:saved.error.hint||null,status:saved.status||null,stage,backendError:saved.error});
-  const persisted=saved.data||[];
-  createdStoryIds=persisted.map(item=>item.id).filter(Boolean);
-  if(persisted.length!==rows.length)throw new Error('O servidor não confirmou todos os stories enviados. Atualize a página e tente novamente.');
-  storiesCommitted=true;
-  stage='refresh-community';
-  closeModal();
-  toast(rows.length===1?'Story publicado por 24 horas!':rows.length+' stories publicados por 24 horas!');
-  await go('community');
-  return persisted;
- }catch(error){
-  console.error('[SwapStay][createStory] Falha ao publicar stories:',{stage,message:error?.message||String(error),name:error?.name||null,code:error?.code||null,details:error?.details||null,hint:error?.hint||null,status:error?.status||error?.statusCode||null,statusText:error?.statusText||null,stack:error?.stack||null,uploadedCount:uploaded.length,createdStoryIds,storiesCommitted},error);
-  if(!storiesCommitted)await cleanup();
-  throw error;
- }finally{
-  finishLoading();
- }
-}
+async function createStory(){startLoading('Publicando seus stories…');const uploaded=[];try{if(!user)throw new Error('Entre na sua conta para publicar stories.');const form=$('storyform');if(!form)throw new Error('Abra novamente a janela de story.');const files=Array.from(form.elements.media.files||[]),caption=form.elements.caption.value.trim();if(!files.length)throw new Error('Escolha ao menos uma foto ou vídeo.');if(files.length>10)throw new Error('Escolha no máximo 10 arquivos por sequência de stories.');const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];const rows=[];for(const file of files){if(!allowed.includes(file.type))throw new Error('Formato não permitido: '+file.name);const limit=file.type.startsWith('video/')?25*1024*1024:12*1024*1024;if(file.size>limit)throw new Error(file.type.startsWith('video/')?'O vídeo precisa ter até 25 MB.':'A foto precisa ter até 12 MB.');const path=user.id+'/stories/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');const up=await uploadFileWithProgress('post-media',path,file);if(up.error)throw up.error;uploaded.push(path);rows.push({author_id:user.id,media_url:sb.storage.from('post-media').getPublicUrl(path).data.publicUrl,media_type:file.type.startsWith('video/')?'video':'image',caption,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()})}const saved=await sb.from('stories').insert(rows);if(saved.error)throw new Error('Os arquivos foram enviados, mas não consegui salvar os stories: '+saved.error.message);closeModal();toast(rows.length===1?'Story publicado por 24 horas!':rows.length+' stories publicados por 24 horas!');await go('community')}catch(e){if(uploaded.length)await sb.storage.from('post-media').remove(uploaded);throw e}finally{finishLoading()}}
 
 async function handleSubmit(event,source='community',trigger=null){
  event?.preventDefault?.();
