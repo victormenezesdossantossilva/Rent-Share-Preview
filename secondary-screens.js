@@ -1766,9 +1766,13 @@ async function renderNotifications(){
  const activePushSubscription=pushRegistration?await pushRegistration.pushManager.getSubscription():null;
  let pushEnabled=false;
  if(activePushSubscription){
-  const savedPush=await sb.from('push_subscriptions').select('id').eq('user_id',user.id).eq('endpoint',activePushSubscription.endpoint).maybeSingle();
+  const [savedPush,preferenceResult]=await Promise.all([
+   sb.from('push_subscriptions').select('id').eq('user_id',user.id).eq('endpoint',activePushSubscription.endpoint).maybeSingle(),
+   sb.from('notification_preferences').select('push_enabled').eq('user_id',user.id).maybeSingle()
+  ]);
   if(savedPush.error)throw savedPush.error;
-  pushEnabled=!!savedPush.data;
+  if(preferenceResult.error)throw preferenceResult.error;
+  pushEnabled=!!savedPush.data&&preferenceResult.data?.push_enabled===true;
  }
  const pushPermission=('Notification' in window)?Notification.permission:'unsupported';
  const unread=notifications.filter(n=>!n.read_at).length;
