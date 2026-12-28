@@ -375,8 +375,8 @@ function resortResponsiveImageUrl(url){
  try{
   const parsed=new URL(original,location.href);
   if(parsed.hostname==='cf.bstatic.com'&&parsed.pathname.includes('/max1024x768/')){const small=original.replace('/max1024x768/','/max400x300/');return resortImageProxyUrl(small,400,300,65)}
-  if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900')return resortImageProxyUrl(parsed.origin+parsed.pathname,420,280,65);
-  if(parsed.hostname==='www.buziosresort.com.br'||parsed.hostname==='buziosresort.com.br')return resortImageProxyUrl(original,480,480,70);
+  if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900')return resortImageProxyUrl(parsed.origin+parsed.pathname,360,260,55);
+  if(parsed.hostname==='www.buziosresort.com.br'||parsed.hostname==='buziosresort.com.br')return resortImageProxyUrl(original,360,360,60);
  }catch(e){}
  return original;
 }
