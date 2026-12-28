@@ -138,3 +138,12 @@
 .swapstay-notice-follow{flex:none;border:0;border-radius:18px;padding:7px 10px;background:#edf1e9;color:#21483c;font-size:10px;font-weight:800;cursor:pointer}
 .swapstay-notice-follow:disabled{opacity:1;background:#f0f2ed;color:#65756b}
 @media(max-width:700px){.public-profile-identity{padding:0 16px!important;gap:10px!important}.public-profile-avatar{width:88px!important;height:88px!important;flex-basis:88px!important;margin-top:-42px!important}.public-profile-maininfo{min-width:calc(100% - 105px);padding-top:10px!important}.public-profile-maininfo h1{font-size:22px!important}.public-profile-actions{width:100%;padding-top:2px!important}.public-profile-actions .btn{flex:1}.public-profile-bio{padding-left:17px!important;padding-right:17px!important}}
+
+
+/* Fix definitivo: avatar pequeno no menu superior de notificações */
+#swapstayNoticePopover .swapstay-notice-row{display:flex!important;align-items:center!important;min-height:58px!important;gap:9px!important;overflow:hidden!important}
+#swapstayNoticePopover .swapstay-notice-avatar{display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;max-width:34px!important;max-height:34px!important;flex:0 0 34px!important;border-radius:50%!important;overflow:hidden!important;padding:0!important}
+#swapstayNoticePopover .swapstay-notice-avatar img{display:block!important;box-sizing:border-box!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;max-width:34px!important;max-height:34px!important;aspect-ratio:1/1!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important;}
+#swapstayNoticePopover .swapstay-notice-avatar span{display:grid!important;place-items:center!important;width:34px!important;height:34px!important;min-width:34px!important;max-width:34px!important;border-radius:50%!important;font-size:12px!important;line-height:1!important}
+#swapstayNoticePopover .swapstay-notice-copy{flex:1 1 auto!important;min-width:0!important;max-width:100%!important}
+#swapstayNoticePopover .swapstay-notice-follow{flex:0 0 auto!important}
