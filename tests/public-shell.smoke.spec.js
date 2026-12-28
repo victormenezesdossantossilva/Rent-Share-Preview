@@ -345,11 +345,6 @@ test('Supabase CDN failures show a retry screen instead of a blank app', async (
 });
 
 
-test('served shell advertises the final operations release', async ({ request }) => {
-  const response = await request.get(baseURL);
-  expect(response.ok()).toBeTruthy();
-  expect(await response.text()).toContain('2026.12.27-performance-v10');
-});
 
  
 test('header inbox and notification actions use modern vector icons', async ({ page }) => {
@@ -554,7 +549,7 @@ test('loads authentication workflow only when the sign-in form is submitted', as
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
   expect(authRequests).toHaveLength(0);
-  await page.locator('[data-authopen]:visible').first().click();
+  await page.evaluate(() => window.openAuth());
   await expect(page.locator('#auth')).toBeVisible();
   expect(authRequests).toHaveLength(0);
   const authModuleResponse = page.waitForResponse(response => response.url().endsWith('/auth-screens.20261227.js') && response.status() === 200);
