@@ -319,3 +319,14 @@
  #modalroot .post-detail-sidebar .post-detail-comments{max-height:40dvh!important;overflow-y:auto!important}
  #modalroot .post-preview-stage{height:min(62vh,440px)!important;min-height:230px!important}
 }
+
+
+/* Public profile posts: stable Instagram-style square grid, without image distortion. */
+.public-profile-social{display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important;min-width:0!important;visibility:visible!important;opacity:1!important}
+.public-profile-posts{display:block!important;width:100%!important;min-width:0!important;visibility:visible!important}
+.public-profile-post-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:1fr!important;gap:3px!important;width:100%!important;min-width:0!important}
+.public-profile-post-card{position:relative!important;display:block!important;width:100%!important;min-width:0!important;aspect-ratio:1/1!important;height:auto!important;overflow:hidden!important}
+.public-profile-post-open{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-width:0!important;aspect-ratio:1/1!important;padding:0!important;overflow:hidden!important}
+.public-profile-post-open>img,.public-profile-post-open>video{display:block!important;width:100%!important;height:100%!important;min-width:0!important;max-width:100%!important;max-height:100%!important;object-fit:cover!important;object-position:center!important}
+.public-profile-post-text{display:grid!important;width:100%!important;height:100%!important;aspect-ratio:1/1!important;place-items:center!important}
+@media(max-width:760px){.public-profile-post-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:2px!important}.public-profile-post-card,.public-profile-post-open{aspect-ratio:1/1!important}}
