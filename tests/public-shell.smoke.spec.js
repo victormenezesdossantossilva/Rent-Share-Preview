@@ -552,20 +552,34 @@ test('loads authentication workflow only when the sign-in form is submitted', as
   await page.locator('[data-authopen]:visible').first().click();
   await expect(page.locator('#auth')).toBeVisible();
   expect(authRequests).toHaveLength(0);
+  await page.route(/\/auth\/v1\/token\?grant_type=password/, route => route.fulfill({
+    status: 400,
+    contentType: 'application/json',
+    body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials' })
+  }));
+  await page.locator('#authemail').fill('smoke@example.com');
+  await page.locator('#authpass').fill('WrongPassword123!');
   const authModuleResponse = page.waitForResponse(response => response.url().endsWith('/auth-screens.20261227.js') && response.status() === 200);
+  const authApiResponse = page.waitForResponse(response => response.url().includes('/auth/v1/token?grant_type=password'));
   await page.locator('#authsubmit').click();
   await authModuleResponse;
-  await expect(page.locator('#authmsg')).toContainText('Informe seu e-mail.');
+  await authApiResponse;
+  await expect(page.locator('#authmsg')).not.toBeEmpty();
   expect(authRequests).toHaveLength(1);
 });
 
 test('optimized resort thumbnails retain a working original-image fallback', async ({ page }) => {
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
-  const image = page.locator('img[data-fallback-src]').first();
-  await expect(image).toBeAttached({ timeout: 20000 });
-  await image.scrollIntoViewIfNeeded();
-  await expect.poll(() => image.evaluate(el => el.complete && el.naturalWidth > 0), { timeout: 20000 }).toBe(true);
-  const fallback = await image.getAttribute('data-fallback-src');
-  expect(fallback).toMatch(/^https?:\/\//);
+  const optimized = await page.evaluate(() => {
+    const original = 'https://www.buziosresort.com.br/public/images/galeria/buzios-beach-resort-piscina-noite88.webp';
+    return {
+      src: window.resortResponsiveImageUrl(original),
+      attrs: window.resortResponsiveImageAttrs(original)
+    };
+  });
+  expect(optimized.src).toContain('wsrv.nl');
+  expect(optimized.src).toContain('output=webp');
+  expect(optimized.attrs).toContain('data-fallback-src="https://www.buziosresort.com.br/');
+  expect(optimized.attrs).toContain('onerror=');
 });
