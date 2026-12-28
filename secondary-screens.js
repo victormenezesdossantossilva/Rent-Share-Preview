@@ -3,6 +3,17 @@ export function initSecondaryScreens(){
 function resortCard(r){const photo=r.cover_url&&/^https:\/\//i.test(r.cover_url)?'<img loading="lazy" decoding="async" src="'+esc(resortResponsiveImageUrl(r.cover_url))+'" '+resortResponsiveImageAttrs(r.cover_url)+' alt="Foto real de '+esc(r.name)+'" style="width:100%;height:175px;object-fit:cover;border-radius:12px">':'<div class="resort-no-photo" aria-hidden="true"></div>';return '<article class="card listing resort-card"><button class="resort-open" data-resort="'+r.id+'" style="border:0;background:transparent;padding:0;text-align:left;width:100%;color:inherit">'+photo+'<div class="content"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h3>'+esc(r.name)+'</h3><div class="muted small">📍 '+esc([r.city,r.state,r.country].filter(Boolean).join(', '))+'</div><div class="muted small">'+esc(r.operational_status||'Situação não verificada')+'</div><div class="muted small">'+(Array.isArray(r.gallery_urls)&&r.gallery_urls.length?'📷 '+r.gallery_urls.length+' fotos na galeria':'')+'</div><span class="btn blue block" style="margin-top:12px">Ver estrutura, fotos e semanas →</span></div></button></article>'}
 function movePostMedia(id,direction){const post=posts.find(p=>p.id===id);if(!post||!post.media?.length)return;const wrap=document.querySelector('[data-post-carousel="'+id+'"]');if(!wrap)return;let index=Number(wrap.dataset.index||0);index=(index+(direction==='next'?1:-1)+post.media.length)%post.media.length;wrap.dataset.index=String(index);const m=post.media[index];const visual=m.media_type==='video'?'<video class="post-media" src="'+esc(m.media_url)+'" controls playsinline preload="metadata"></video>':'<img class="post-media" loading="lazy" decoding="async" src="'+esc(m.media_url)+'" alt="Mídia da publicação">';const old=wrap.querySelector('.post-media');if(old)old.outerHTML=visual;const count=wrap.querySelector('.carousel-count');if(count)count.textContent=(index+1)+' / '+post.media.length;wrap.querySelectorAll('.carousel-dots i').forEach((dot,i)=>dot.classList.toggle('active',i===index))}
  if(window.__swapstayScreens)return window.__swapstayScreens;
+ if(!window.__swapstayPostClickCapture){
+  window.__swapstayPostClickCapture=true;
+  document.addEventListener('click',event=>{
+   const trigger=event.target?.closest?.('[data-publishquick]');
+   if(!trigger)return;
+   event.preventDefault();
+   event.stopImmediatePropagation();
+   void handleSubmit(event,'community',trigger);
+  },true);
+ }
+
  let clubsLeafletPromise=null,clubsMapInstance=null,clubRoomChannel=null,clubRoomBodyOverflow='';
 let tripsRealtimeChannel=null,tripsRefreshTimer=null,tripsVisibilityHandler=null;
 const criticalActionLocks=new Set();
@@ -1163,35 +1174,45 @@ function openPostComposerModal(){
  const caption=$('quickpost');if(caption)attachEmojiPicker(caption);
  const locationInput=$('quickpostlocation');if(locationInput)attachPhotonAutocomplete(locationInput);
  const fileInput=$('quickpostfile');if(fileInput)fileInput.onchange=()=>{const incoming=Array.from(fileInput.files||[]);if(selectedPostFiles.length+incoming.length>10)toast('Você pode selecionar até 10 mídias por publicação.');selectedPostFiles=[...selectedPostFiles,...incoming].slice(0,10);fileInput.value='';renderPostPreview()};
- const feedback=$('postSubmitFeedback');
- form.onsubmit=async e=>{
-  e.preventDefault();
-  if(form.dataset.submitting==='true')return;
-  form.dataset.submitting='true';
-  const button=form.querySelector('button[type="submit"]');
-  if(feedback){feedback.hidden=true;feedback.textContent=''}
-  if(button){button.disabled=true;button.textContent='Publicando…';button.setAttribute('aria-busy','true')}
-  try{
-   await publishPost(caption?.value||'',selectedPostFiles);
-  }catch(error){
-   const message=error?.message||'Não foi possível publicar. Confira sua conexão e tente novamente.';
-   if(feedback){feedback.textContent=message;feedback.hidden=false}
-   err(error);
-  }finally{
-   form.dataset.submitting='false';
-   if(button?.isConnected){button.disabled=false;button.removeAttribute('aria-busy');button.textContent='Publicar'}
-  }
- };
+ form.onsubmit=event=>handleSubmit(event,'modal',form.querySelector('button[type="submit"]'));
+
 }
 function newStoryModal(){if(!user){openAuth('Entre para compartilhar um story.');return}modal('Compartilhar story','<form id="storyform"><p class="muted small">Sua foto ou vídeo ficará disponível por 24 horas.</p><label class="label">Foto ou vídeo</label><input class="input" type="file" name="media" accept="image/*,video/mp4,video/webm,video/quicktime" multiple required><small class="muted">Selecione até 10 fotos ou vídeos. Você poderá conferir a prévia antes de publicar.</small><div id="storyMediaPreview" class="post-upload-preview"></div><label class="label">Legenda (opcional)</label><textarea class="input" name="caption" maxlength="240" rows="2" placeholder="Conte esse momento..."></textarea><button class="btn blue block" type="submit">Publicar story</button></form>');const form=$('storyform');if(form){attachEmojiPicker(form.elements.caption);form.elements.media.onchange=()=>{const files=Array.from(form.elements.media.files||[]);if(files.length>10){toast('Você pode selecionar até 10 mídias por sequência de stories.');form.elements.media.value='';$('storyMediaPreview').innerHTML='';return}const preview=$('storyMediaPreview');if(preview)preview.innerHTML=files.map(file=>{const url=URL.createObjectURL(file);return '<div class="upload-thumb">'+(file.type.startsWith('video/')?'<video src="'+url+'" muted playsinline></video>':'<img src="'+url+'" alt="Prévia do story">')+'<small>'+esc(file.name.length>18?file.name.slice(0,15)+'…':file.name)+'</small></div>'}).join('')};form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button[type="submit"]');if(button?.disabled)return;if(button){button.disabled=true;button.textContent='Publicando…'}try{await createStory()}catch(ex){err(ex)}finally{if(button?.isConnected){button.disabled=false;button.textContent='Publicar story'}}}}}
 
 async function createStory(){startLoading('Publicando seus stories…');const uploaded=[];try{if(!user)throw new Error('Entre na sua conta para publicar stories.');const form=$('storyform');if(!form)throw new Error('Abra novamente a janela de story.');const files=Array.from(form.elements.media.files||[]),caption=form.elements.caption.value.trim();if(!files.length)throw new Error('Escolha ao menos uma foto ou vídeo.');if(files.length>10)throw new Error('Escolha no máximo 10 arquivos por sequência de stories.');const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];const rows=[];for(const file of files){if(!allowed.includes(file.type))throw new Error('Formato não permitido: '+file.name);const limit=file.type.startsWith('video/')?25*1024*1024:12*1024*1024;if(file.size>limit)throw new Error(file.type.startsWith('video/')?'O vídeo precisa ter até 25 MB.':'A foto precisa ter até 12 MB.');const path=user.id+'/stories/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');const up=await uploadFileWithProgress('post-media',path,file);if(up.error)throw up.error;uploaded.push(path);rows.push({author_id:user.id,media_url:sb.storage.from('post-media').getPublicUrl(path).data.publicUrl,media_type:file.type.startsWith('video/')?'video':'image',caption,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()})}const saved=await sb.from('stories').insert(rows);if(saved.error)throw new Error('Os arquivos foram enviados, mas não consegui salvar os stories: '+saved.error.message);closeModal();toast(rows.length===1?'Story publicado por 24 horas!':rows.length+' stories publicados por 24 horas!');await go('community')}catch(e){if(uploaded.length)await sb.storage.from('post-media').remove(uploaded);throw e}finally{finishLoading()}}
 
+async function handleSubmit(event,source='community',trigger=null){
+ event?.preventDefault?.();
+ const form=source==='modal'?(event?.currentTarget?.tagName==='FORM'?event.currentTarget:$('quickPostModalForm')):null;
+ const button=trigger||form?.querySelector('button[type="submit"]');
+ const lockTarget=form||button;
+ if(lockTarget?.dataset.submitting==='true'||button?.disabled)return;
+ if(lockTarget)lockTarget.dataset.submitting='true';
+ if(button){button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='Publicando…'}
+ const feedback=$('postSubmitFeedback');
+ if(feedback){feedback.hidden=true;feedback.textContent=''}
+ const caption=$('quickpost');
+ const files=Array.from(selectedPostFiles||[]);
+ try{
+  if(!user?.id)throw new Error('Sua sessão expirou. Entre novamente para publicar.');
+  await publishPost(caption?.value||'',files);
+ }catch(error){
+  const diagnostic={source,message:error?.message||String(error),name:error?.name||null,code:error?.code||null,details:error?.details||null,hint:error?.hint||null,status:error?.status||error?.statusCode||null,statusText:error?.statusText||null,stack:error?.stack||null,mediaCount:files.length,mediaTypes:files.map(file=>file?.type||'unknown'),captionLength:String(caption?.value||'').length};
+  console.error('[SwapStay][handleSubmit] Falha ao publicar postagem:',diagnostic,error);
+  if(feedback){feedback.textContent=diagnostic.message;feedback.hidden=false}
+  else toast('Não foi possível publicar: '+diagnostic.message);
+  err(error);
+ }finally{
+  if(lockTarget)lockTarget.dataset.submitting='false';
+  if(button?.isConnected){button.disabled=false;button.removeAttribute('aria-busy');button.textContent=source==='community'?'Publicar ↗':'Publicar'}
+ }
+}
 async function publishPost(text,fileList){
  startLoading('Publicando na comunidade…','Validando conteúdo');
  const uploaded=[];
  let createdPostId=null;
  let postWasCommitted=false;
+ let stage='session';
  const returnPage=(page==='profile'||page==='settings')?page:'community';
  const cleanup=async()=>{
   if(createdPostId){
@@ -1203,6 +1224,7 @@ async function publishPost(text,fileList){
  };
  try{
   if(!user?.id)throw new Error('Sua sessão expirou. Entre novamente para publicar.');
+  stage='session';
   const sessionResult=await sb.auth.getSession();
   if(sessionResult.error)throw new Error('Não foi possível validar sua sessão: '+sessionResult.error.message);
   if(!sessionResult.data?.session?.access_token)throw new Error('Sua sessão expirou. Entre novamente para publicar.');
@@ -1221,6 +1243,7 @@ async function publishPost(text,fileList){
    if(!file.size)throw new Error('O arquivo '+file.name+' está vazio. Selecione-o novamente.');
   }
 
+  stage='storage-upload';
   const mediaRows=[];
   for(let i=0;i<files.length;i++){
    const file=files[i];
@@ -1235,6 +1258,7 @@ async function publishPost(text,fileList){
    mediaRows.push({media_url:publicUrl,media_type:file.type.startsWith('video/')?'video':'image',position:i});
   }
 
+  stage='prepare-payload';
   const hashtags=[...new Set((text.match(/#([\\wÀ-ÿ]+)/g)||[]).map(x=>x.slice(1).toLowerCase()))].slice(0,20);
   const locationText=String($('quickpostlocation')?.value||'').trim().slice(0,120);
   const mentionHandles=[...new Set(((String($('quickpostmentions')?.value||'')+' '+text).match(/@([a-zA-Z0-9._]{3,30})/g)||[]).map(x=>x.slice(1).toLowerCase()))];
@@ -1249,6 +1273,7 @@ async function publishPost(text,fileList){
   }
 
   const clubId=$('quickpostclub')?.value||null;
+  stage='insert-post';
   updateLoading('Salvando publicação…','Gravando legenda e dados no SwapStay');
   const saved=await sb.from('posts').insert({
    author_id:user.id,
@@ -1263,6 +1288,7 @@ async function publishPost(text,fileList){
   if(saved.error)throw new Error('Não foi possível salvar a publicação: '+saved.error.message);
   createdPostId=saved.data.id;
 
+  stage='insert-post-media';
   let persistedMedia=[];
   if(mediaRows.length){
    updateLoading('Finalizando publicação…','Vinculando fotos e vídeos');
@@ -1272,6 +1298,7 @@ async function publishPost(text,fileList){
    if(persistedMedia.length!==mediaRows.length)throw new Error('Nem todas as mídias foram confirmadas pelo servidor. Tente publicar novamente.');
   }
 
+  stage='update-local-state';
   const createdPost={...saved.data,media:persistedMedia,likes:0,liked:false,comments:[],saved:false,following:false};
   posts=[createdPost,...(Array.isArray(posts)?posts.filter(item=>item.id!==createdPost.id):[])];
   postWasCommitted=true;
@@ -1296,6 +1323,12 @@ async function publishPost(text,fileList){
   await go(returnPage);
   return createdPost;
  }catch(error){
+  console.error('[SwapStay][publishPost] Falha no fluxo de publicação:',{
+   stage,message:error?.message||String(error),name:error?.name||null,code:error?.code||null,
+   details:error?.details||null,hint:error?.hint||null,status:error?.status||error?.statusCode||null,
+   statusText:error?.statusText||null,stack:error?.stack||null,uploadedCount:uploaded.length,
+   createdPostId,postWasCommitted
+  },error);
   if(!postWasCommitted)await cleanup();
   throw error;
  }finally{
