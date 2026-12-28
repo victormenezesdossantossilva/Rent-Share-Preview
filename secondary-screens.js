@@ -1514,8 +1514,7 @@ async function renderNotifications(){
   const actor=actorMap[n.actor_id];
   if(!actor)return esc(n.message||'Você tem uma nova atualização no SwapStay.');
   const username=actor.username?'@'+actor.username:(actor.full_name||'Um usuário');
-  const action=activityText[n.type];
-  if(!action)return esc(n.message||'realizou uma atividade.');
+  const action=activityText[n.type]||n.message||'realizou uma atividade.';
   return '<strong class="notification-actor-name">'+esc(username)+'</strong> '+esc(action);
  };
  const avatarMarkup=(n)=>{
