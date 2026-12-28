@@ -331,11 +331,11 @@ function listingCard(l){
  return '<article class="card listing market-card"><button class="market-card-photo" data-listing="'+l.listing_id+'" aria-label="Ver oferta de '+esc(l.title||l.resort_name)+'"><img loading="lazy" src="'+esc(img)+'" alt="Foto de '+esc(l.resort_name||l.title)+'"><span class="market-kind '+(l.listing_type==='exchange'?'exchange':'')+'">'+kind+'</span></button><div class="content"><h3>'+esc(l.title||l.resort_name)+'</h3>'+(l.resort_id?'<button class="market-resort-link" data-resort="'+l.resort_id+'">⌖ '+esc(l.resort_name||'Conhecer resort')+' · Ver informações →</button>':'<div class="market-location">⌖ '+esc([l.city,l.state].filter(Boolean).join(', ')||'Localização a confirmar')+'</div>')+'<div class="market-date">▦ '+date(l.start_date)+' – '+date(l.end_date)+'</div><p class="muted small">'+esc(l.description||'Consulte os detalhes desta oportunidade.')+'</p><div class="market-card-bottom"><div><small>'+(l.listing_type==='rental'?'Valor anunciado':'Modalidade')+'</small><strong>'+(l.listing_type==='rental'?money(l.price):'Proposta de troca')+'</strong></div><button class="btn light sm" data-save-listing="'+l.listing_id+'" aria-label="'+(saved?'Remover dos salvos':'Salvar oferta')+'">'+(saved?'♥ Salvo':'♡ Salvar')+'</button></div>'+(l.listing_type==='exchange'?'<p class="muted small">Confirme as regras e a elegibilidade de troca do empreendimento antes de enviar sua proposta.</p><button class="btn blue block market-exchange-cta" data-interest-exchange="'+l.listing_id+'">⇄ Quero trocar</button>':'<button class="btn green block" data-rent="'+l.listing_id+'">⌂ Quero locar</button><button class="btn light block" data-listing="'+l.listing_id+'">Ver oportunidade <span>→</span></button>')+'</div></article>'
 }
 
-function resortImageProxyUrl(raw,width,height,quality=70){
+function resortImageProxyUrl(raw,width,height,quality=70,format='webp'){
  const source=new URL(String(raw),location.href),proxy=new URL('https://wsrv.nl/');
  proxy.searchParams.set('url',source.host+source.pathname+source.search);
  proxy.searchParams.set('w',String(width));proxy.searchParams.set('h',String(height));
- proxy.searchParams.set('fit','cover');proxy.searchParams.set('output','webp');proxy.searchParams.set('q',String(quality));
+ proxy.searchParams.set('fit','cover');proxy.searchParams.set('output',format);proxy.searchParams.set('q',String(quality));
  return proxy.href;
 }
 function resortResponsiveImageUrl(url){
@@ -343,7 +343,7 @@ function resortResponsiveImageUrl(url){
  try{
   const parsed=new URL(original,location.href);
   if(parsed.hostname==='cf.bstatic.com'&&parsed.pathname.includes('/max1024x768/')){const small=original.replace('/max1024x768/','/max400x300/');return resortImageProxyUrl(small,400,300,65)}
-  if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900')return resortImageProxyUrl(parsed.origin+parsed.pathname,360,260,55);
+  if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900')return resortImageProxyUrl(parsed.origin+parsed.pathname,360,260,45,'avif');
   if(parsed.hostname==='www.buziosresort.com.br'||parsed.hostname==='buziosresort.com.br')return resortImageProxyUrl(original,360,360,60);
  }catch(e){}
  return original;
@@ -358,7 +358,7 @@ function resortResponsiveImageAttrs(url){
    return 'srcset="'+esc(resortImageProxyUrl(tiny,300,225,65))+' 300w, '+esc(resortImageProxyUrl(small,400,300,65))+' 400w" sizes="(max-width:760px) 46vw, 341px" '+fallback;
   }
   if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900'){
-   const mobile=resortImageProxyUrl(parsed.origin+parsed.pathname,220,220,50),desktop=resortImageProxyUrl(parsed.origin+parsed.pathname,360,260,55);
+   const mobile=resortImageProxyUrl(parsed.origin+parsed.pathname,220,220,40,'avif'),desktop=resortImageProxyUrl(parsed.origin+parsed.pathname,360,260,45,'avif');
    return 'srcset="'+esc(mobile)+' 220w, '+esc(desktop)+' 360w" sizes="(max-width:760px) 46vw, 341px" '+fallback;
   }
   if(parsed.hostname==='www.buziosresort.com.br'||parsed.hostname==='buziosresort.com.br'){
