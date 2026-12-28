@@ -4,6 +4,28 @@ function resortCard(r){const photo=r.cover_url&&/^https:\/\//i.test(r.cover_url)
 function movePostMedia(id,direction){const post=posts.find(p=>p.id===id);if(!post||!post.media?.length)return;const wrap=document.querySelector('[data-post-carousel="'+id+'"]');if(!wrap)return;let index=Number(wrap.dataset.index||0);index=(index+(direction==='next'?1:-1)+post.media.length)%post.media.length;wrap.dataset.index=String(index);const m=post.media[index];const visual=m.media_type==='video'?'<video class="post-media" src="'+esc(m.media_url)+'" controls playsinline preload="metadata"></video>':'<img class="post-media" loading="lazy" decoding="async" src="'+esc(m.media_url)+'" alt="Mídia da publicação">';const old=wrap.querySelector('.post-media');if(old)old.outerHTML=visual;const count=wrap.querySelector('.carousel-count');if(count)count.textContent=(index+1)+' / '+post.media.length;wrap.querySelectorAll('.carousel-dots i').forEach((dot,i)=>dot.classList.toggle('active',i===index))}
  if(window.__swapstayScreens)return window.__swapstayScreens;
  let clubsLeafletPromise=null,clubsMapInstance=null,clubRoomChannel=null,clubRoomBodyOverflow='';
+let tripsRealtimeChannel=null,tripsRefreshTimer=null,tripsVisibilityHandler=null;
+const criticalActionLocks=new Set();
+async function runCriticalActionOnce(key,task){
+ if(criticalActionLocks.has(key))return;
+ criticalActionLocks.add(key);
+ try{return await task()}finally{criticalActionLocks.delete(key)}
+}
+function watchTripsRealtime(){
+ if(!user?.id)return;
+ if(tripsRealtimeChannel&&tripsRealtimeChannel.__userId===user.id)return;
+ if(tripsRealtimeChannel)sb.removeChannel(tripsRealtimeChannel);
+ const uid=user.id;
+ const schedule=()=>{clearTimeout(tripsRefreshTimer);tripsRefreshTimer=setTimeout(()=>{if(user?.id===uid&&page==='trips')trips().catch(error=>console.warn('My SwapStay realtime refresh:',error))},350)};
+ tripsRealtimeChannel=sb.channel('my-swapstay-'+uid)
+  .on('postgres_changes',{event:'*',schema:'public',table:'exchange_requests'},schedule)
+  .on('postgres_changes',{event:'*',schema:'public',table:'rental_bookings'},schedule)
+  .subscribe((status)=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('My SwapStay realtime indisponível; atualização ao retornar à tela será mantida.')});
+ tripsRealtimeChannel.__userId=uid;
+ if(tripsVisibilityHandler)document.removeEventListener('visibilitychange',tripsVisibilityHandler);
+ tripsVisibilityHandler=()=>{if(document.visibilityState==='visible'&&user?.id===uid&&page==='trips')schedule()};
+ document.addEventListener('visibilitychange',tripsVisibilityHandler);
+}
 async function travelerCenterPage(){
  if(!user){openAuth('Entre na sua conta para acessar sua Central do Viajante.');return}
  const key='swapstay:traveler-center:v1:'+user.id;
@@ -638,7 +660,7 @@ async function sendListingInterest(id,interestType){
  }catch(e){err(e)}
 }
 
-async function rentListing(id){
+async function rentListing(id){return runCriticalActionOnce('rent:'+id,async()=>{
  if(!user){openAuth('Entre na sua conta para solicitar o aluguel.');return}
  const listing=market.find(item=>item.listing_id===id);
  if(!listing||listing.listing_type!=='rental'){toast('Esta oferta de aluguel não está mais disponível. Atualize a página.');return}
@@ -652,7 +674,7 @@ async function rentListing(id){
   toast('Solicitação enviada! Acompanhe a resposta em Minhas viagens.');
   await go('trips');
  }catch(e){err(e)}
-}
+})}
 
 async function exchangeModal(id,prefillMessage='',matchRow=null){
  const l=market.find(x=>x.listing_id===id)||matchRow;
@@ -680,7 +702,8 @@ async function exchangeModal(id,prefillMessage='',matchRow=null){
  }catch(error){err(error)}
 }
 
-async function sendExchange(id,offeredWeekId,message){if(!id||id==='undefined'||id==='null'){toast('Esta oferta não está disponível. Atualize a página e tente novamente.');return}if(!user){openAuth('Entre para solicitar esta troca.');return}const weekId=offeredWeekId||null;const note=String(message||'').trim();if(note.length>750){toast('A mensagem pode ter no máximo 750 caracteres quando você informa uma semana.');return}const offered=weekId?weeks.find(w=>w.id===weekId&&w.status==='available'):null;if(weekId&&!offered){toast('A semana selecionada não está mais disponível. Atualize suas semanas e tente novamente.');return}const offeredSummary=offered?'Semana oferecida: '+(offered.ownerships?.resorts?.name||'Resort')+' · '+date(offered.start_date)+' – '+date(offered.end_date)+'.':'';const fullMessage=[offeredSummary,note].filter(Boolean).join('\n\n');try{const sent=await sb.rpc('send_exchange_request',{p_listing_id:id,p_offered_week_id:weekId,p_message:fullMessage||null});if(sent.error)throw sent.error;closeModal();await track('exchange_request');toast('Proposta enviada! Você pode acompanhar em Mensagens > Solicitações > Enviadas.');chatTab='requests';requestTab='sent';await go('chat')}catch(e){err(e)}}
+async function sendExchange(id,offeredWeekId,message){return runCriticalActionOnce('exchange-send:'+id,async()=>{if(!id||id==='undefined'||id==='null'){toast('Esta oferta não está disponível. Atualize a página e tente novamente.');return}if(!user){openAuth('Entre para solicitar esta troca.');return}const weekId=offeredWeekId||null;const note=String(message||'').trim();if(note.length>750){toast('A mensagem pode ter no máximo 750 caracteres quando você informa uma semana.');return}const offered=weekId?weeks.find(w=>w.id===weekId&&w.status==='available'):null;if(weekId&&!offered){toast('A semana selecionada não está mais disponível. Atualize suas semanas e tente novamente.');return}const offeredSummary=offered?'Semana oferecida: '+(offered.ownerships?.resorts?.name||'Resort')+' · '+date(offered.start_date)+' – '+date(offered.end_date)+'.':'';const fullMessage=[offeredSummary,note].filter(Boolean).join('\n\n');try{const sent=await sb.rpc('send_exchange_request',{p_listing_id:id,p_offered_week_id:weekId,p_message:fullMessage||null});if(sent.error)throw sent.error;closeModal();await track('exchange_request');toast('Proposta enviada! Você pode acompanhar em Mensagens > Solicitações > Enviadas.');chatTab='requests';requestTab='sent';await go('chat')}catch(e){err(e)}
+})}
 
 async function renderWeeks(){
  const [wr,or,lr]=await Promise.all([sb.from('weeks').select('id,ownership_id,start_date,end_date,status,ownerships(id,resort_id,unit_identifier,ownership_type,verified,resorts(id,name,city,state))').order('start_date'),sb.from('ownerships').select('id,resort_id,unit_identifier,ownership_type,verified,resorts(id,name,city,state)').order('created_at',{ascending:false}),sb.from('listings').select('id,week_id,listing_type,status,title,desired_regions,desired_resort_ids,date_flexibility_days').eq('owner_id',user.id)]);
@@ -1081,15 +1104,15 @@ async function sharePost(id){const post=posts.find(p=>p.id===id);const url=locat
 
 async function followUser(id,following){if(!user){openAuth('Entre ou crie uma conta para seguir viajantes.');return}if(id===user.id)return;const next=!following,buttons=[...document.querySelectorAll('[data-follow="'+id+'"]')];buttons.forEach(btn=>{btn.dataset.following=String(next);btn.textContent=next?'✓ Seguindo':'+ Seguir';btn.classList.toggle('light',next);btn.classList.toggle('blue',!next)});const countNode=document.querySelector('[data-followers-count]');if(countNode){const current=Number(countNode.textContent)||0;countNode.textContent=String(Math.max(0,current+(next?1:-1)))}try{const r=next?await sb.from('follows').insert({follower_id:user.id,following_id:id}):await sb.from('follows').delete().eq('follower_id',user.id).eq('following_id',id);if(r.error)throw r.error;if(next)await track('follow',null,null,{author_id:id});toast(next?'Você começou a seguir este viajante.':'Você deixou de seguir este viajante.')}catch(e){buttons.forEach(btn=>{btn.dataset.following=String(following);btn.textContent=following?'✓ Seguindo':'+ Seguir';btn.classList.toggle('light',following);btn.classList.toggle('blue',!following)});if(countNode){const current=Number(countNode.textContent)||0;countNode.textContent=String(Math.max(0,current+(next?-1:1)))}throw e}}
 
-async function confirmExchangeCompletion(id){
+async function confirmExchangeCompletion(id){return runCriticalActionOnce('exchange-complete:'+id,async()=>{
  try{const r=await sb.rpc('confirm_exchange_completion',{p_request_id:id});if(r.error)throw r.error;toast(r.data?'Troca concluída! As avaliações estão liberadas.':'Sua confirmação foi registrada. A outra parte também precisa confirmar.');await go('trips');}
  catch(e){if(['stay_not_finished_yet','offered_stay_not_finished_yet'].includes(String(e?.message||''))){toast('A confirmação estará disponível após o fim das datas da troca.');return}err(e)}
-}
+})}
 
-async function confirmRentalCompletion(id){
+async function confirmRentalCompletion(id){return runCriticalActionOnce('rental-complete:'+id,async()=>{
  try{const r=await sb.rpc('confirm_rental_completion',{p_booking_id:id});if(r.error)throw r.error;toast(r.data?'Estadia concluída! As avaliações estão liberadas.':'Sua confirmação foi registrada. O outro participante também precisa confirmar.');await go('trips');}
  catch(e){if(String(e?.message||'')==='stay_not_finished_yet'){toast('A confirmação estará disponível após a data de saída da hospedagem.');return}err(e)}
-}
+})}
 
 function reviewModal(listingId,reviewedUserId,reviewType){
  if(!listingId||!reviewedUserId||!['host','traveler'].includes(reviewType))return;
@@ -1106,6 +1129,7 @@ function reviewModal(listingId,reviewedUserId,reviewType){
 }
 
 async function trips(){
+ watchTripsRealtime();
  const [br,er]=await Promise.all([sb.from('rental_bookings').select('id,listing_id,renter_id,amount,status,completed_at,created_at,start_date,end_date,listings(title,listing_type,owner_id)').order('created_at',{ascending:false}),sb.from('exchange_requests').select('id,listing_id,requester_id,offered_week_id,message,status,completed_at,created_at,listings(title,owner_id)').order('created_at',{ascending:false})]);
  if(br.error)throw br.error;if(er.error)throw er.error;bookings=br.data||[];exchanges=er.data||[];
  const pending=bookings.filter(x=>x.status==='pending').length+exchanges.filter(x=>x.status==='pending').length;
@@ -1125,7 +1149,8 @@ async function trips(){
  (exchangeCards||'<div class="account-empty">Suas propostas de troca aparecerão aqui quando você enviar ou receber uma solicitação.</div>')+'</section>';
 }
 
-async function respondRental(id,decision){if(!confirm(decision==='confirmed'?'Confirmar este aluguel?':'Recusar este pedido de aluguel?'))return;try{await callApi('respond_rental_booking',{booking_id:id,decision});toast('Resposta enviada.');await go('trips')}catch(e){err(e)}}
+async function respondRental(id,decision){return runCriticalActionOnce('rental-response:'+id,async()=>{if(!confirm(decision==='confirmed'?'Confirmar este aluguel?':'Recusar este pedido de aluguel?'))return;try{await callApi('respond_rental_booking',{booking_id:id,decision});toast('Resposta enviada.');await go('trips')}catch(e){err(e)}
+})}
 
 async function cancelRental(id){
  if(!confirm('Cancelar esta solicitação de aluguel? A semana continuará disponível para outros viajantes.'))return;
@@ -1137,7 +1162,7 @@ async function cancelRental(id){
  }catch(error){err(error)}
 }
 
-async function respondExchange(id,decision,requesterId){
+async function respondExchange(id,decision,requesterId){return runCriticalActionOnce('exchange-response:'+id,async()=>{
  if(!confirm(decision==='accepted'?'Aceitar este pedido e liberar a conversa no Chat?':'Recusar este pedido de troca?'))return;
  try{
   const response=await sb.rpc('respond_exchange_request',{p_request_id:id,p_decision:decision});
@@ -1166,7 +1191,7 @@ async function respondExchange(id,decision,requesterId){
   toast(decision==='accepted'?'Pedido aceito!':'Solicitação recusada.');
   chatTab='requests';requestTab='received';await go(page==='trips'?'trips':'chat');
  }catch(e){err(e)}
-}
+})}
 
 async function cancelExchange(id){if(!confirm('Cancelar esta proposta?'))return;try{const cancelled=await sb.rpc('cancel_exchange_request',{p_request_id:id});if(cancelled.error)throw cancelled.error;toast('Proposta cancelada.');await go('trips')}catch(e){err(e)}}
 
