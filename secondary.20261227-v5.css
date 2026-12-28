@@ -293,7 +293,13 @@
 #modalroot .post-preview-thumb>i{position:absolute;right:2px;top:2px;width:19px;height:19px;border-radius:50%;background:#101828c9;color:#fff;font-style:normal;font-size:15px;line-height:19px}
 #modalroot .post-detail-modal{width:min(1180px,calc(100vw - 32px))!important;height:min(860px,calc(100dvh - 32px))!important;max-height:calc(100dvh - 32px)!important;overflow:hidden!important;padding:0!important;display:flex!important;flex-direction:column!important}
 #modalroot .post-detail-modal .modalhead{flex:0 0 52px!important;margin:0!important;padding:0 16px!important}
-#modalroot .post-detail-layout{flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;grid-template-columns:minmax(0,1fr) 380px!important}
+#modalroot .post-detail-layout{display:grid!important;grid-template-columns:minmax(0,1fr) 380px!important;flex:1 1 auto!important;min-width:0!important;min-height:0!important;height:auto!important;max-height:none!important;overflow:hidden!important}
+#modalroot .post-detail-visual{display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:0!important;overflow:hidden!important;background:#101010!important}
+#modalroot .post-detail-visual .post-carousel{display:flex!important;align-items:center!important;justify-content:center!important;position:relative!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-height:none!important;overflow:hidden!important;background:#101010!important}
+#modalroot .post-detail-visual .post-media{display:block!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important}
+#modalroot .post-composer-modal{width:100%!important;min-width:0!important}
+#modalroot .post-composer-modal .post-preview-stage{height:clamp(340px,58vh,620px)!important;min-height:300px!important}
+#modalroot .post-composer-modal .post-preview-main-media{width:100%!important;height:100%!important;object-fit:contain!important;object-position:center!important}
 #modalroot .post-detail-visual{min-height:0!important;height:100%!important}
 #modalroot .post-detail-visual .post-carousel{height:100%!important;min-height:0!important}
 #modalroot .post-detail-visual .post-media{width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;min-height:0!important;object-fit:contain!important}
@@ -302,7 +308,10 @@
 @media(max-width:760px){
  #modalroot .post-detail-modal{width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}
  #modalroot .post-detail-modal .modalhead{flex-basis:48px!important}
- #modalroot .post-detail-layout{display:flex!important;flex-direction:column!important;overflow-y:auto!important;height:auto!important}
+ #modalroot .post-detail-layout{display:flex!important;flex-direction:column!important;overflow-y:auto!important;width:100%!important;height:auto!important;min-height:0!important}
+ #modalroot .post-detail-visual{display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;overflow:hidden!important;background:#101010!important}
+ #modalroot .post-detail-visual .post-carousel{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:100%!important;min-height:0!important}
+ #modalroot .post-detail-visual .post-media{display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important}
  #modalroot .post-detail-visual{width:100%!important;height:min(70vw,58dvh)!important;min-height:240px!important;max-height:58dvh!important;flex:0 0 auto!important}
  #modalroot .post-detail-visual .post-carousel{height:100%!important}
  #modalroot .post-detail-visual .post-media{width:100%!important;height:100%!important;object-fit:contain!important}
