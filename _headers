@@ -63,3 +63,6 @@
 
 /emoji-picker.20261227.js
   Cache-Control: public, max-age=31536000, immutable
+
+/secondary.20261227-v4.css
+  Cache-Control: public, max-age=31536000, immutable
