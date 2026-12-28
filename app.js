@@ -949,8 +949,8 @@ document.head.appendChild(lumaCompactLauncherCss);
   const maxX=Math.max(0,window.innerWidth-launcher.offsetWidth);
   const maxY=Math.max(0,window.innerHeight-launcher.offsetHeight);
   const x=clamp(left,0,maxX),y=clamp(top,0,maxY);
-  launcher.style.left=x+'px';launcher.style.top=y+'px';
-  launcher.style.right='auto';launcher.style.bottom='auto';
+  launcher.style.setProperty('left',x+'px','important');launcher.style.setProperty('top',y+'px','important');
+  launcher.style.setProperty('right','auto','important');launcher.style.setProperty('bottom','auto','important');
   try{localStorage.setItem(storageKey,JSON.stringify({x,y}))}catch(_){}
  };
  const restore=()=>{
