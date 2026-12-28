@@ -583,3 +583,20 @@ test('optimized resort thumbnails retain a working original-image fallback', asy
   expect(optimized.attrs).toContain('data-fallback-src="https://www.buziosresort.com.br/');
   expect(optimized.attrs).toContain('onerror=');
 });
+
+test('loads the world geocoder only when a destination field receives focus', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/world-geocoder.20261227.js')) requests.push(request.url());
+  });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  const city = page.locator('#homeSearchInput');
+  await expect(city).toBeVisible({ timeout: 20000 });
+  expect(requests).toHaveLength(0);
+  const response = page.waitForResponse(item => item.url().endsWith('/world-geocoder.20261227.js') && item.status() === 200);
+  await city.focus();
+  await response;
+  await expect(city).toHaveAttribute('data-world-geocoder', '1');
+  expect(requests).toHaveLength(1);
+});
