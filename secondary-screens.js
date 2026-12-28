@@ -1158,12 +1158,30 @@ async function openStory(id){if(!id||id==='undefined'||id==='null'){toast('Este 
 function openPostComposerModal(){
  if(!user){openAuth('Entre na sua conta para criar uma publicação.');return}
  selectedPostFiles=[];
- modal('Criar publicação','<form id="quickPostModalForm" class="post-composer-modal"><p class="muted small">Compartilhe uma foto, vídeo ou experiência com a comunidade.</p><textarea id="quickpost" class="input" rows="5" maxlength="1500" placeholder="O que você quer compartilhar?"></textarea><label class="label" for="quickpostfile">Fotos e vídeos</label><label class="btn light block" for="quickpostfile">＋ Adicionar fotos ou vídeos</label><input id="quickpostfile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple style="display:none"><div id="postPreview" class="post-upload-preview"></div><label class="label" for="quickpostlocation">Localização (opcional)</label><input id="quickpostlocation" class="input" maxlength="120" placeholder="Cidade, resort ou lugar"><div class="composer-footer"><button type="submit" class="btn blue block">Publicar</button></div></form>');
+ modal('Criar publicação','<form id="quickPostModalForm" class="post-composer-modal"><p class="muted small">Compartilhe uma foto, vídeo ou experiência com a comunidade.</p><textarea id="quickpost" class="input" rows="5" maxlength="1500" placeholder="O que você quer compartilhar?"></textarea><label class="label" for="quickpostfile">Fotos e vídeos</label><label class="btn light block" for="quickpostfile">＋ Adicionar fotos ou vídeos</label><input id="quickpostfile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple style="display:none"><div id="postPreview" class="post-upload-preview"></div><p id="postSubmitFeedback" class="post-submit-feedback" role="alert" aria-live="polite" hidden></p><label class="label" for="quickpostlocation">Localização (opcional)</label><input id="quickpostlocation" class="input" maxlength="120" placeholder="Cidade, resort ou lugar"><div class="composer-footer"><button type="submit" class="btn blue block">Publicar</button></div></form>');
  const form=$('quickPostModalForm');if(!form)return;
  const caption=$('quickpost');if(caption)attachEmojiPicker(caption);
  const locationInput=$('quickpostlocation');if(locationInput)attachPhotonAutocomplete(locationInput);
  const fileInput=$('quickpostfile');if(fileInput)fileInput.onchange=()=>{const incoming=Array.from(fileInput.files||[]);if(selectedPostFiles.length+incoming.length>10)toast('Você pode selecionar até 10 mídias por publicação.');selectedPostFiles=[...selectedPostFiles,...incoming].slice(0,10);fileInput.value='';renderPostPreview()};
- form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button[type="submit"]');if(button?.disabled)return;if(button){button.disabled=true;button.textContent='Publicando…'}try{await publishPost(caption?.value||'',selectedPostFiles)}catch(error){err(error)}finally{if(button?.isConnected){button.disabled=false;button.textContent='Publicar'}}};
+ const feedback=$('postSubmitFeedback');
+ form.onsubmit=async e=>{
+  e.preventDefault();
+  if(form.dataset.submitting==='true')return;
+  form.dataset.submitting='true';
+  const button=form.querySelector('button[type="submit"]');
+  if(feedback){feedback.hidden=true;feedback.textContent=''}
+  if(button){button.disabled=true;button.textContent='Publicando…';button.setAttribute('aria-busy','true')}
+  try{
+   await publishPost(caption?.value||'',selectedPostFiles);
+  }catch(error){
+   const message=error?.message||'Não foi possível publicar. Confira sua conexão e tente novamente.';
+   if(feedback){feedback.textContent=message;feedback.hidden=false}
+   err(error);
+  }finally{
+   form.dataset.submitting='false';
+   if(button?.isConnected){button.disabled=false;button.removeAttribute('aria-busy');button.textContent='Publicar'}
+  }
+ };
 }
 function newStoryModal(){if(!user){openAuth('Entre para compartilhar um story.');return}modal('Compartilhar story','<form id="storyform"><p class="muted small">Sua foto ou vídeo ficará disponível por 24 horas.</p><label class="label">Foto ou vídeo</label><input class="input" type="file" name="media" accept="image/*,video/mp4,video/webm,video/quicktime" multiple required><small class="muted">Selecione até 10 fotos ou vídeos. Você poderá conferir a prévia antes de publicar.</small><div id="storyMediaPreview" class="post-upload-preview"></div><label class="label">Legenda (opcional)</label><textarea class="input" name="caption" maxlength="240" rows="2" placeholder="Conte esse momento..."></textarea><button class="btn blue block" type="submit">Publicar story</button></form>');const form=$('storyform');if(form){attachEmojiPicker(form.elements.caption);form.elements.media.onchange=()=>{const files=Array.from(form.elements.media.files||[]);if(files.length>10){toast('Você pode selecionar até 10 mídias por sequência de stories.');form.elements.media.value='';$('storyMediaPreview').innerHTML='';return}const preview=$('storyMediaPreview');if(preview)preview.innerHTML=files.map(file=>{const url=URL.createObjectURL(file);return '<div class="upload-thumb">'+(file.type.startsWith('video/')?'<video src="'+url+'" muted playsinline></video>':'<img src="'+url+'" alt="Prévia do story">')+'<small>'+esc(file.name.length>18?file.name.slice(0,15)+'…':file.name)+'</small></div>'}).join('')};form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button[type="submit"]');if(button?.disabled)return;if(button){button.disabled=true;button.textContent='Publicando…'}try{await createStory()}catch(ex){err(ex)}finally{if(button?.isConnected){button.disabled=false;button.textContent='Publicar story'}}}}}
 
