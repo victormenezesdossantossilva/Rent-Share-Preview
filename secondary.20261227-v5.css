@@ -205,3 +205,23 @@
 .saved-social-post-open>span:last-child{position:absolute;inset:auto 0 0;padding:24px 10px 9px;background:linear-gradient(transparent,#101828b5);color:#fff;display:flex;flex-direction:column;gap:2px}
 .saved-social-post-open small{font-size:10px}
 .saved-social-post>p{padding:10px 12px;margin:0;font-size:12px;line-height:1.45;color:var(--ink,#172b4d);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Instagram-like public profile media grid: visual preview first, detail on tap. */
+.public-profile-social{width:100%;max-width:935px;margin:18px auto 0;padding:0 0 36px}
+.public-profile-posts{margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.public-profile-posts>.public-profile-section-head{display:flex;align-items:center;justify-content:center;min-height:52px;margin:0 0 2px!important;border-top:1px solid #e8e8e8!important}
+.public-profile-posts>.public-profile-section-head>div{display:flex;align-items:center;gap:8px}
+.public-profile-posts>.public-profile-section-head .home-overline,.public-profile-posts>.public-profile-section-head p{display:none!important}
+.public-profile-posts>.public-profile-section-head h2{font-size:12px!important;letter-spacing:1.2px!important;font-weight:800!important;margin:0!important;color:#262626!important;text-transform:uppercase}
+.public-profile-post-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3px!important;width:100%!important}
+.public-profile-post-card{position:relative!important;min-width:0!important;aspect-ratio:1/1!important;overflow:hidden!important;background:#f0f1f3!important;border:0!important;border-radius:0!important}
+.public-profile-post-open{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:#f0f1f3!important}
+.public-profile-post-open>img,.public-profile-post-open>video,.public-profile-post-open>.public-profile-post-text{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;transition:transform .22s ease!important}
+.public-profile-post-open>span:not(.public-profile-post-hover){display:none!important}
+.public-profile-post-hover{position:absolute!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;padding:8px!important;background:#0007!important;color:#fff!important;font-size:13px!important;font-weight:800!important;opacity:0!important;transition:opacity .18s ease!important}
+.public-profile-post-open:hover .public-profile-post-hover,.public-profile-post-open:focus-visible .public-profile-post-hover{opacity:1!important}
+.public-profile-post-multi,.public-profile-post-video{position:absolute!important;top:9px!important;right:10px!important;color:#fff!important;text-shadow:0 1px 5px #0009!important;font-size:17px!important;font-style:normal!important;pointer-events:none!important}
+.public-profile-post-video{font-size:13px!important}
+.public-profile-post-text{display:grid!important;place-items:center!important;background:linear-gradient(145deg,#e9efff,#dce8f4)!important;color:#6476a4!important;font-size:28px!important}
+@media(min-width:761px){.public-profile-post-grid{gap:4px!important}.public-profile-post-card{border-radius:2px!important}}
+@media(max-width:760px){.public-profile-social{margin-top:12px!important;padding-bottom:24px!important}.public-profile-posts>.public-profile-section-head{min-height:46px!important}.public-profile-post-grid{gap:2px!important}.public-profile-post-multi,.public-profile-post-video{top:6px!important;right:7px!important;font-size:14px!important}}
