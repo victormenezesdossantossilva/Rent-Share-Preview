@@ -864,7 +864,7 @@ function closeSwapstayNoticePopover(){
 
 document.addEventListener('click',e=>{
  const bell=e.target?.closest?.('header [data-page="notifications"], .social-top-actions [data-page="notifications"]');
- if(bell){e.preventDefault();e.stopImmediatePropagation();openSwapstayNoticePopover();return}
+ if(bell){e.preventDefault();e.stopImmediatePropagation();openSwapstayNoticePopover(bell);return}
  if(swapstayNoticePopoverOpen&&!e.target?.closest?.('#swapstayNoticePopover'))closeSwapstayNoticePopover();
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSwapstayNoticePopover()});
