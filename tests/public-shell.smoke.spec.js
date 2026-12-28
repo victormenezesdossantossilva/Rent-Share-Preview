@@ -527,7 +527,7 @@ test('loads Luma panel styles only when the assistant is opened', async ({ page 
 test('loads secondary screen styles only after leaving the homepage', async ({ page }) => {
   const styleRequests = [];
   page.on('request', request => {
-    if (request.url().endsWith('/secondary.20261227-v5.css')) styleRequests.push(request.url());
+    if (new URL(request.url()).pathname.endsWith('/secondary.20261227-v5.css')) styleRequests.push(request.url());
   });
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
@@ -678,6 +678,7 @@ test('diagnostic: report unused initial homepage CSS selectors', async ({ page }
 });
 
 test('post composer preview uses the same media state exposed by the app', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
   const preview = await page.evaluate(async () => {
     const api = await window.__swapstayEnsureSecondaryScreens();
