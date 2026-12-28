@@ -885,7 +885,7 @@ sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const shared
 
 const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';
 const lumaImageFallback='assets/luma/luma-curious.webp?v=20261227';
-const lumaImageSrc=/^(localhost|127\\.0\\.0\\.1)$/.test(location.hostname)?lumaImageFallback:resortImageProxyUrl(location.origin+'/assets/luma/luma-curious.webp?v=20261227',88,150,60);
+const lumaImageSrc=(location.hostname==='localhost'||location.hostname==='127.0.0.1')?lumaImageFallback:resortImageProxyUrl(location.origin+'/assets/luma/luma-curious.webp?v=20261227',88,150,60);
 aiLaunch.innerHTML='<img src="'+esc(lumaImageSrc)+'" data-fallback-src="'+lumaImageFallback+'" onerror="if(this.dataset.fallbackSrc){this.onerror=null;this.src=this.dataset.fallbackSrc}" width="88" height="150" loading="eager" decoding="async" fetchpriority="low" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
 aiLaunch.setAttribute('aria-label','Abrir conversa com a Luma');
 aiLaunch.setAttribute('title','Conversar com a Luma');
