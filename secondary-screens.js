@@ -1417,6 +1417,22 @@ function pushDeviceId(){
  catch(_){return crypto.randomUUID()}
 }
 
+async function registerPushDevice(payload){
+ const sessionResult=await sb.auth.getSession();
+ const accessToken=sessionResult?.data?.session?.access_token;
+ if(sessionResult?.error||!accessToken)throw new Error('Sua sessão expirou. Entre novamente e tente ativar as notificações.');
+ const response=await fetch(SUPA_URL+'/functions/v1/push-register',{
+  method:'POST',mode:'cors',cache:'no-store',
+  headers:{apikey:SUPA_KEY,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},
+  body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)
+ });
+ const data=await response.json().catch(()=>({error:'Resposta inválida do servidor'}));
+ if(!response.ok||!data.registered&&payload.permission_state==='granted'){
+  throw new Error((data.error||'Falha no registro do dispositivo')+(data.code?' ('+data.code+')':'')+' — HTTP '+response.status);
+ }
+ return {data,error:null};
+}
+
 async function enablePushNotifications(){
  if(!user){toast('Entre na sua conta para ativar as notificações.');return}
  if(!window.isSecureContext)throw new Error('O Push exige HTTPS. Abra o SwapStay pelo endereço oficial.');
@@ -1424,7 +1440,7 @@ async function enablePushNotifications(){
  const deviceId=pushDeviceId();
  let permission=await requestNotificationPermissionSafely();
  if(permission!=='granted'){
-  await sb.functions.invoke('push-register',{body:{provider:'webpush',platform:'web',device_id:deviceId,permission_state:permission==='denied'?'denied':'default',user_agent:navigator.userAgent}}).catch(error=>console.warn('push permission state could not be saved',error));
+  await registerPushDevice({provider:'webpush',platform:'web',device_id:deviceId,permission_state:permission==='denied'?'denied':'default',user_agent:navigator.userAgent}).catch(error=>console.warn('push permission state could not be saved',error));
   if(permission==='denied')throw new Error('O navegador bloqueou as notificações. Abra as informações do site pelo ícone ao lado do endereço, entre em Permissões e altere Notificações para Permitir. Depois volte e tente novamente.');
   throw new Error('A solicitação de permissão não foi concluída. O painel continua disponível; verifique a permissão do site e tente novamente.');
  }
@@ -1439,7 +1455,7 @@ async function enablePushNotifications(){
  if(!sub)sub=await withPushTimeout(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(keyData.publicKey)}),12000,'A criação da inscrição push demorou demais. Confira a permissão do navegador e tente novamente.');
  const raw=sub.toJSON(),keys=raw.keys||{};
  if(!raw.endpoint||!keys.p256dh||!keys.auth)throw new Error('O navegador criou uma assinatura incompleta. Tente novamente.');
- const saved=await withPushTimeout(sb.functions.invoke('push-register',{body:{provider:'webpush',platform:'web',device_id:deviceId,subscription:raw,permission_state:'granted',user_agent:navigator.userAgent}}),12000,'O servidor demorou para registrar este dispositivo. Tente novamente.');
+ const saved=await withPushTimeout(registerPushDevice({provider:'webpush',platform:'web',device_id:deviceId,subscription:raw,permission_state:'granted',user_agent:navigator.userAgent}),14000,'O servidor demorou para registrar este dispositivo. Tente novamente.');
  if(saved.error||!saved.data?.registered)throw new Error('A permissão foi concedida, mas o dispositivo não foi registrado: '+(saved.data?.error||saved.error?.message||'erro desconhecido'));
  toast('Notificações push ativadas neste dispositivo!');if(page==='notifications')await renderNotifications();
 }
@@ -1473,11 +1489,43 @@ function notificationTypeIcon(type){
 }
 
 async function renderNotifications(){
- const r=await sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;notifications=r.data||[];const pushRegistration=('serviceWorker' in navigator)?await navigator.serviceWorker.getRegistration('/'):null;const activePushSubscription=pushRegistration?await pushRegistration.pushManager.getSubscription():null;let pushEnabled=false;if(activePushSubscription){const savedPush=await sb.from('push_subscriptions').select('id').eq('user_id',user.id).eq('endpoint',activePushSubscription.endpoint).maybeSingle();if(savedPush.error)throw savedPush.error;pushEnabled=!!savedPush.data}const pushPermission=('Notification' in window)?Notification.permission:'unsupported';
+ const r=await sb.from('notifications').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
+ if(r.error)throw r.error;
+ notifications=r.data||[];
+ const actorIds=[...new Set(notifications.map(n=>n.actor_id).filter(Boolean))];
+ const actorMap={};
+ if(actorIds.length){
+  const actors=await sb.from('profiles').select('id,username,full_name,avatar_url').in('id',actorIds);
+  if(actors.error)console.warn('Notification actor profiles unavailable:',actors.error);
+  else for(const actor of actors.data||[])actorMap[actor.id]=actor;
+ }
+ const pushRegistration=('serviceWorker' in navigator)?await navigator.serviceWorker.getRegistration('/'):null;
+ const activePushSubscription=pushRegistration?await pushRegistration.pushManager.getSubscription():null;
+ let pushEnabled=false;
+ if(activePushSubscription){
+  const savedPush=await sb.from('push_subscriptions').select('id').eq('user_id',user.id).eq('endpoint',activePushSubscription.endpoint).maybeSingle();
+  if(savedPush.error)throw savedPush.error;
+  pushEnabled=!!savedPush.data;
+ }
+ const pushPermission=('Notification' in window)?Notification.permission:'unsupported';
  const unread=notifications.filter(n=>!n.read_at).length;
+ const activityText={follow:'começou a te seguir.',message:'te enviou uma mensagem.',like:'curtiu sua publicação.',comment:'comentou na sua publicação.',new_post:'publicou uma nova postagem.'};
+ const actorMarkup=(n)=>{
+  const actor=actorMap[n.actor_id];
+  if(!actor)return esc(n.message||'Você tem uma nova atualização no SwapStay.');
+  const username=actor.username?'@'+actor.username:(actor.full_name||'Um usuário');
+  const action=activityText[n.type];
+  if(!action)return esc(n.message||'realizou uma atividade.');
+  return '<strong class="notification-actor-name">'+esc(username)+'</strong> '+esc(action);
+ };
+ const avatarMarkup=(n)=>{
+  const actor=actorMap[n.actor_id];
+  if(actor?.avatar_url)return '<img src="'+esc(actor.avatar_url)+'" alt="" class="notification-actor-avatar" loading="lazy">';
+  return '<div class="notification-icon">'+notificationTypeIcon(n.type)+'</div>';
+ };
  $('main').innerHTML='<section class="account-page-hero"><div><span class="home-overline">CENTRAL DE ATUALIZAÇÕES</span><h1>Notificações</h1><p>Acompanhe novidades, pedidos e atividades da sua conta.</p><div class="push-control">'+(pushEnabled?'<button class="btn light" data-disablepush>Desativar push neste dispositivo</button>':'<button class="btn blue" data-enablepush>Ativar notificações push</button>')+'<small>'+(pushEnabled?'Este dispositivo está inscrito para receber alertas.':pushPermission==='denied'?'As notificações estão bloqueadas no navegador. Libere a permissão nas configurações do site.':pushPermission==='unsupported'?'Este navegador não oferece suporte a notificações push.':'Este dispositivo ainda não está inscrito. Ative os alertas aqui; a permissão precisa ser autorizada no navegador.')+'</small><button type="button" class="btn light sm" data-open-push-settings>Configurar notificações</button></div></div><div class="account-hero-stat"><b>'+unread+'</b><small>não lidas</small></div></section>'+
  (unread?'<div class="notifications-toolbar"><span>'+unread+' atualização(ões) aguardando sua leitura</span><button class="btn light sm" data-readall>Marcar todas como lidas</button></div>':'<div class="notifications-toolbar"><span>Você está em dia com suas notificações.</span></div>')+
- '<section class="notifications-list">'+(notifications.map(n=>'<article class="notification-card '+(n.read_at?'':'unread')+'" '+(n.conversation_id?'data-notification-chat="'+n.conversation_id+'"':'')+'><div class="notification-icon">'+notificationTypeIcon(n.type)+'</div><div class="notification-copy"><div class="notification-title-row"><b>'+esc(notificationTypeLabel(n.type))+'</b><span class="request-status '+(n.read_at?'':'waiting')+'">'+(n.read_at?'Lida':'Nova')+'</span></div><p>'+esc(n.message||'Você tem uma nova atualização no SwapStay.')+'</p><small>'+new Date(n.created_at).toLocaleString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small>'+(n.conversation_id?'<button class="notification-read" data-notification-openchat="'+n.conversation_id+'">Abrir conversa</button>':'')+(n.type==='exchange_request'?'<button class="notification-read" data-notification-exchanges>Ver solicitação de troca</button>':'')+(n.type==='rental_request'?'<button class="notification-read" data-notification-rentals>Ver pedido de aluguel</button>':'')+(['group_invite','group_join_request','group_join_approved','group_removed'].includes(n.type)?'<button class="notification-read" data-page="clubs">Ver grupos</button>':'')+(n.type==='luma_invite'?'<button class="notification-read" data-notification-luma>Conversar com a Luma</button>':n.type==='review_prompt'?'<button class="notification-read" data-page="trips">Ver minha viagem e avaliar</button>':n.type==='club_post'?'<button class="notification-read" data-page="community">Abrir comunidade</button>':n.type==='listing_match'&&n.listing_id?'<button class="notification-read" data-notification-openlisting="'+n.listing_id+'">Ver oferta</button>':'')+(n.read_at?'':'<button class="notification-read" data-readnotice="'+n.id+'">Marcar como lida</button>')+'</div></article>').join('')||'<div class="account-empty"><h3>Nenhuma notificação por enquanto</h3><p>Quando houver novidades sobre suas atividades, elas aparecerão aqui.</p></div>')+'</section>';
+ '<section class="notifications-list">'+(notifications.map(n=>'<article class="notification-card '+(n.read_at?'':'unread')+'" '+(n.conversation_id?'data-notification-chat="'+esc(n.conversation_id)+'"':'')+'>'+avatarMarkup(n)+'<div class="notification-copy"><div class="notification-title-row"><b>'+esc(notificationTypeLabel(n.type))+'</b><span class="request-status '+(n.read_at?'':'waiting')+'">'+(n.read_at?'Lida':'Nova')+'</span></div><p>'+actorMarkup(n)+'</p><small>'+new Date(n.created_at).toLocaleString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small>'+(n.conversation_id?'<button class="notification-read" data-notification-openchat="'+esc(n.conversation_id)+'">Abrir conversa</button>':'')+(n.type==='exchange_request'?'<button class="notification-read" data-notification-exchanges>Ver solicitação de troca</button>':'')+(n.type==='rental_request'?'<button class="notification-read" data-notification-rentals>Ver pedido de aluguel</button>':'')+(['group_invite','group_join_request','group_join_approved','group_removed'].includes(n.type)?'<button class="notification-read" data-page="clubs">Ver grupos</button>':'')+(n.type==='luma_invite'?'<button class="notification-read" data-notification-luma>Conversar com a Luma</button>':n.type==='review_prompt'?'<button class="notification-read" data-page="trips">Ver minha viagem e avaliar</button>':n.type==='club_post'?'<button class="notification-read" data-page="community">Abrir comunidade</button>':n.type==='listing_match'&&n.listing_id?'<button class="notification-read" data-notification-openlisting="'+esc(n.listing_id)+'">Ver oferta</button>':'')+(n.read_at?'':'<button class="notification-read" data-readnotice="'+esc(n.id)+'">Marcar como lida</button>')+'</div></article>').join('')||'<div class="account-empty"><h3>Nenhuma notificação por enquanto</h3><p>Quando houver novidades sobre suas atividades, elas aparecerão aqui.</p></div>')+'</section>';
  document.querySelectorAll('[data-notification-openlisting]').forEach(btn=>btn.addEventListener('click',async()=>{selectedListing=btn.dataset.notificationOpenlisting;try{const readBtn=btn.closest('.notification-card')?.querySelector('[data-readnotice]');if(readBtn)await markRead(readBtn.dataset.readnotice);await go('details')}catch(e){err(e)}}));
  document.querySelectorAll('[data-notification-luma]').forEach(btn=>btn.addEventListener('click',async()=>{try{if(typeof aiLaunch!=='undefined'&&aiLaunch)aiLaunch.click();if(typeof aiInput!=='undefined'){setTimeout(()=>{aiInput.value='Quero conversar sobre minha próxima viagem.';aiInput.focus()},250)}const readBtn=btn.closest('.notification-card')?.querySelector('[data-readnotice]');if(readBtn)await markRead(readBtn.dataset.readnotice)}catch(e){err(e)}}));
 }
