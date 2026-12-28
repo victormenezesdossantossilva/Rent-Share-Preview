@@ -823,6 +823,7 @@ const lazyScreenBridge = {
   get setAuthMode(){return setAuthMode},
   get signOut(){return signOut},
   get startLoading(){return startLoading},
+  get updateLoading(){return updateLoading},
   get toast(){return toast},
   get toggleSavedListing(){return toggleSavedListing},
   get track(){return track},
