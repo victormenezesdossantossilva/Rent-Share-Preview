@@ -336,3 +336,103 @@
 
 
 #swapAiPanel #swapAiStage,#swapAiPanel #swapAiStage *{pointer-events:none!important;user-select:none!important;-webkit-user-drag:none!important}#swapAiPanel .swap-ai-chat button,#swapAiPanel #swapAiInput{touch-action:manipulation}
+
+
+/* SwapStay Luma chat — production layout hardening v1.
+   Keep the composer and actions inside the visible chat viewport on touch and desktop. */
+#swapAiPanel{
+  box-sizing:border-box!important;
+  width:min(820px,calc(100vw - 36px))!important;
+  height:min(720px,calc(100dvh - 36px))!important;
+  max-height:calc(100dvh - 24px)!important;
+  min-width:0!important;
+  display:none;
+  overflow:hidden!important;
+  flex-direction:row!important;
+}
+#swapAiPanel.open{display:flex!important;flex-direction:row!important}
+#swapAiPanel .swap-ai-chat{
+  display:flex!important;flex:1 1 0!important;flex-direction:column!important;
+  min-width:0!important;min-height:0!important;width:auto!important;height:100%!important;
+  overflow:hidden!important;
+}
+#swapAiPanel #swapAiHeader,
+#swapAiPanel #swapAiTools{flex:0 0 auto!important;min-width:0!important}
+#swapAiPanel #swapAiMessages{
+  display:flex!important;flex:1 1 auto!important;min-height:0!important;
+  height:auto!important;overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior:contain!important;
+}
+#swapAiPanel #swapAiComposer{
+  display:block!important;position:relative!important;z-index:3!important;
+  flex:0 0 auto!important;min-width:0!important;width:100%!important;
+  padding:12px 14px max(12px,env(safe-area-inset-bottom))!important;
+  background:#eef0f7!important;border-top:1px solid rgba(107,124,158,.18)!important;
+}
+#swapAiPanel #swapAiComposer textarea,
+#swapAiPanel #swapAiInput{
+  display:block!important;box-sizing:border-box!important;width:100%!important;
+  min-width:0!important;max-width:100%!important;max-height:120px!important;
+}
+#swapAiPanel #swapAiComposer .compose{
+  display:flex!important;flex-wrap:wrap!important;align-items:center!important;
+  gap:8px!important;width:100%!important;min-width:0!important;
+}
+#swapAiPanel #swapAiComposer .compose button,
+#swapAiPanel #swapAiSend{
+  display:inline-flex!important;flex:0 0 auto!important;align-items:center!important;
+  justify-content:center!important;visibility:visible!important;opacity:1!important;
+  min-width:44px!important;min-height:44px!important;position:relative!important;
+}
+#swapAiPanel #swapAiSend{margin-left:auto!important;padding:10px 16px!important}
+#swapAiPanel #swapAiComposer .compose small{flex:1 1 100%!important;min-width:0!important}
+#swapAiPanel #swapAiStage{flex:0 0 250px!important;width:250px!important;min-width:0!important}
+@media(max-width:760px),(pointer:coarse) and (max-width:900px){
+  #swapAiPanel{
+    position:fixed!important;left:8px!important;right:8px!important;
+    top:max(8px,env(safe-area-inset-top))!important;
+    bottom:calc(76px + env(safe-area-inset-bottom))!important;
+    width:auto!important;height:auto!important;max-height:none!important;
+    min-height:0!important;border-radius:20px!important;overflow:hidden!important;
+    flex-direction:column!important;
+  }
+  #swapAiPanel.open{display:flex!important;flex-direction:column!important}
+  #swapAiPanel #swapAiStage{
+    position:relative!important;inset:auto!important;display:flex!important;
+    flex:0 0 88px!important;width:100%!important;height:88px!important;
+    min-height:88px!important;max-height:88px!important;overflow:hidden!important;
+    flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;
+    padding:0 12px!important;background:#eef0f7!important;
+  }
+  #swapAiPanel #swapAiStage .luma-orbit{
+    position:relative!important;inset:auto!important;flex:0 0 78px!important;
+    width:78px!important;height:86px!important;min-width:78px!important;
+    max-width:78px!important;overflow:hidden!important;
+  }
+  #swapAiPanel #swapAiStage .luma-orbit>img{
+    position:relative!important;inset:auto!important;width:100%!important;height:100%!important;
+    max-width:100%!important;max-height:100%!important;object-fit:contain!important;
+    object-position:center bottom!important;transform:none!important;
+  }
+  #swapAiPanel #swapAiStage .luma-caption{
+    display:grid!important;position:relative!important;inset:auto!important;
+    width:auto!important;max-width:none!important;margin:0 0 0 8px!important;
+    padding:0!important;background:transparent!important;border:0!important;
+    box-shadow:none!important;text-align:left!important;justify-items:start!important;
+  }
+  #swapAiPanel #swapAiStage .luma-caption strong{font-size:13px!important}
+  #swapAiPanel #swapAiStage .luma-caption span{font-size:10px!important}
+  #swapAiPanel #swapAiStage .luma-status{display:none!important}
+  #swapAiPanel .swap-ai-chat{flex:1 1 auto!important;min-height:0!important;width:100%!important}
+  #swapAiPanel #swapAiHeader{min-height:56px!important;padding:9px 12px!important}
+  #swapAiPanel #swapAiHeader .mark{display:flex!important;width:36px!important;height:36px!important}
+  #swapAiPanel #swapAiMessages{padding:12px!important}
+  #swapAiPanel #swapAiComposer{padding:10px 10px max(10px,env(safe-area-inset-bottom))!important}
+  #swapAiPanel #swapAiComposer .compose{flex-wrap:nowrap!important}
+  #swapAiPanel #swapAiComposer .compose small{display:none!important}
+  #swapAiPanel #swapAiSend{min-width:48px!important;padding:10px 13px!important}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #swapAiPanel #swapAiStage{display:none!important}
+  #swapAiPanel{top:6px!important;bottom:6px!important}
+}
