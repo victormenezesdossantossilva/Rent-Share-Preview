@@ -626,3 +626,85 @@ test('loads the emoji picker module only when an emoji-enabled input is opened',
   await expect(page.locator('#emoji-lazy-load-smoke').locator('xpath=following-sibling::div[contains(@class,"emoji-tools")]')).toBeVisible();
   expect(requests).toHaveLength(1);
 });
+
+test('diagnostic: report unused initial homepage CSS selectors', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.coverage.startCSSCoverage({ resetOnNavigation: true });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await page.waitForTimeout(1200);
+  const coverage = await page.coverage.stopCSSCoverage();
+  const target = coverage.find(entry => entry.text.includes('--n:#081d3d'));
+  if (!target) {
+    console.log('SWAPSTAY_UNUSED_CSS_DIAGNOSTIC: base inline stylesheet not found');
+    return;
+  }
+  const splitSelectors = value => {
+    const out = []; let start = 0, round = 0, square = 0, quote = '', escape = false;
+    for (let i = 0; i < value.length; i++) {
+      const ch = value[i];
+      if (escape) { escape = false; continue; }
+      if (ch === '\\') { escape = true; continue; }
+      if (quote) { if (ch === quote) quote = ''; continue; }
+      if (ch === "'" || ch === '"') { quote = ch; continue; }
+      if (ch === '(') round++; else if (ch === ')') round = Math.max(0, round - 1);
+      else if (ch === '[') square++; else if (ch === ']') square = Math.max(0, square - 1);
+      else if (ch === ',' && round === 0 && square === 0) { out.push(value.slice(start, i).trim()); start = i + 1; }
+    }
+    out.push(value.slice(start).trim()); return out.filter(Boolean);
+  };
+  const findBoundary = (css, start) => {
+    let quote = '', escape = false, comment = false, round = 0, square = 0;
+    for (let i = start; i < css.length; i++) {
+      const ch = css[i], next = css[i + 1];
+      if (comment) { if (ch === '*' && next === '/') { comment = false; i++; } continue; }
+      if (quote) { if (escape) { escape = false; continue; } if (ch === '\\') { escape = true; continue; } if (ch === quote) quote = ''; continue; }
+      if (ch === '/' && next === '*') { comment = true; i++; continue; }
+      if (ch === "'" || ch === '"') { quote = ch; continue; }
+      if (ch === '(') round++; else if (ch === ')') round = Math.max(0, round - 1);
+      else if (ch === '[') square++; else if (ch === ']') square = Math.max(0, square - 1);
+      else if (round === 0 && square === 0 && (ch === '{' || ch === ';')) return { index: i, char: ch };
+    }
+    return null;
+  };
+  const findClose = (css, open) => {
+    let depth = 1, quote = '', escape = false, comment = false, round = 0, square = 0;
+    for (let i = open + 1; i < css.length; i++) {
+      const ch = css[i], next = css[i + 1];
+      if (comment) { if (ch === '*' && next === '/') { comment = false; i++; } continue; }
+      if (quote) { if (escape) { escape = false; continue; } if (ch === '\\') { escape = true; continue; } if (ch === quote) quote = ''; continue; }
+      if (ch === '/' && next === '*') { comment = true; i++; continue; }
+      if (ch === "'" || ch === '"') { quote = ch; continue; }
+      if (ch === '(') round++; else if (ch === ')') round = Math.max(0, round - 1);
+      else if (ch === '[') square++; else if (ch === ']') square = Math.max(0, square - 1);
+      else if (round === 0 && square === 0) {
+        if (ch === '{') depth++;
+        else if (ch === '}' && --depth === 0) return i;
+      }
+    }
+    return -1;
+  };
+  const unused = [];
+  const inspect = (css, offset = 0) => {
+    let i = 0;
+    while (i < css.length) {
+      const boundary = findBoundary(css, i);
+      if (!boundary) break;
+      if (boundary.char === ';') { i = boundary.index + 1; continue; }
+      const header = css.slice(i, boundary.index).replace(/\/\*[\s\S]*?\*\//g, ' ').trim();
+      const end = findClose(css, boundary.index);
+      if (end < 0) break;
+      const absoluteStart = offset + i, absoluteEnd = offset + end + 1;
+      if (/^@(media|supports|container|layer|scope)\b/i.test(header)) {
+        inspect(css.slice(boundary.index + 1, end), offset + boundary.index + 1);
+      } else if (!header.startsWith('@')) {
+        const used = target.ranges.some(range => range.count > 0 && range.start < absoluteEnd && range.end > absoluteStart);
+        if (!used) unused.push(...splitSelectors(header));
+      }
+      i = end + 1;
+    }
+  };
+  inspect(target.text);
+  const unique = [...new Set(unused)].sort();
+  console.log('SWAPSTAY_UNUSED_CSS_DIAGNOSTIC', JSON.stringify({ total: unique.length, selectors: unique.slice(0, 180) }));
+});
