@@ -1171,14 +1171,15 @@ function openPostComposerModal(){
  const caption=$('quickpost');if(caption)attachEmojiPicker(caption);
  const locationInput=$('quickpostlocation');if(locationInput)attachPhotonAutocomplete(locationInput);
  const fileInput=$('quickpostfile');if(fileInput)fileInput.addEventListener('change',()=>handlePostFileInput(fileInput));
- form.addEventListener('submit',async e=>{
+ const handleSubmit=async e=>{
   e.preventDefault();e.stopPropagation();if(form.dataset.submitting==='true')return;form.dataset.submitting='true';
   const button=form.querySelector('button[type="submit"]'),feedback=$('postSubmitFeedback'),payload=new FormData(form);
   const captionValue=String(payload.get('caption')??caption?.value??'').trim(),files=Array.from(selectedPostFiles);files.forEach(file=>payload.append('selected_media',file,file.name));
   if(feedback){feedback.hidden=true;feedback.textContent=''}if(button){button.disabled=true;button.textContent='Publicando…';button.setAttribute('aria-busy','true')}
   try{await publishPost(captionValue,files)}catch(error){console.error('[SwapStay] Erro ao enviar publicação:',error);const message=error?.message||'Não foi possível publicar. Confira sua conexão e tente novamente.';if(feedback){feedback.textContent=message;feedback.hidden=false}err(error)}
   finally{form.dataset.submitting='false';if(button?.isConnected){button.disabled=false;button.removeAttribute('aria-busy');button.textContent='Publicar'}}
- });
+ };
+ form.addEventListener('submit',handleSubmit);
 }
 function newStoryModal(){if(!user){openAuth('Entre para compartilhar um story.');return}modal('Compartilhar story','<form id="storyform"><p class="muted small">Sua foto ou vídeo ficará disponível por 24 horas.</p><label class="label">Foto ou vídeo</label><input class="input" type="file" name="media" accept="image/*,video/mp4,video/webm,video/quicktime" multiple required><small class="muted">Selecione até 10 fotos ou vídeos. Você poderá conferir a prévia antes de publicar.</small><div id="storyMediaPreview" class="post-upload-preview"></div><label class="label">Legenda (opcional)</label><textarea class="input" name="caption" maxlength="240" rows="2" placeholder="Conte esse momento..."></textarea><button class="btn blue block" type="submit">Publicar story</button></form>');const form=$('storyform');if(form){attachEmojiPicker(form.elements.caption);form.elements.media.onchange=()=>{const files=Array.from(form.elements.media.files||[]);if(files.length>10){toast('Você pode selecionar até 10 mídias por sequência de stories.');form.elements.media.value='';$('storyMediaPreview').innerHTML='';return}const preview=$('storyMediaPreview');if(preview)preview.innerHTML=files.map(file=>{const url=URL.createObjectURL(file);return '<div class="upload-thumb">'+(file.type.startsWith('video/')?'<video src="'+url+'" muted playsinline></video>':'<img src="'+url+'" alt="Prévia do story">')+'<small>'+esc(file.name.length>18?file.name.slice(0,15)+'…':file.name)+'</small></div>'}).join('')};form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('button[type="submit"]');if(button?.disabled)return;if(button){button.disabled=true;button.textContent='Publicando…'}try{await createStory()}catch(ex){err(ex)}finally{if(button?.isConnected){button.disabled=false;button.textContent='Publicar story'}}}}}
 
