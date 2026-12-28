@@ -72,7 +72,7 @@
 
 /llms.txt
   Content-Type: text/plain; charset=utf-8
-  Cache-Control: public, max-age=3600
+  Cache-Control: no-cache, must-revalidate
 
 /.well-known/ard.json
   Content-Type: application/ard+json; charset=utf-8
