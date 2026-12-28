@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://rent-share-preview2.pages.dev/sitemap.xml
+Agentmap: https://rent-share-preview2.pages.dev/.well-known/ard.json
