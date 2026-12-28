@@ -330,3 +330,62 @@
 .public-profile-post-open>img,.public-profile-post-open>video{display:block!important;width:100%!important;height:100%!important;min-width:0!important;max-width:100%!important;max-height:100%!important;object-fit:cover!important;object-position:center!important}
 .public-profile-post-text{display:grid!important;width:100%!important;height:100%!important;aspect-ratio:1/1!important;place-items:center!important}
 @media(max-width:760px){.public-profile-post-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:2px!important}.public-profile-post-card,.public-profile-post-open{aspect-ratio:1/1!important}}
+
+
+/* Notification popover: overlay layer, smooth enter/exit and responsive bounds. */
+#swapstayNoticePopover.swapstay-notice-popover{
+ position:fixed!important;
+ z-index:12000!important;
+ top:76px!important;
+ right:clamp(12px,4vw,42px)!important;
+ left:auto!important;
+ width:min(390px,calc(100vw - 24px))!important;
+ max-width:calc(100vw - 24px)!important;
+ max-height:min(76vh,660px)!important;
+ display:flex!important;
+ flex-direction:column!important;
+ margin:0!important;
+ transform-origin:top right!important;
+ opacity:1!important;
+ visibility:visible!important;
+ pointer-events:auto!important;
+ isolation:isolate!important;
+ box-sizing:border-box!important;
+ animation:swapstay-notice-enter .2s cubic-bezier(.2,.75,.25,1) both!important;
+}
+@keyframes swapstay-notice-enter{
+ from{opacity:0;transform:translate3d(0,-9px,0) scale(.985)}
+ to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+#swapstayNoticePopover.swapstay-notice-popover.is-closing{
+ animation:swapstay-notice-exit .17s ease-in both!important;
+ pointer-events:none!important;
+}
+@keyframes swapstay-notice-exit{
+ from{opacity:1;transform:translate3d(0,0,0) scale(1)}
+ to{opacity:0;transform:translate3d(0,-7px,0) scale(.985)}
+}
+#swapstayNoticePopover .swapstay-notice-body{
+ flex:1 1 auto!important;
+ min-height:0!important;
+ overflow-y:auto!important;
+ overscroll-behavior:contain!important;
+}
+#swapstayNoticePopover .swapstay-notice-row{cursor:default}
+#swapstayNoticePopover .swapstay-notice-copy{cursor:pointer}
+@media(max-width:600px){
+ #swapstayNoticePopover.swapstay-notice-popover{
+  top:64px!important;
+  right:10px!important;
+  left:10px!important;
+  width:auto!important;
+  max-width:none!important;
+  max-height:min(72dvh,620px)!important;
+  border-radius:17px!important;
+  transform-origin:top center!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ #swapstayNoticePopover.swapstay-notice-popover,
+ #swapstayNoticePopover.swapstay-notice-popover.is-closing{animation:none!important}
+}
