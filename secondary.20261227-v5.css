@@ -256,3 +256,23 @@
 }
 
 #modalroot .post-detail-modal>div[style*="height:1px"]{display:none!important}
+
+/* Own profile: clean Instagram-like profile surface; account controls live in Settings. */
+.my-social-profile{max-width:935px!important;margin:24px auto 48px!important;padding:0 18px!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.my-profile-head{display:grid!important;grid-template-columns: minmax(110px,180px) 1fr!important;gap:34px!important;align-items:center!important;padding:18px 5% 28px!important;border-bottom:1px solid #e9e9e9!important}
+.my-profile-avatar{width:150px!important;height:150px!important;border-radius:50%!important;object-fit:cover!important}
+.my-profile-info{min-width:0!important}
+.my-profile-title{display:flex!important;align-items:center!important;gap:12px!important;flex-wrap:wrap!important}
+.my-profile-title h1{font-size:22px!important;font-weight:450!important;margin:0 12px 0 0!important}
+.my-profile-stats{display:flex!important;gap:34px!important;margin:20px 0!important;font-size:14px!important}
+.my-profile-stats b{font-weight:800!important}
+.my-profile-highlights{display:flex!important;gap:28px!important;padding:22px 5% 28px!important}
+.my-profile-tabs{display:flex!important;justify-content:center!important;align-items:center!important;min-height:54px!important;border-top:1px solid #e8e8e8!important;margin-top:8px!important;text-transform:uppercase!important;letter-spacing:1px!important;font-size:12px!important}
+.my-profile-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important}
+.my-profile-post-wrap{position:relative!important;aspect-ratio:1!important;min-width:0!important;overflow:hidden!important;background:#f1f2f4!important;border:0!important;border-radius:0!important}
+.my-profile-post{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;padding:0!important;border:0!important;border-radius:0!important;background:#f1f2f4!important;overflow:hidden!important}
+.my-profile-post img,.my-profile-post video{width:100%!important;height:100%!important;object-fit:cover!important;display:block!important}
+.my-profile-post>i{position:absolute!important;inset:auto 0 0!important;padding:8px!important;background:linear-gradient(transparent,#0008)!important;color:#fff!important;opacity:0!important}
+.my-profile-post-wrap:hover .my-profile-post>i{opacity:1!important}
+.my-profile-delete{position:absolute!important;right:7px!important;top:7px!important;z-index:2!important;padding:5px 8px!important;border:0!important;border-radius:18px!important;background:#1119!important;color:#fff!important;font-size:11px!important}
+@media(max-width:700px){.my-social-profile{margin:8px auto 30px!important;padding:0 2px!important}.my-profile-head{grid-template-columns:88px minmax(0,1fr)!important;gap:14px!important;padding:14px 12px 20px!important}.my-profile-avatar{width:82px!important;height:82px!important}.my-profile-title h1{font-size:19px!important}.my-profile-stats{justify-content:space-between!important;gap:8px!important;margin:14px 0!important;font-size:12px!important}.my-profile-highlights{gap:18px!important;padding:16px 14px 22px!important}.my-profile-grid{gap:2px!important}.my-profile-delete{font-size:10px!important;padding:3px 6px!important}}
