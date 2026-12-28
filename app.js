@@ -853,8 +853,13 @@ document.addEventListener('click',e=>{
 /* Instagram-style notification popover: header bell never navigates away. */
 let swapstayNoticePopoverOpen=false;
 function closeSwapstayNoticePopover(){
- const panel=$('swapstayNoticePopover');if(panel)panel.remove();
+ const panel=$('swapstayNoticePopover');
  swapstayNoticePopoverOpen=false;
+ document.querySelector('header [data-page="notifications"]')?.setAttribute('aria-expanded','false');
+ if(!panel)return;
+ panel.classList.add('is-closing');
+ panel.setAttribute('aria-hidden','true');
+ panel._closeTimer=window.setTimeout(()=>{if(panel.isConnected)panel.remove()},190);
 }
 
 document.addEventListener('click',e=>{
