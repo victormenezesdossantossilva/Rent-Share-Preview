@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:rent-share-preview2.pages.dev:website:swapstay",
+      "displayName": "SwapStay — Plataforma social de viagens e hospedagem",
+      "type": "text/html",
+      "version": "1.0.0",
+      "url": "https://rent-share-preview2.pages.dev/",
+      "representativeQueries": [
+        "O que é o SwapStay e como funciona a plataforma?",
+        "Como encontrar anúncios de hospedagem e semanas de viagem no SwapStay?",
+        "Como funcionam os perfis e os recursos sociais do SwapStay?"
+      ]
+    }
+  ]
+}
