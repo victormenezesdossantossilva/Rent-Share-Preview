@@ -357,8 +357,14 @@ function resortResponsiveImageAttrs(url){
    const tiny=original.replace('/max1024x768/','/max300x225/'),small=original.replace('/max1024x768/','/max400x300/');
    return 'srcset="'+esc(resortImageProxyUrl(tiny,300,225,65))+' 300w, '+esc(resortImageProxyUrl(small,400,300,65))+' 400w" sizes="(max-width:760px) 46vw, 341px" '+fallback;
   }
-  if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900')return 'sizes="(max-width:760px) 46vw, 341px" '+fallback;
-  if(parsed.hostname==='www.buziosresort.com.br'||parsed.hostname==='buziosresort.com.br')return fallback;
+  if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900'){
+   const mobile=resortImageProxyUrl(parsed.origin+parsed.pathname,220,220,50),desktop=resortImageProxyUrl(parsed.origin+parsed.pathname,360,260,55);
+   return 'srcset="'+esc(mobile)+' 220w, '+esc(desktop)+' 360w" sizes="(max-width:760px) 46vw, 341px" '+fallback;
+  }
+  if(parsed.hostname==='www.buziosresort.com.br'||parsed.hostname==='buziosresort.com.br'){
+   const mobile=resortImageProxyUrl(original,220,220,55),desktop=resortImageProxyUrl(original,360,360,60);
+   return 'srcset="'+esc(mobile)+' 220w, '+esc(desktop)+' 360w" sizes="(max-width:760px) 46vw, 341px" '+fallback;
+  }
  }catch(e){}
  return '';
 }
@@ -751,7 +757,7 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v4.css';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css';link.dataset.swapstaySecondaryStyles='true';
   link.onload=()=>resolve();link.onerror=()=>{secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
@@ -877,7 +883,10 @@ else if(callbackParams.get('access_token')||callbackParams.get('type')==='signup
 sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const sharedPost=new URLSearchParams(location.search).get('post');if(sharedPost){await go('community');setTimeout(()=>document.getElementById('post-'+sharedPost)?.scrollIntoView({behavior:'smooth',block:'center'}),180)}}).catch(err);if(r.error){authMsg(r.error.message);start();return}start()}).catch(err);
 
 
-const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';aiLaunch.innerHTML='<img src="assets/luma/luma-curious.webp?v=20261227" width="152" height="258" loading="eager" decoding="async" fetchpriority="low" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
+const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';
+const lumaImageFallback='assets/luma/luma-curious.webp?v=20261227';
+const lumaImageSrc=/^(localhost|127\\.0\\.0\\.1)$/.test(location.hostname)?lumaImageFallback:resortImageProxyUrl(location.origin+'/assets/luma/luma-curious.webp?v=20261227',88,150,60);
+aiLaunch.innerHTML='<img src="'+esc(lumaImageSrc)+'" data-fallback-src="'+lumaImageFallback+'" onerror="if(this.dataset.fallbackSrc){this.onerror=null;this.src=this.dataset.fallbackSrc}" width="88" height="150" loading="eager" decoding="async" fetchpriority="low" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
 aiLaunch.setAttribute('aria-label','Abrir conversa com a Luma');
 aiLaunch.setAttribute('title','Conversar com a Luma');
 
