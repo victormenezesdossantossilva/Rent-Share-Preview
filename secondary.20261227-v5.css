@@ -178,3 +178,20 @@
  .public-profile-identity>.public-profile-actions .btn{flex:1 1 0!important;min-width:0!important;white-space:normal!important;justify-content:center!important}
  .public-profile-bio{padding:14px 17px 8px!important}
 }
+
+
+/* Post detail and report dialog */
+#modalroot .post-detail-modal{width:min(720px,calc(100vw - 28px))!important;max-height:calc(100dvh - 28px)!important;overflow:auto!important}
+#modalroot .post-detail-card{margin:0!important;box-shadow:none!important;border:0!important;padding:0!important}
+#modalroot .post-detail-card .post-media{width:100%;max-height:min(65dvh,620px);object-fit:contain;background:#101828}
+#modalroot .post-detail-author{display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:0;min-width:0;text-align:left}
+#modalroot .post-detail-author .post-avatar,#modalroot .post-detail-author .avatar{width:42px;height:42px;min-width:42px;border-radius:50%;object-fit:cover}
+#modalroot .post-detail-comments{border-top:1px solid var(--ss-border,#e7ebf2);margin-top:12px;padding-top:10px;max-height:220px;overflow:auto}
+#modalroot .post-report-reasons{border:0;padding:0;margin:12px 0;display:grid;gap:8px}
+#modalroot .post-report-reasons legend{font-weight:800;margin-bottom:8px}
+#modalroot .post-report-reasons label{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--ss-border,#e7ebf2);border-radius:11px;font-size:13px}
+#modalroot .post-report-reasons input{width:17px;height:17px;accent-color:#d84b4b}
+.public-profile-post-open{position:relative;display:block;width:100%;padding:0;border:0;background:transparent;cursor:pointer;overflow:hidden}
+.public-profile-post-open>img,.public-profile-post-open>video,.public-profile-post-open>.public-profile-post-text{display:block;width:100%;height:100%;object-fit:cover}
+.public-profile-post-open>span{position:absolute;inset:auto 0 0;padding:24px 10px 9px;background:linear-gradient(transparent,#101828a8);color:#fff;font-size:12px;font-weight:800;text-align:left}
+.public-profile-post-card{min-width:0}
