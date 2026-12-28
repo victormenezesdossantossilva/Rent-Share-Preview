@@ -676,3 +676,24 @@ test('diagnostic: report unused initial homepage CSS selectors', async ({ page }
   console.log('SWAPSTAY_UNUSED_CSS_DIAGNOSTIC', JSON.stringify(diagnostic || { error: 'base inline stylesheet not found' }));
   await client.detach();
 });
+
+test('post composer preview uses the same media state exposed by the app', async ({ page }) => {
+  await enterPublicApp(page);
+  const preview = await page.evaluate(async () => {
+    const api = await window.__swapstayEnsureSecondaryScreens();
+    const file = new File(['swapstay-test-image'], 'post-preview.png', { type: 'image/png' });
+    window.selectedPostFiles = [file];
+    const host = document.createElement('div');
+    host.id = 'postPreview';
+    document.body.appendChild(host);
+    api.renderPostPreview();
+    return {
+      sharedState: window.selectedPostFiles.length,
+      previewImage: !!host.querySelector('img.post-preview-main-media'),
+      previewCounter: host.querySelector('.post-preview-counter')?.textContent || '',
+    };
+  });
+  expect(preview.sharedState).toBe(1);
+  expect(preview.previewImage).toBe(true);
+  expect(preview.previewCounter).toBe('1 / 1');
+});
