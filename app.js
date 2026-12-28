@@ -945,13 +945,13 @@ document.head.appendChild(lumaCompactLauncherCss);
  let startX=0,startY=0,originX=0,originY=0,dragging=false,moved=false,pointerId=null;
  const storageKey='swapstay:luma-launcher-position:v1';
  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
- const apply=(left,top)=>{
+ const apply=(left,top,persist=false)=>{
   const maxX=Math.max(0,window.innerWidth-launcher.offsetWidth);
   const maxY=Math.max(0,window.innerHeight-launcher.offsetHeight);
   const x=clamp(left,0,maxX),y=clamp(top,0,maxY);
   launcher.style.setProperty('left',x+'px','important');launcher.style.setProperty('top',y+'px','important');
   launcher.style.setProperty('right','auto','important');launcher.style.setProperty('bottom','auto','important');
-  try{localStorage.setItem(storageKey,JSON.stringify({x,y}))}catch(_){}
+  if(persist)try{localStorage.setItem(storageKey,JSON.stringify({x,y}))}catch(_){}
  };
  const restore=()=>{
   let saved=null;try{saved=JSON.parse(localStorage.getItem(storageKey)||'null')}catch(_){}
@@ -961,23 +961,31 @@ document.head.appendChild(lumaCompactLauncherCss);
  launcher.style.touchAction='none';
  launcher.style.cursor='grab';
  launcher.setAttribute('aria-label','Abrir conversa com a Luma. Arraste para mudar de posição.');
+ let dragFrame=0,pendingX=0,pendingY=0,lastX=0,lastY=0;
  launcher.addEventListener('pointerdown',event=>{
   if(event.button!==undefined&&event.button!==0)return;
   const rect=launcher.getBoundingClientRect();
   startX=event.clientX;startY=event.clientY;originX=rect.left;originY=rect.top;
+  pendingX=lastX=originX;pendingY=lastY=originY;
   dragging=true;moved=false;pointerId=event.pointerId;
   try{launcher.setPointerCapture(pointerId)}catch(_){}
  });
  launcher.addEventListener('pointermove',event=>{
   if(!dragging||event.pointerId!==pointerId)return;
   const dx=event.clientX-startX,dy=event.clientY-startY;
-  if(!moved&&Math.hypot(dx,dy)<7)return;
-  moved=true;launcher.style.cursor='grabbing';apply(originX+dx,originY+dy);
+  if(!moved&&Math.hypot(dx,dy)<3)return;
+  moved=true;launcher.style.cursor='grabbing';
+  pendingX=lastX=originX+dx;pendingY=lastY=originY+dy;
+  if(!dragFrame)dragFrame=requestAnimationFrame(()=>{
+   dragFrame=0;
+   if(dragging)apply(pendingX,pendingY,false);
+  });
  });
  const finish=event=>{
   if(!dragging||event.pointerId!==pointerId)return;
   dragging=false;pointerId=null;launcher.style.cursor='grab';
-  if(moved){event.preventDefault?.();launcher.dataset.dragged='1';setTimeout(()=>{delete launcher.dataset.dragged},0)}
+  if(dragFrame){cancelAnimationFrame(dragFrame);dragFrame=0}
+  if(moved){apply(lastX,lastY,true);event.preventDefault?.();launcher.dataset.dragged='1';requestAnimationFrame(()=>{delete launcher.dataset.dragged})}
  };
  launcher.addEventListener('pointerup',finish);
  launcher.addEventListener('pointercancel',finish);
