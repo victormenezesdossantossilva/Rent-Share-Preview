@@ -348,7 +348,7 @@ test('Supabase CDN failures show a retry screen instead of a blank app', async (
 test('served shell advertises the final operations release', async ({ request }) => {
   const response = await request.get(baseURL);
   expect(response.ok()).toBeTruthy();
-  expect(await response.text()).toContain('2026.12.27-performance-v9');
+  expect(await response.text()).toContain('2026.12.27-performance-v10');
 });
 
  
@@ -562,4 +562,15 @@ test('loads authentication workflow only when the sign-in form is submitted', as
   await authModuleResponse;
   await expect(page.locator('#authmsg')).toContainText('Informe seu e-mail.');
   expect(authRequests).toHaveLength(1);
+});
+
+test('optimized resort thumbnails retain a working original-image fallback', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  const image = page.locator('img[data-fallback-src]').first();
+  await expect(image).toBeAttached({ timeout: 20000 });
+  await image.scrollIntoViewIfNeeded();
+  await expect.poll(() => image.evaluate(el => el.complete && el.naturalWidth > 0), { timeout: 20000 }).toBe(true);
+  const fallback = await image.getAttribute('data-fallback-src');
+  expect(fallback).toMatch(/^https?:\/\//);
 });
