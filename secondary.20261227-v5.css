@@ -522,3 +522,11 @@
  .public-profile-identity>.public-profile-actions .btn{flex:1 1 auto!important;min-width:0!important;white-space:normal!important}
  .public-profile-bio{padding:14px 17px 8px!important}
 }
+
+
+/* Contraste do nome no perfil público: identidade separada visualmente da capa. */
+.public-profile-hero .public-profile-identity{background:#fff!important;color:#263653!important}
+.public-profile-hero .public-profile-maininfo h1{color:#172b4d!important;font-weight:800!important;text-shadow:none!important}
+.public-profile-hero .public-profile-eyebrow{color:#64748b!important}
+.public-profile-hero .public-profile-handle,.public-profile-hero .public-profile-location{color:#65748b!important}
+.public-profile-hero .public-profile-identity>.public-profile-maininfo{isolation:isolate!important}
