@@ -147,3 +147,13 @@
 #swapstayNoticePopover .swapstay-notice-avatar span{display:grid!important;place-items:center!important;width:34px!important;height:34px!important;min-width:34px!important;max-width:34px!important;border-radius:50%!important;font-size:12px!important;line-height:1!important}
 #swapstayNoticePopover .swapstay-notice-copy{flex:1 1 auto!important;min-width:0!important;max-width:100%!important}
 #swapstayNoticePopover .swapstay-notice-follow{flex:0 0 auto!important}
+
+
+/* Avatares proporcionais e sem expansão nas duas áreas de notificações */
+.notifications-list .notification-card{min-width:0;overflow:hidden}
+.notifications-list .notification-card>.notification-actor-avatar,
+.notifications-list .notification-card>button[data-publicprofile]{box-sizing:border-box!important;flex:0 0 34px!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;max-width:34px!important;max-height:34px!important;overflow:hidden!important;border-radius:50%!important}
+.notifications-list .notification-card>button[data-publicprofile] img.notification-actor-avatar{display:block!important;box-sizing:border-box!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;max-width:34px!important;max-height:34px!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important}
+#swapstayNoticePopover .swapstay-notice-row{min-width:0;overflow:hidden!important}
+#swapstayNoticePopover .swapstay-notice-avatar{box-sizing:border-box!important;flex:0 0 32px!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;max-width:32px!important;max-height:32px!important;overflow:hidden!important;border-radius:50%!important}
+#swapstayNoticePopover .swapstay-notice-avatar img{box-sizing:border-box!important;display:block!important;flex:0 0 32px!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;max-width:32px!important;max-height:32px!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important}
