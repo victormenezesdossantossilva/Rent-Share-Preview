@@ -485,7 +485,7 @@ async function explore(){
  const hostProperties=hostResult.data||[];
  const intent=interpretTravelIntent(searchText);
  const wantedType=filterType==='Aluguel'?'rental':filterType==='Troca'?'exchange':intent.rental?'rental':intent.exchange?'exchange':null;
- const todayIso=new Date().toLocaleDateString('en-CA');
+ const today=new Date();const todayIso=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
  const activeMarket=market.filter(l=>!l.end_date||String(l.end_date)>=todayIso);
  const list=activeMarket.filter(l=>(!wantedType||l.listing_type===wantedType)&&matchesTravelIntent([l.title,l.resort_name,l.city,l.state,l.description].join(' '),intent,[l.start_date,l.end_date].join(' ')));
  const catalog=resorts.filter(r=>r.is_catalog&&matchesTravelIntent([r.name,r.city,r.state,r.country,r.model,r.description,(r.amenities||[]).join(' '),(r.differentiators||[]).join(' ')].join(' '),intent));
