@@ -1309,27 +1309,53 @@ async function sharePost(id){const post=posts.find(p=>p.id===id);const url=locat
 
 async function openPostDetail(id){
  if(!id)return;
+ const modalRoot=$('modalroot');
  try{
+  if(modalRoot)modalRoot.innerHTML='<div class="modal-backdrop" data-backdrop><section class="modal post-detail-modal" role="dialog" aria-modal="true" aria-label="Publicação"><div class="modal-body"><p class="muted">Carregando publicação…</p></div></section></div>';
   const postResult=await sb.from('posts').select('id,author_id,resort_id,club_id,hashtags,content,media_url,created_at,location,tagged_user_ids,profiles!posts_author_id_fkey(full_name,username,avatar_url,is_verified)').eq('id',id).maybeSingle();
   if(postResult.error)throw postResult.error;
-  if(!postResult.data){toast('Esta publicação não está disponível.');return}
-  const [mediaResult,likesResult,commentsResult,savedResult]=await Promise.all([
-   sb.from('post_media').select('id,post_id,media_url,media_type,position').eq('post_id',id).order('position'),
-   sb.from('post_likes').select('user_id').eq('post_id',id),
+  if(!postResult.data){closeModal();toast('Esta publicação não está disponível.');return}
+
+  const [mediaResult,likesResult,userLikeResult,commentsResult,savedResult]=await Promise.all([
+   sb.from('post_media').select('id,post_id,media_url,media_type,position').eq('post_id',id).order('position',{ascending:true}),
+   sb.from('post_likes').select('user_id',{count:'exact',head:true}).eq('post_id',id),
+   user?sb.from('post_likes').select('user_id').eq('post_id',id).eq('user_id',user.id).maybeSingle():Promise.resolve({data:null,error:null}),
    sb.from('comments').select('id,post_id,author_id,content,created_at,profiles!comments_author_id_fkey(full_name,username,avatar_url)').eq('post_id',id).order('created_at',{ascending:true}),
    user?sb.from('saved_posts').select('post_id').eq('user_id',user.id).eq('post_id',id).maybeSingle():Promise.resolve({data:null,error:null})
   ]);
-  for(const [name,result] of [['mídias',mediaResult],['curtidas',likesResult],['comentários',commentsResult],['salvos',savedResult]])if(result.error)throw new Error('Não foi possível carregar '+name+': '+result.error.message);
-  const p={...postResult.data,media:(mediaResult.data||[]).length?mediaResult.data:(postResult.data.media_url?[{media_url:postResult.data.media_url,media_type:'image',position:0}]:[]),likes:(likesResult.data||[]).length,liked:!!(user&&(likesResult.data||[]).some(x=>x.user_id===user.id)),saved:!!savedResult.data,comments:commentsResult.data||[],following:false};
-  const oldIndex=posts.findIndex(x=>x.id===id);if(oldIndex>=0)posts[oldIndex]={...posts[oldIndex],...p};else posts=[p,...posts];
-  const avatar=p.profiles?.avatar_url?'<img class="post-avatar" src="'+esc(p.profiles.avatar_url)+'" alt="">':'<div class="avatar">'+esc((p.profiles?.full_name||'V')[0])+'</div>';
-  const actions='<div class="post-actions"><button data-like="'+p.id+'" data-liked="'+p.liked+'"><strong>'+(p.liked?'♥':'♡')+'</strong> '+p.likes+' curtidas</button><button data-comment="'+p.id+'">◯ '+p.comments.length+' comentários</button><button data-postsave="'+p.id+'" data-saved="'+p.saved+'" aria-pressed="'+p.saved+'">'+(p.saved?'★ Salvo':'☆ Salvar')+'</button><button data-sharepost="'+p.id+'">↗ Compartilhar</button><button data-postmenu="'+p.id+'">⋯ Opções</button></div>';
-  const authorBlock='<div class="post-detail-side-head"><button type="button" class="post-detail-author" data-publicprofile="'+p.author_id+'">'+avatar+'</button><div class="who"><b>'+esc(p.profiles?.full_name||'Viajante')+'</b><div class="muted small">@'+esc(p.profiles?.username||'viajante')+' · '+new Date(p.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</div></div></div>';
-  const commentsBlock='<div class="post-detail-comments">'+(p.comments.map(c=>'<div class="comment-expanded">'+(c.profiles?.avatar_url?'<img class="post-detail-comment-avatar" src="'+esc(c.profiles.avatar_url)+'" alt="">':'<span class="post-detail-comment-avatar-fallback">◉</span>')+'<div><b>'+esc(c.profiles?.full_name||'Viajante')+'</b><span>'+esc(c.content)+'</span><small>'+new Date(c.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small></div></div>').join('')||'<p class="muted small">Ainda não há comentários. Seja o primeiro!</p>')+'</div>';
-  const body='<article class="post-card post-detail-card post-detail-layout"><div class="post-detail-visual">'+postMediaMarkup(p)+'</div><section class="post-detail-sidebar">'+authorBlock+'<div class="post-detail-caption">'+(p.content?'<p>'+esc(p.content)+'</p>':'')+(p.location?'<small>📍 '+esc(p.location)+'</small>':'')+'</div>'+actions+commentsBlock+'</section></article>';
+  for(const [name,result] of [['mídias',mediaResult],['curtidas',likesResult],['sua curtida',userLikeResult],['comentários',commentsResult],['salvos',savedResult]])if(result?.error)throw new Error('Não foi possível carregar '+name+': '+result.error.message);
+
+  const storedMedia=(mediaResult.data||[]).filter(item=>item?.media_url).map((item,index)=>({...item,position:Number(item.position??index),media_type:item.media_type==='video'?'video':'image'})).sort((a,b)=>a.position-b.position);
+  const fallbackMedia=postResult.data.media_url?[{media_url:postResult.data.media_url,media_type:/\\.(mp4|webm|mov)(\\?|$)/i.test(postResult.data.media_url)?'video':'image',position:0}]:[];
+  const media=storedMedia.length?storedMedia:fallbackMedia;
+  const comments=(commentsResult.data||[]).filter(comment=>comment&&comment.content).map(comment=>({...comment,content:String(comment.content||'').trim(),profiles:comment.profiles||{}}));
+  const likesCount=Math.max(0,Number(likesResult.count)||0);
+  const p={...postResult.data,content:String(postResult.data.content??''),media,likes:likesCount,likes_count:likesCount,like_count:likesCount,liked:!!userLikeResult.data,saved:!!savedResult.data,comments,comments_count:comments.length,following:false};
+  const oldIndex=posts.findIndex(item=>item.id===id);
+  if(oldIndex>=0)posts[oldIndex]={...posts[oldIndex],...p};else posts=[p,...(Array.isArray(posts)?posts:[])];
+
+  const displayDate=p.created_at?new Date(p.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR'):'';
+  const authorName=p.profiles?.full_name||p.profiles?.username||'Viajante';
+  const avatar=p.profiles?.avatar_url?'<img class="post-avatar" src="'+esc(p.profiles.avatar_url)+'" alt="Foto de '+esc(authorName)+'" loading="eager" onerror="this.hidden=true">':'<div class="avatar">'+esc(authorName.slice(0,1).toUpperCase())+'</div>';
+  const actions='<div class="post-actions"><button type="button" data-like="'+p.id+'" data-liked="'+p.liked+'" aria-label="'+(p.liked?'Descurtir':'Curtir')+' publicação"><strong>'+(p.liked?'♥':'♡')+'</strong> <span data-post-like-count="'+p.id+'">'+p.likes_count+'</span> curtidas</button><button type="button" data-comment="'+p.id+'">◯ '+p.comments_count+' comentários</button><button type="button" data-postsave="'+p.id+'" data-saved="'+p.saved+'" aria-pressed="'+p.saved+'">'+(p.saved?'★ Salvo':'☆ Salvar')+'</button><button type="button" data-sharepost="'+p.id+'">↗ Compartilhar</button><button type="button" data-postmenu="'+p.id+'">⋯ Opções</button></div>';
+  const authorBlock='<div class="post-detail-side-head"><button type="button" class="post-detail-author" data-publicprofile="'+p.author_id+'">'+avatar+'</button><div class="who"><b>'+esc(authorName)+'</b><div class="muted small">@'+esc(p.profiles?.username||'viajante')+(displayDate?' · '+displayDate:'')+'</div></div></div>';
+  const caption=p.content?'<p class="post-detail-caption-text">'+esc(p.content).replace(/\\n/g,'<br>')+'</p>':'<p class="post-detail-caption-text muted">Sem legenda nesta publicação.</p>';
+  const location=p.location?'<small>📍 '+esc(p.location)+'</small>':'';
+  const commentsBlock='<div class="post-detail-comments" aria-live="polite">'+(comments.map(comment=>{
+   const name=comment.profiles?.full_name||comment.profiles?.username||'Viajante';
+   const photo=comment.profiles?.avatar_url?'<img class="post-detail-comment-avatar" src="'+esc(comment.profiles.avatar_url)+'" alt="" loading="lazy" onerror="this.hidden=true">':'<span class="post-detail-comment-avatar-fallback">◉</span>';
+   const date=comment.created_at?new Date(comment.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR'):'';
+   return '<div class="comment-expanded">'+photo+'<div><b>'+esc(name)+'</b><span>'+esc(comment.content||'')+'</span>'+(date?'<small>'+date+'</small>':'')+'</div></div>';
+  }).join('')||'<p class="muted small">Ainda não há comentários. Seja o primeiro!</p>')+'</div>';
+  const body='<article class="post-card post-detail-card post-detail-layout"><div class="post-detail-visual">'+(media.length?postMediaMarkup(p):'<div class="post-detail-no-media"><span>▧</span><p>Esta publicação não possui mídia disponível.</p></div>')+'</div><section class="post-detail-sidebar">'+authorBlock+'<div class="post-detail-caption">'+caption+location+'</div>'+actions+commentsBlock+'</section></article>';
   modal('Publicação',body);
   $('modalroot')?.querySelector('.modal')?.classList.add('post-detail-modal');
- }catch(error){err(error)}
+  const visual=$('modalroot')?.querySelector('.post-detail-visual');
+  visual?.querySelectorAll('img.post-media').forEach(img=>{
+   img.loading='eager';
+   img.addEventListener('error',()=>{img.classList.add('media-load-error');const message=document.createElement('p');message.className='muted small post-media-error';message.textContent='Não foi possível carregar esta imagem.';img.replaceWith(message)},{once:true});
+  });
+ }catch(error){closeModal();err(error)}
 }
 
 async function savePost(id,saved){
