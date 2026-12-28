@@ -215,7 +215,7 @@ function boot(){
  if(bootPromise)return bootPromise;
  startLoading('Conectando ao SwapStay…','Verificando sua sessão e carregando seus dados');
  bootPromise=(async()=>{
-  let ss=null;try{ss=await sb.auth.getSession();if(ss.error)throw ss.error;user=ss.data.session&&ss.data.session.user}catch(sessionError){console.warn('Sessão temporariamente indisponível; abrindo a área pública:',sessionError);user=null}
+  let ss=null;ss=await sb.auth.getSession();if(ss.error)throw ss.error;user=ss.data.session&&ss.data.session.user;
   isLumaAdmin=false;
   if(!user){
    profile={full_name:'viajante',id:null};
