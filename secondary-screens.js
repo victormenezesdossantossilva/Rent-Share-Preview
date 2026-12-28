@@ -1,5 +1,7 @@
 // Secondary SwapStay screens and interactions. Loaded on first navigation to a secondary area.
 export function initSecondaryScreens(){
+function resortCard(r){const photo=r.cover_url&&/^https:\/\//i.test(r.cover_url)?'<img loading="lazy" decoding="async" src="'+esc(resortResponsiveImageUrl(r.cover_url))+'" '+resortResponsiveImageAttrs(r.cover_url)+' alt="Foto real de '+esc(r.name)+'" style="width:100%;height:175px;object-fit:cover;border-radius:12px">':'<div class="resort-no-photo" aria-hidden="true"></div>';return '<article class="card listing resort-card"><button class="resort-open" data-resort="'+r.id+'" style="border:0;background:transparent;padding:0;text-align:left;width:100%;color:inherit">'+photo+'<div class="content"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h3>'+esc(r.name)+'</h3><div class="muted small">📍 '+esc([r.city,r.state,r.country].filter(Boolean).join(', '))+'</div><div class="muted small">'+esc(r.operational_status||'Situação não verificada')+'</div><div class="muted small">'+(Array.isArray(r.gallery_urls)&&r.gallery_urls.length?'📷 '+r.gallery_urls.length+' fotos na galeria':'')+'</div><span class="btn blue block" style="margin-top:12px">Ver estrutura, fotos e semanas →</span></div></button></article>'}
+function movePostMedia(id,direction){const post=posts.find(p=>p.id===id);if(!post||!post.media?.length)return;const wrap=document.querySelector('[data-post-carousel="'+id+'"]');if(!wrap)return;let index=Number(wrap.dataset.index||0);index=(index+(direction==='next'?1:-1)+post.media.length)%post.media.length;wrap.dataset.index=String(index);const m=post.media[index];const visual=m.media_type==='video'?'<video class="post-media" src="'+esc(m.media_url)+'" controls playsinline preload="metadata"></video>':'<img class="post-media" loading="lazy" decoding="async" src="'+esc(m.media_url)+'" alt="Mídia da publicação">';const old=wrap.querySelector('.post-media');if(old)old.outerHTML=visual;const count=wrap.querySelector('.carousel-count');if(count)count.textContent=(index+1)+' / '+post.media.length;wrap.querySelectorAll('.carousel-dots i').forEach((dot,i)=>dot.classList.toggle('active',i===index))}
  if(window.__swapstayScreens)return window.__swapstayScreens;
  let clubsLeafletPromise=null,clubsMapInstance=null,clubRoomChannel=null,clubRoomBodyOverflow='';
 async function travelerCenterPage(){
@@ -1585,6 +1587,7 @@ const api={
  publishModal,
  renderPostPreview,
  postMediaMarkup,
+ movePostMedia,
  ensureClubsLeaflet,
  renderClubsWorldMap,
  closeClubRoom,
