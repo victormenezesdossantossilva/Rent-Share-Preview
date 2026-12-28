@@ -207,7 +207,7 @@ async function forgot(){const module=await ensureAuthScreens();return module.for
 async function oauth(provider){const module=await ensureAuthScreens();return module.oauth(provider)}
 async function sendOtp(){const module=await ensureAuthScreens();return module.sendOtp()}
 async function verifyOtp(){const module=await ensureAuthScreens();return module.verifyOtp()}
-let bootPromise=null;
+let bootPromise=null,sessionLookupFailed=false;
 
 async function onboardingPage(){const module=await ensureAuthScreens();return module.onboardingPage()}
 
@@ -216,7 +216,7 @@ function boot(){
  if(bootPromise)return bootPromise;
  startLoading('Conectando ao SwapStay…','Verificando sua sessão e carregando seus dados');
  bootPromise=(async()=>{
-  let ss=null;ss=await sb.auth.getSession();if(ss.error)throw ss.error;user=ss.data.session&&ss.data.session.user;
+  let ss=null;try{ss=await sb.auth.getSession();if(ss.error)throw ss.error;sessionLookupFailed=false}catch(sessionError){sessionLookupFailed=true;throw sessionError}user=ss.data.session&&ss.data.session.user;
   isLumaAdmin=false;
   if(!user){
    profile={full_name:'viajante',id:null};
@@ -248,7 +248,7 @@ function boot(){
    profile=profile||{id:user.id,full_name:user.email||'Usuário',username:'',bio:'',city:'',state:'',country:'BR',is_verified:false};
    $('auth').classList.add('hidden');revealApp();$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
    $('main').innerHTML='<section class="card"><h2>Sua conta está autenticada</h2><p>Ocorreu uma falha ao carregar parte do SwapStay: '+esc(e.message||'erro inesperado')+'</p><button class="primary" onclick="location.reload()">Tentar novamente</button></section>';
-  }else{revealApp();$('main').innerHTML='<section class="card" role="alert"><h2>Não foi possível carregar o SwapStay</h2><p class="muted">'+esc(e.message||'Ocorreu uma falha na conexão. Verifique sua internet e tente novamente.')+'</p><button class="btn blue" onclick="location.reload()">Tentar novamente</button></section>';err(e);$('auth').classList.remove('hidden')}
+  }else if(sessionLookupFailed){revealApp();$('auth').classList.add('hidden');$('main').innerHTML='<section class="card" role="alert"><h2>Não foi possível validar sua sessão agora</h2><p class="muted">Isso pode ser uma instabilidade de conexão. Seus dados não foram apagados e você não precisa criar outra conta. Tente novamente quando a conexão estabilizar.</p><button class="btn blue" onclick="location.reload()">Tentar novamente</button></section>'}else{revealApp();$('main').innerHTML='<section class="card" role="alert"><h2>Não foi possível carregar o SwapStay</h2><p class="muted">'+esc(e.message||'Ocorreu uma falha na conexão. Verifique sua internet e tente novamente.')+'</p><button class="btn blue" onclick="location.reload()">Tentar novamente</button></section>';err(e);$('auth').classList.remove('hidden')}
  }).finally(()=>{bootPromise=null;finishLoading()});
  return bootPromise;
 }
