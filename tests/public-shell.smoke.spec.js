@@ -585,9 +585,14 @@ test('optimized resort thumbnails retain a working original-image fallback', asy
   expect(optimized.attrs).toContain('360w');
   expect(optimized.attrs).toContain('data-fallback-src="https://www.buziosresort.com.br/');
   expect(optimized.attrs).toContain('onerror=');
-  const tripAdvisor = await page.evaluate(() => window.resortResponsiveImageAttrs('https://dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/dom-pedro-laguna.jpg?w=900&h=500&s=1'));
-  expect(tripAdvisor).toContain('220w');
-  expect(tripAdvisor).toContain('360w');
+  const tripAdvisor = await page.evaluate(() => {
+    const url = 'https://dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/dom-pedro-laguna.jpg?w=900&h=500&s=1';
+    return { src: window.resortResponsiveImageUrl(url), attrs: window.resortResponsiveImageAttrs(url) };
+  });
+  expect(tripAdvisor.src).toContain('output=avif');
+  expect(tripAdvisor.attrs).toContain('output=avif');
+  expect(tripAdvisor.attrs).toContain('220w');
+  expect(tripAdvisor.attrs).toContain('360w');
 });
 
 test('loads the world geocoder only when a destination field receives focus', async ({ page }) => {
