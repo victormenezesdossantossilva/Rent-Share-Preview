@@ -439,7 +439,7 @@
 
 /* Mobile Luma: compact portrait banner and viewport-safe composer. */
 @media screen and (max-width:760px), screen and (pointer:coarse) and (max-width:900px){
- #swapAiPanel{position:fixed!important;left:8px!important;right:8px!important;top:max(6px,env(safe-area-inset-top))!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;width:auto!important;height:auto!important;max-height:none!important;min-height:0!important;display:none;flex-direction:column!important;overflow:hidden!important;border-radius:18px!important}
+ body:has(#swapAiPanel.open) #swapAiLauncher{opacity:0!important;pointer-events:none!important} #swapAiPanel{position:fixed!important;left:8px!important;right:8px!important;top:max(6px,env(safe-area-inset-top))!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;width:auto!important;height:auto!important;max-height:none!important;min-height:0!important;display:none;flex-direction:column!important;overflow:hidden!important;border-radius:18px!important}
  #swapAiPanel.open{display:flex!important}
  #swapAiPanel #swapAiStage{display:flex!important;position:relative!important;inset:auto!important;flex:0 0 76px!important;width:100%!important;height:76px!important;min-height:76px!important;max-height:76px!important;padding:0 10px!important;overflow:hidden!important;align-items:center!important;justify-content:flex-start!important}
  #swapAiPanel #swapAiStage .luma-orbit{position:relative!important;inset:auto!important;flex:0 0 66px!important;width:66px!important;height:72px!important;min-width:66px!important;max-width:66px!important;overflow:hidden!important}
