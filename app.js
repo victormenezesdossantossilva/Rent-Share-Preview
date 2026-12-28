@@ -173,7 +173,7 @@ function drawNav(){ $('side').innerHTML=navMarkup()+'<div class="notice">Conta c
 let deferredInstallPrompt=null;
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;const b=document.getElementById('installAppBtn');if(b){b.classList.add('install-ready');b.setAttribute('aria-label','Instalar SwapStay neste dispositivo')}});
 window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;toast('SwapStay instalado com sucesso neste dispositivo!')});
-function openInstallGuide(){
+async function openInstallGuide(){await ensureSecondaryStyles();
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),android=/android/i.test(navigator.userAgent),desktop=/windows|macintosh|linux/i.test(navigator.userAgent)&&!ios&&!android;
  const installAction=deferredInstallPrompt?'<button class="btn blue block" data-run-install>Instalar SwapStay agora</button>':'<div class="notice">Se o navegador oferecer <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>, use essa opção.</div>';
  const iosCard='<article class="install-guide-card"><b>iPhone / iPad</b><p>1. Abra no <strong>Safari</strong>.<br>2. Toque em <strong>Compartilhar</strong> (quadrado com seta).<br>3. Escolha <strong>Adicionar à Tela de Início</strong> e confirme.</p></article>';
@@ -828,7 +828,7 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v2.css';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v3.css';link.dataset.swapstaySecondaryStyles='true';
   link.onload=()=>resolve();link.onerror=()=>{secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
