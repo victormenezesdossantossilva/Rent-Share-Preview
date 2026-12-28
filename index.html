@@ -479,6 +479,19 @@
  #modalroot .modal .ss-custom-group-form-actions button{min-height:44px!important}
 }
 @media(max-width:760px) and (max-height:560px){#modalroot .modalback{align-items:center!important}#modalroot .modal{max-height:calc(100dvh - 12px)!important}}
+/* Reliable mobile group creation: keep the action bar above fixed app navigation. */
+#modalroot .ss-custom-group-modal-backdrop{z-index:1000!important;align-items:center!important;padding: max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))!important}
+#modalroot .ss-custom-group-modal{width:min(620px,100%)!important;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px)!important;overflow-y:auto!important;overscroll-behavior:contain!important}
+#modalroot .ss-custom-group-form{display:flex!important;flex-direction:column!important;gap:9px!important}
+#modalroot .ss-custom-group-form-actions{position:sticky!important;bottom:-14px!important;z-index:8!important;display:flex!important;gap:9px!important;padding:12px 0 max(12px,env(safe-area-inset-bottom))!important;margin:8px -14px -14px!important;background:#fff!important;border-top:1px solid #e8edf4!important}
+#modalroot .ss-custom-group-form-actions button{flex:1 1 0!important;min-height:48px!important}
+#modalroot .ss-group-create-feedback{display:none;margin:4px 0;padding:10px 12px;border-radius:10px;background:#fff0f0;color:#a32935;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+#modalroot .ss-group-create-feedback.visible{display:block!important}
+@media(max-width:760px){
+ #modalroot .ss-custom-group-modal-backdrop{align-items:center!important}
+ #modalroot .ss-custom-group-modal{width:100%!important;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px)!important;padding:14px!important}
+ #modalroot .ss-custom-group-form-actions{bottom:-14px!important}
+}
 </style>
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
