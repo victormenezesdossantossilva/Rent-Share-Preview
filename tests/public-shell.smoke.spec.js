@@ -649,10 +649,12 @@ test('diagnostic: report unused initial homepage CSS selectors', async ({ page }
   await client.send('CSS.startRuleUsageTracking');
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
-  await page.waitForTimeout(1000);
+  await expect(page.locator('#main .home-hero')).toBeVisible({ timeout: 20000 });
+  await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
+  await page.waitForTimeout(1500);
   const { ruleUsage } = await client.send('CSS.stopRuleUsageTracking');
   let diagnostic = null;
-  for (const [styleSheetId] of styleSheets) {
+  for (const [styleSheetId, header] of styleSheets) {
     try {
       const result = await client.send('CSS.getStyleSheetText', { styleSheetId });
       const css = result.text || '';
@@ -665,7 +667,7 @@ test('diagnostic: report unused initial homepage CSS selectors', async ({ page }
         })
         .filter(selector => selector && !selector.startsWith('@'));
       const unique = [...new Set(unused)].sort();
-      diagnostic = { total: unique.length, selectors: unique.slice(0, 180) };
+      diagnostic = { source: header.sourceURL || 'inline', total: unique.length, selectors: unique.slice(0, 300) };
       break;
     } catch (error) {
       console.warn('CSS coverage sheet read failed', String(error).slice(0, 160));
