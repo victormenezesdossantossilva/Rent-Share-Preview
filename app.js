@@ -363,8 +363,37 @@ function listingCard(l){
  return '<article class="card listing market-card"><button class="market-card-photo" data-listing="'+l.listing_id+'" aria-label="Ver oferta de '+esc(l.title||l.resort_name)+'"><img loading="lazy" src="'+esc(img)+'" alt="Foto de '+esc(l.resort_name||l.title)+'"><span class="market-kind '+(l.listing_type==='exchange'?'exchange':'')+'">'+kind+'</span></button><div class="content"><h3>'+esc(l.title||l.resort_name)+'</h3>'+(l.resort_id?'<button class="market-resort-link" data-resort="'+l.resort_id+'">⌖ '+esc(l.resort_name||'Conhecer resort')+' · Ver informações →</button>':'<div class="market-location">⌖ '+esc([l.city,l.state].filter(Boolean).join(', ')||'Localização a confirmar')+'</div>')+'<div class="market-date">▦ '+date(l.start_date)+' – '+date(l.end_date)+'</div><p class="muted small">'+esc(l.description||'Consulte os detalhes desta oportunidade.')+'</p><div class="market-card-bottom"><div><small>'+(l.listing_type==='rental'?'Valor anunciado':'Modalidade')+'</small><strong>'+(l.listing_type==='rental'?money(l.price):'Proposta de troca')+'</strong></div><button class="btn light sm" data-save-listing="'+l.listing_id+'" aria-label="'+(saved?'Remover dos salvos':'Salvar oferta')+'">'+(saved?'♥ Salvo':'♡ Salvar')+'</button></div>'+(l.listing_type==='exchange'?'<p class="muted small">Confirme as regras e a elegibilidade de troca do empreendimento antes de enviar sua proposta.</p><button class="btn blue block market-exchange-cta" data-interest-exchange="'+l.listing_id+'">⇄ Quero trocar</button>':'<button class="btn green block" data-rent="'+l.listing_id+'">⌂ Quero locar</button><button class="btn light block" data-listing="'+l.listing_id+'">Ver oportunidade <span>→</span></button>')+'</div></article>'
 }
 
-function resortResponsiveImageUrl(url){const original=String(url||'');try{const parsed=new URL(original,location.href);if(parsed.hostname==='cf.bstatic.com'&&/\/max1024x768\//.test(parsed.pathname))return original.replace('/max1024x768/','/max500x375/');if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900'){const proxy=new URL('https://wsrv.nl/');proxy.searchParams.set('url',parsed.hostname+parsed.pathname);proxy.searchParams.set('w','480');proxy.searchParams.set('h','320');proxy.searchParams.set('output','webp');proxy.searchParams.set('q','75');return proxy.href}}catch(e){}return original}
-function resortResponsiveImageAttrs(url){const original=String(url||'');try{const parsed=new URL(original,location.href);if(parsed.hostname==='cf.bstatic.com'&&/\/max1024x768\//.test(parsed.pathname)){const small=original.replace('/max1024x768/','/max500x375/'),tiny=original.replace('/max1024x768/','/max300x225/');return 'srcset="'+esc(tiny)+' 300w, '+esc(small)+' 500w" sizes="(max-width:760px) 46vw, 341px" data-fallback-src="'+esc(original)+'" onerror="if(this.dataset.fallbackSrc){this.onerror=null;this.src=this.dataset.fallbackSrc}"'}if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900'){return 'sizes="(max-width:760px) 46vw, 341px" data-fallback-src="'+esc(original)+'" onerror="if(this.dataset.fallbackSrc){this.onerror=null;this.src=this.dataset.fallbackSrc}"'}}catch(e){}return ''}
+function resortImageProxyUrl(raw,width,height,quality=70){
+ const source=new URL(String(raw),location.href),proxy=new URL('https://wsrv.nl/');
+ proxy.searchParams.set('url',source.host+source.pathname+source.search);
+ proxy.searchParams.set('w',String(width));proxy.searchParams.set('h',String(height));
+ proxy.searchParams.set('fit','cover');proxy.searchParams.set('output','webp');proxy.searchParams.set('q',String(quality));
+ return proxy.href;
+}
+function resortResponsiveImageUrl(url){
+ const original=String(url||'');if(!original)return '';
+ try{
+  const parsed=new URL(original,location.href);
+  if(parsed.hostname==='cf.bstatic.com'&&parsed.pathname.includes('/max1024x768/')){const small=original.replace('/max1024x768/','/max400x300/');return resortImageProxyUrl(small,400,300,65)}
+  if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900')return resortImageProxyUrl(parsed.origin+parsed.pathname,420,280,65);
+  if(parsed.hostname==='www.buziosresort.com.br'||parsed.hostname==='buziosresort.com.br')return resortImageProxyUrl(original,480,480,70);
+ }catch(e){}
+ return original;
+}
+function resortResponsiveImageAttrs(url){
+ const original=String(url||'');if(!original)return '';
+ const fallback="data-fallback-src=\""+esc(original)+"\" onerror=\"if(this.dataset.fallbackSrc){this.onerror=null;this.removeAttribute('srcset');this.src=this.dataset.fallbackSrc}\"";
+ try{
+  const parsed=new URL(original,location.href);
+  if(parsed.hostname==='cf.bstatic.com'&&parsed.pathname.includes('/max1024x768/')){
+   const tiny=original.replace('/max1024x768/','/max300x225/'),small=original.replace('/max1024x768/','/max400x300/');
+   return 'srcset="'+esc(resortImageProxyUrl(tiny,300,225,65))+' 300w, '+esc(resortImageProxyUrl(small,400,300,65))+' 400w" sizes="(max-width:760px) 46vw, 341px" '+fallback;
+  }
+  if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900')return 'sizes="(max-width:760px) 46vw, 341px" '+fallback;
+  if(parsed.hostname==='www.buziosresort.com.br'||parsed.hostname==='buziosresort.com.br')return fallback;
+ }catch(e){}
+ return '';
+}
 function pickBrazilRegionalResorts(rows){
  const regions=[{name:'Norte',states:['AC','AP','AM','PA','RO','RR','TO'],prefer:['Salinas Park Resort','Beach GAV Resorts','Salinas Exclusive Resort']},{name:'Nordeste',states:['AL','BA','CE','MA','PB','PE','PI','RN','SE'],prefer:['Dom Pedro Laguna Beach Resort & Golf','Cana Brava All Inclusive Resort','Ipioca Beach Residence & Resort']},{name:'Centro-Oeste',states:['DF','GO','MT','MS'],prefer:['Encontro das Águas Thermas Resort','Ilhas do Lago Eco Resort','Resort do Lago']},{name:'Sudeste',states:['ES','MG','RJ','SP'],prefer:['Búzios Beach Resort','Aldeia das Águas Park Resort','Hot Beach Resort']},{name:'Sul',states:['PR','RS','SC'],prefer:['Solar Pedra da Ilha','Golden Gramado Resort Laghetto','Jangal das Araucárias']}];
  const regionByState=new Map();regions.forEach((region,index)=>region.states.forEach(state=>regionByState.set(state,index)));
@@ -809,7 +838,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSwapstayNoticePopover()});
 
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const busy=!!(b.dataset.notificationOpenchat||b.dataset.notificationExchanges||b.dataset.notificationRentals||b.dataset.follow||b.dataset.msgrequestaccept||b.dataset.msgrequestdecline||b.dataset.chatmain||b.dataset.chatrequesttab||b.dataset.postdelete||b.dataset.postmenu||b.dataset.profilepostmenu||b.dataset.profiledelete||b.dataset.profilestorydelete||b.dataset.storymenu||b.dataset.storyedit||b.dataset.storydeleteconfirm||b.dataset.storydelete||b.id==='forgot'||b.id==='savepassword'||b.id==='sendotp'||b.id==='verifyotp'||b.id==='signout'||b.dataset.listing||b.dataset.resort||b.dataset.saveListing||b.dataset.interestRent||b.dataset.interestExchange||b.dataset.rent||b.dataset.confirmexchange||b.dataset.weekstatus||b.dataset.contact||b.dataset.createstory||b.dataset.story||b.dataset.publishquick||b.dataset.like||b.dataset.follow||b.dataset.messageuser||b.dataset.respond||b.dataset.rentalrespond||b.dataset.cancelexchange||b.dataset.openchat||b.dataset.readnotice||b.dataset.readall||b.dataset.enablepush||b.dataset.disablepush||b.dataset.verification||b.dataset.reload||b.dataset.findmatches);const oldButtonText=b.textContent;if(busy){b.disabled=true;b.setAttribute('aria-busy','true')}try{
-if(b.hasAttribute('data-mobile-more-page')){const targetPage=b.dataset.page;closeModal();if(targetPage)await go(targetPage);return}if(b.hasAttribute('data-mobile-more')){openMobileNavigationMenu();return}if(b.id==='accountbtn'){openAuth();return}if(b.id==='closeauth'){closeAuth();return}if(b.dataset.authopen){openAuth('Entre ou crie sua conta para participar da comunidade.');return}if(b.dataset.newpost){const composer=$('quickpost');if(composer){composer.scrollIntoView({behavior:'smooth',block:'center'});composer.focus()}else toast('Abra a Comunidade para fazer uma publicação.');return}if(b.dataset.page){await go(b.dataset.page);return}
+if(b.hasAttribute('data-mobile-more-page')){const targetPage=b.dataset.page;closeModal();if(targetPage)await go(targetPage);return}if(b.hasAttribute('data-mobile-more')){openMobileNavigationMenu();return}if(b.id==='accountbtn'){openAuth();return}if(b.id==='closeauth'){closeAuth();return}if(b.hasAttribute('data-authopen')){openAuth('Entre ou crie sua conta para participar da comunidade.');return}if(b.dataset.newpost){const composer=$('quickpost');if(composer){composer.scrollIntoView({behavior:'smooth',block:'center'});composer.focus()}else toast('Abra a Comunidade para fazer uma publicação.');return}if(b.dataset.page){await go(b.dataset.page);return}
 if(b.dataset.authmode){setAuthMode(b.dataset.authmode);return}
 if(b.dataset.oauth){await oauth(b.dataset.oauth);return}
 if(b.id==='forgot'){await forgot();return}
@@ -835,7 +864,7 @@ if(b.dataset.weekstatus){const w=weeks.find(x=>x.id===b.dataset.weekstatus);if(!
 if(b.dataset.contact){await openChat(b.dataset.contact);return}
 if(b.dataset.newpost){if(!user){openAuth('Entre ou crie uma conta para publicar.');return}$('quickpost')?.focus();return}
 if(b.dataset.communityPrompt){const input=$('quickpost');if(!user){openAuth('Entre ou crie uma conta para compartilhar sua experiência.');return}if(input){input.value=b.dataset.communityPrompt+' ';input.focus();input.setSelectionRange(input.value.length,input.value.length)}return}
-if(b.dataset.authopen){openAuth('Crie sua conta para participar da comunidade.');return}
+if(b.hasAttribute('data-authopen')){openAuth('Crie sua conta para participar da comunidade.');return}
 if(b.dataset.feedfilter){document.querySelectorAll('[data-feedfilter]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('#socialposts .post-card').forEach(el=>el.style.display=(b.dataset.feedfilter==='following'&&el.dataset.postfollowing!=='true')?'none':'');return}
 if(b.dataset.authrequired){openAuth('Entre ou crie uma conta para interagir com a comunidade.');return}
 if(b.dataset.newstory){newStoryModal();return}
