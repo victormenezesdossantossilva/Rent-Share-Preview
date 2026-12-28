@@ -5,7 +5,7 @@ function movePostMedia(id,direction){const post=posts.find(p=>p.id===id);if(!pos
  if(window.__swapstayScreens)return window.__swapstayScreens;
 
  // Estado único das mídias selecionadas, compartilhado pelo composer do feed e pelo modal.
- let selectedPostFiles=[];
+ // Usa a variável compartilhada exposta pelo app.js; não criar estado paralelo.
 
  let clubsLeafletPromise=null,clubsMapInstance=null,clubRoomChannel=null,clubRoomBodyOverflow='';
 let tripsRealtimeChannel=null,tripsRefreshTimer=null,tripsVisibilityHandler=null;
