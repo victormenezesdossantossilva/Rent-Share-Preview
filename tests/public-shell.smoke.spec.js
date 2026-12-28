@@ -706,7 +706,7 @@ test('authenticated traveler can publish a photo and caption to the community fe
         id: postId, ...payload, created_at: new Date().toISOString(),
         profiles: { full_name: 'Viajante de Teste', username: 'viajante_teste', avatar_url: null },
       };
-      return route.fulfill({ status: 201, headers, body: JSON.stringify([savedPost]) });
+      return route.fulfill({ status: 201, headers, body: JSON.stringify(savedPost) });
     }
     if (url.pathname.endsWith('/rest/v1/post_media') && method === 'POST') {
       savedMedia = request.postDataJSON().map((item, index) => ({
