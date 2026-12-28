@@ -341,11 +341,23 @@ function createCustomGroupModal(){
    if(created.error)throw created.error;createdId=created.data.id;
    const owner=await sb.from('swapstay_custom_group_members').insert({group_id:createdId,user_id:user.id,role:'owner',status:'active'});
    if(owner.error)throw owner.error;
-   closeModal();toast('Seu grupo foi criado. Agora convide seus viajantes!');
-   await loadCustomGroupSearch(String(searchText||'').trim());await openCustomGroupRoom(createdId);
   }catch(error){
    if(createdId){const rollback=await sb.from('swapstay_custom_groups').delete().eq('id',createdId);if(rollback.error)console.error('Falha ao desfazer grupo sem proprietário:',rollback.error)}
-   button.disabled=false;button.textContent='Criar grupo';err(error);
+   button.disabled=false;button.textContent='Criar grupo';err(error);return;
+  }
+  // A partir daqui o grupo e a associação do criador já foram persistidos.
+  // Falhas ao atualizar a busca ou abrir a sala não podem desfazer a criação.
+  closeModal();
+  toast('Seu grupo foi criado. Agora convide seus viajantes!');
+  try{
+   await openCustomGroupRoom(createdId);
+   loadCustomGroupSearch(String(searchText||'').trim()).catch(error=>{
+    console.warn('Grupo criado, mas a lista não pôde ser atualizada:',error);
+   });
+  }catch(error){
+   console.error('Grupo criado, mas a sala não pôde ser aberta:',error);
+   toast('Grupo criado! Não foi possível abrir a sala agora. Atualize a lista de grupos para acessá-lo.');
+   loadCustomGroupSearch(String(searchText||'').trim()).catch(refreshError=>console.warn('Falha ao atualizar grupos:',refreshError));
   }
  });
 }
