@@ -855,7 +855,7 @@ let swapstayNoticePopoverOpen=false;
 function closeSwapstayNoticePopover(){
  const panel=$('swapstayNoticePopover');
  swapstayNoticePopoverOpen=false;
- document.querySelector('header [data-page="notifications"]')?.setAttribute('aria-expanded','false');
+ document.querySelectorAll('header [data-page="notifications"], .social-top-actions [data-page="notifications"]').forEach(trigger=>trigger.setAttribute('aria-expanded','false'));
  if(!panel)return;
  panel.classList.add('is-closing');
  panel.setAttribute('aria-hidden','true');
@@ -863,7 +863,7 @@ function closeSwapstayNoticePopover(){
 }
 
 document.addEventListener('click',e=>{
- const bell=e.target?.closest?.('header [data-page="notifications"]');
+ const bell=e.target?.closest?.('header [data-page="notifications"], .social-top-actions [data-page="notifications"]');
  if(bell){e.preventDefault();e.stopImmediatePropagation();openSwapstayNoticePopover();return}
  if(swapstayNoticePopoverOpen&&!e.target?.closest?.('#swapstayNoticePopover'))closeSwapstayNoticePopover();
 },true);
