@@ -544,3 +544,28 @@
  letter-spacing:.12em!important;
 }
 .public-profile-hero .public-profile-cover-orbit{display:none!important}
+
+
+/* Capa branca com os detalhes originais em azul-marinho */
+.public-profile-hero .public-profile-cover{
+  background:#fff!important;
+  background-image:none!important;
+  color:#102b50!important;
+  border-bottom:1px solid #e7edf4!important;
+}
+.public-profile-hero .public-profile-cover>span{
+  color:#102b50!important;
+  font-weight:850!important;
+  letter-spacing:.14em!important;
+  text-shadow:none!important;
+}
+.public-profile-hero .public-profile-cover:before,
+.public-profile-hero .public-profile-cover:after{
+  display:block!important;
+  border-color:rgba(16,43,80,.18)!important;
+}
+.public-profile-hero .public-profile-cover-orbit{
+  display:block!important;
+  background:#102b50!important;
+  box-shadow:0 0 0 7px rgba(16,43,80,.09)!important;
+}
