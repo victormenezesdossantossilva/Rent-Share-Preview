@@ -299,7 +299,29 @@ function aiWelcome(){const l=aiLang(),isCreator=user?.id==='24304604-f770-40e4-8
 function aiUpdate(){const l=aiLang();aiLaunch.querySelector('span:last-child').textContent=l.open;const lumaHint=appLanguage==='en'?'Hi! I’m Luma. Shall we plan your next trip?':appLanguage==='es'?'¡Hola! Soy Luma. ¿Planeamos tu próximo viaje?':'Oi! Sou a Luma. Vamos planejar sua próxima viagem juntos?';aiLaunch.dataset.tooltip=lumaHint;aiLaunch.setAttribute('aria-label',l.open);aiLaunch.title=lumaHint;$('swapAiVoice').title=appLanguage==='en'?'Read replies aloud':appLanguage==='es'?'Leer respuestas en voz alta':'Ouvir respostas';$('swapAiMic').title=appLanguage==='en'?'Speak to Luma':appLanguage==='es'?'Hablar con Luma':'Falar com Luma';$('swapAiHeader').querySelector('small').textContent=l.sub;$('swapAiNew').textContent=l.newChat;$('swapAiEnd').textContent=appLanguage==='en'?'End chat':appLanguage==='es'?'Finalizar':'Finalizar';$('swapAiStage').querySelector('.luma-caption span').textContent=appLanguage==='en'?'Your intelligent travel concierge':appLanguage==='es'?'Tu concierge inteligente de viajes':'Sua concierge inteligente de viagens';$('swapAiStage').querySelector('.luma-status').textContent=appLanguage==='en'?'Online and ready to help':appLanguage==='es'?'En línea para ayudarte':'Online para ajudar';aiInput.placeholder=l.placeholder;aiSend.textContent=l.send}
 function aiBusySet(v){aiBusy=v;aiSend.disabled=v;aiInput.disabled=v;aiSend.textContent=v?aiLang().thinking:aiLang().send}
 function aiSetup(){const d=document.createElement('div');d.id='swapAiSetup';d.textContent=aiLang().setup+' ';const a=document.createElement('a');a.href='https://supabase.com/dashboard/project/zefkspyjhpdcsqtyobck/functions/secrets';a.target='_blank';a.rel='noopener';a.textContent=aiLang().setupLink;d.appendChild(a);aiMsgs.appendChild(d)}
-async function aiLoad(){if(!user){aiWelcome();return}if(aiLoadedUser===user.id)return;aiLoadedUser=user.id;aiMsgs.replaceChildren();try{const {data,error}=await sb.functions.invoke('swapstay-ai',{body:{action:'history'}});if(error)throw error;if(data?.error)throw new Error(data.error);aiConversation=data?.conversation?.id||null;if(data?.messages?.length)data.messages.forEach(m=>aiAdd(m.role,m.content));else aiWelcome()}catch(e){aiWelcome();aiAdd('assistant',String(e?.message||'Não consegui carregar o histórico.'))}}
+async function aiFreshAccessToken(forceRefresh=false){
+ const current=await sb.auth.getSession();
+ if(current.error)throw new Error('Não foi possível validar sua sessão. Tente novamente.');
+ let token=current.data.session?.access_token;
+ const expiresAt=Number(current.data.session?.expires_at||0)*1000;
+ if(forceRefresh||!token||!expiresAt||expiresAt<Date.now()+60000){
+  const refreshed=await sb.auth.refreshSession();
+  if(refreshed.error||!refreshed.data.session?.access_token)throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+  token=refreshed.data.session.access_token;
+ }
+ return token;
+}
+async function aiInvokeAuthedFunction(name,options){
+ let token=await aiFreshAccessToken(false);
+ const invoke=accessToken=>sb.functions.invoke(name,{...options,headers:{...(options?.headers||{}),Authorization:'Bearer '+accessToken}});
+ let result=await invoke(token);
+ if(result.error&&Number(result.error.context?.status||result.error.status)===401){
+  token=await aiFreshAccessToken(true);
+  result=await invoke(token);
+ }
+ return result;
+}
+async function aiLoad(){if(!user){aiWelcome();return}if(aiLoadedUser===user.id)return;aiLoadedUser=user.id;aiMsgs.replaceChildren();try{const {data,error}=await aiInvokeAuthedFunction('swapstay-ai',{body:{action:'history'}});if(error)throw error;if(data?.error)throw new Error(data.error);aiConversation=data?.conversation?.id||null;if(data?.messages?.length)data.messages.forEach(m=>aiAdd(m.role,m.content));else aiWelcome()}catch(e){aiWelcome();aiAdd('assistant',String(e?.message||'Não consegui carregar o histórico.'))}}
 function aiAddOffers(offers){
  const list=Array.isArray(offers)?offers.slice(0,4):[];
  if(!list.length)return;
@@ -361,8 +383,12 @@ function aiAddSources(sources,searchEntryPoint){
 }
 async function aiEnsurePersonalizationConsent(){
  if(!user)return;
- const {data,error}=await sb.from('luma_personalization_consents').select('consented,revoked_at').eq('user_id',user.id).maybeSingle();
- if(error){aiAdd('assistant','Não consegui verificar sua escolha de privacidade agora. Você pode continuar conversando; não vou guardar novas preferências sem consentimento.');return}
+ let consentResult=await sb.from('luma_personalization_consents').select('consented,revoked_at').eq('user_id',user.id).maybeSingle();
+ if(consentResult.error&&Number(consentResult.error.status||0)===401){
+  try{await aiFreshAccessToken(true);consentResult=await sb.from('luma_personalization_consents').select('consented,revoked_at').eq('user_id',user.id).maybeSingle()}catch(refreshError){console.warn('Luma consent session refresh failed:',refreshError)}
+ }
+ const {data,error}=consentResult;
+ if(error){console.warn('Luma consent lookup failed:',error);aiAdd('assistant','Não consegui verificar sua escolha de privacidade agora. Você pode continuar conversando; não vou guardar novas preferências sem consentimento.');return}
  if(data)return;
  const box=document.createElement('div');box.className='swap-ai-consent';
  const title=document.createElement('strong');title.textContent='Posso guardar suas preferências de viagem?';
@@ -387,7 +413,7 @@ function aiBrowserFallback(message){
  return say('Continuo aqui com você. ❤️ Estou no modo de continuidade: consigo responder perguntas básicas sobre SwapStay, viagens, hospedagem e multipropriedade. Algumas funções personalizadas e pesquisas ao vivo podem voltar quando a conexão for restabelecida. O que gostaria de descobrir?','I am still here with you. ❤️ I am in continuity mode: I can answer basic questions about SwapStay, travel, accommodation and fractional ownership. Personalized features and live research may return when the connection is restored. What would you like to explore?','Sigo aquí contigo. ❤️ Estoy en modo de continuidad: puedo responder preguntas básicas sobre SwapStay, viajes, alojamiento y multipropiedad. Algunas funciones personalizadas y búsquedas en vivo volverán cuando se restablezca la conexión. ¿Qué quieres descubrir?');
 }
 
-async function aiSendMessage(){if(aiBusy)return;const message=aiInput.value.trim();if(!message)return;const isMember=!!user;aiInput.value='';aiAdd('user',message);aiBusySet(true);lumaClearMoodTimers();aiPanel.classList.remove('idle','yawning');aiPanel.classList.add('thinking');lumaSetPose('thinking');const lumaWaitTimer=setTimeout(()=>{aiPanel.classList.add('waiting-long');lumaSetPose('thinking')},12000);const pending=document.createElement('div');pending.className='swap-ai-msg assistant';pending.textContent=aiLang().thinking;aiMsgs.appendChild(pending);aiMsgs.scrollTop=aiMsgs.scrollHeight;try{let requestTimeoutId;const requestPromise=isMember?sb.functions.invoke('swapstay-ai',{body:{action:'chat',message,language:appLanguage,conversation_id:aiConversation}}):sb.functions.invoke('swapstay-luma-visitor',{body:{message,language:appLanguage,session_id:aiVisitorSession,history:aiVisitorHistory}});const timeoutPromise=new Promise((_,reject)=>{requestTimeoutId=setTimeout(()=>reject(new Error('Luma demorou mais que o esperado.')),22000)});const {data,error}=await Promise.race([requestPromise,timeoutPromise]).finally(()=>clearTimeout(requestTimeoutId));pending.remove();if(error)throw error;if(data?.error){if(data.error.includes('GEMINI_API_KEY'))aiSetup();throw new Error(data.error)}if(isMember)aiConversation=data.conversation_id||aiConversation;else{aiVisitorHistory.push({role:'user',content:message},{role:'model',content:data.answer||''});aiVisitorHistory=aiVisitorHistory.slice(-20);try{sessionStorage.setItem('swapstay_luma_visitor_history',JSON.stringify(aiVisitorHistory))}catch(_){}}aiAdd('assistant',data.answer||'Não recebi uma resposta.');if(!aiSpeakEnabled)lumaReactToAnswer(data.answer||'');if((data.marketplace?.active_listings||[]).length)aiAddOffers(data.marketplace.active_listings);if(!isMember&&(data.catalog_resorts||[]).length)aiAddResorts(data.catalog_resorts)}catch(e){pending.remove();let errorMessage=String(e?.message||'Não foi possível conectar à assistente.');try{const detail=await e?.context?.json?.();if(detail?.error)errorMessage=detail.error}catch{}console.warn('Luma request failed:',errorMessage);
+async function aiSendMessage(){if(aiBusy)return;const message=aiInput.value.trim();if(!message)return;const isMember=!!user;aiInput.value='';aiAdd('user',message);aiBusySet(true);lumaClearMoodTimers();aiPanel.classList.remove('idle','yawning');aiPanel.classList.add('thinking');lumaSetPose('thinking');const lumaWaitTimer=setTimeout(()=>{aiPanel.classList.add('waiting-long');lumaSetPose('thinking')},12000);const pending=document.createElement('div');pending.className='swap-ai-msg assistant';pending.textContent=aiLang().thinking;aiMsgs.appendChild(pending);aiMsgs.scrollTop=aiMsgs.scrollHeight;try{let requestTimeoutId;const requestPromise=isMember?aiInvokeAuthedFunction('swapstay-ai',{body:{action:'chat',message,language:appLanguage,conversation_id:aiConversation}}):sb.functions.invoke('swapstay-luma-visitor',{body:{message,language:appLanguage,session_id:aiVisitorSession,history:aiVisitorHistory}});const timeoutPromise=new Promise((_,reject)=>{requestTimeoutId=setTimeout(()=>reject(new Error('Luma demorou mais que o esperado.')),22000)});const {data,error}=await Promise.race([requestPromise,timeoutPromise]).finally(()=>clearTimeout(requestTimeoutId));pending.remove();if(error)throw error;if(data?.error){if(data.error.includes('GEMINI_API_KEY'))aiSetup();throw new Error(data.error)}if(isMember)aiConversation=data.conversation_id||aiConversation;else{aiVisitorHistory.push({role:'user',content:message},{role:'model',content:data.answer||''});aiVisitorHistory=aiVisitorHistory.slice(-20);try{sessionStorage.setItem('swapstay_luma_visitor_history',JSON.stringify(aiVisitorHistory))}catch(_){}}aiAdd('assistant',data.answer||'Não recebi uma resposta.');if(!aiSpeakEnabled)lumaReactToAnswer(data.answer||'');if((data.marketplace?.active_listings||[]).length)aiAddOffers(data.marketplace.active_listings);if(!isMember&&(data.catalog_resorts||[]).length)aiAddResorts(data.catalog_resorts)}catch(e){pending.remove();let errorMessage=String(e?.message||'Não foi possível conectar à assistente.');try{const detail=await e?.context?.json?.();if(detail?.error)errorMessage=detail.error}catch{}console.warn('Luma request failed:',errorMessage);
  const normalizedError=errorMessage.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const onboardingRequired=/conclua seu cadastro|cpf|onboarding/.test(normalizedError);
  const rateLimited=/aguarde alguns minutos|limite de mensagens/.test(normalizedError);

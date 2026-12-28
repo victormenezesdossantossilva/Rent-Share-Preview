@@ -345,15 +345,27 @@ async function loadCustomGroupSearch(term=''){
  const membershipById=new Map((memberships.data||[]).map(row=>[row.group_id,row]));
  box.innerHTML=groups.map(group=>{
   const membership=membershipById.get(group.id),isMember=membership?.status==='active',pending=membership?.status==='pending',isPrivate=group.visibility==='private';
+  const isCreator=!!user&&group.creator_id===user.id;
   const action=!user?'<button type="button" class="btn blue sm ss-soft-action" data-authopen>Entrar para participar</button>':
    isMember?'<button type="button" class="btn light sm ss-soft-action" data-custom-group-open="'+group.id+'">Abrir grupo</button>':
    pending?'<button type="button" class="btn light sm" disabled>Solicitação enviada</button>':
    isPrivate?'<span class="ss-private-label">Convite privado</span>':
    '<button type="button" class="btn blue sm ss-soft-action" data-custom-group-join="'+group.id+'">'+(group.join_policy==='approval'?'Solicitar entrada':'Entrar no grupo')+'</button>';
-  return '<article class="ss-custom-group-card"><div class="ss-custom-group-symbol">'+esc(group.emoji||'✈️')+'</div><div class="ss-custom-group-card-copy"><div class="ss-custom-group-card-title"><b>'+esc(group.name)+'</b><span>'+(isPrivate?'🔒 Privado':'🌎 Público')+'</span></div><p>'+esc(group.description||'Comunidade de viajantes do SwapStay.')+'</p><small>'+(group.join_policy==='approval'?'Entrada com aprovação':'Entrada livre')+'</small></div><div class="ss-custom-group-card-action">'+action+(isMember?'':'<button type="button" class="ss-link-button" data-custom-group-open="'+group.id+'">Conhecer ↗</button>')+'</div></article>';
+  return '<article class="ss-custom-group-card"><div class="ss-custom-group-symbol">'+esc(group.emoji||'✈️')+'</div><div class="ss-custom-group-card-copy"><div class="ss-custom-group-card-title"><b>'+esc(group.name)+'</b><span>'+(isPrivate?'🔒 Privado':'🌎 Público')+'</span></div><p>'+esc(group.description||'Comunidade de viajantes do SwapStay.')+'</p><small>'+(group.join_policy==='approval'?'Entrada com aprovação':'Entrada livre')+'</small></div><div class="ss-custom-group-card-action">'+action+(isMember?'':'<button type="button" class="ss-link-button" data-custom-group-open="'+group.id+'">Conhecer ↗</button>')+(isCreator?'<button type="button" class="ss-link-button danger" data-custom-group-delete="'+group.id+'">Excluir meu grupo</button>':'')+'</div></article>';
  }).join('');
  box.querySelectorAll('[data-custom-group-join]').forEach(button=>button.addEventListener('click',async()=>{if(button.dataset.busy==='true')return;button.dataset.busy='true';button.disabled=true;const original=button.textContent;button.textContent='Entrando…';try{const status=await joinCustomGroup(button.dataset.customGroupJoin);button.textContent=status==='active'?'✓ Você participa':'Solicitação enviada';button.classList.remove('blue');button.classList.add('light');button.removeAttribute('data-custom-group-join');button.setAttribute('aria-pressed',status==='active'?'true':'false');delete button.dataset.busy}catch(error){button.disabled=false;button.textContent=original;delete button.dataset.busy;err(error)}}));
  box.querySelectorAll('[data-custom-group-open]').forEach(button=>button.addEventListener('click',()=>openCustomGroupRoom(button.dataset.customGroupOpen).catch(err)));
+ box.querySelectorAll('[data-custom-group-delete]').forEach(button=>button.addEventListener('click',async()=>{
+  if(!user||button.dataset.busy==='true')return;
+  if(!confirm('Excluir este grupo permanentemente? As publicações, comentários e membros também serão removidos.'))return;
+  button.dataset.busy='true';button.disabled=true;
+  try{
+   const deleted=await sb.from('swapstay_custom_groups').delete().eq('id',button.dataset.customGroupDelete).eq('creator_id',user.id).select('id').maybeSingle();
+   if(deleted.error)throw deleted.error;
+   if(!deleted.data)throw new Error('Não foi possível confirmar que este grupo pertence à sua conta.');
+   toast('Grupo excluído.');await loadCustomGroupSearch(String(searchText||'').trim());
+  }catch(error){button.disabled=false;delete button.dataset.busy;err(error)}
+ }));
 }
 
 function createCustomGroupModal(){
@@ -367,12 +379,13 @@ function createCustomGroupModal(){
   button.disabled=true;button.textContent='Criando…';
   let createdId=null;
   try{
-   const created=await sb.from('swapstay_custom_groups').insert({creator_id:user.id,name,description,emoji:String(data.get('emoji')||'✈️'),visibility:String(data.get('visibility')||'public'),join_policy:String(data.get('join_policy')||'open')}).select('id').single();
-   if(created.error)throw created.error;createdId=created.data.id;
-   const owner=await sb.from('swapstay_custom_group_members').insert({group_id:createdId,user_id:user.id,role:'owner',status:'active'});
-   if(owner.error)throw owner.error;
+   const created=await sb.rpc('create_swapstay_custom_group',{p_name:name,p_description:description,p_emoji:String(data.get('emoji')||'✈️'),p_visibility:String(data.get('visibility')||'public'),p_join_policy:String(data.get('join_policy')||'open')});
+   if(created.error)throw created.error;
+   createdId=created.data;
+   if(!createdId)throw new Error('O banco não confirmou a criação do grupo. Tente novamente.');
    closeModal();toast('Seu grupo foi criado. Agora convide seus viajantes!');
-   await loadCustomGroupSearch(String(searchText||'').trim());await openCustomGroupRoom(createdId);
+   try{await openCustomGroupRoom(createdId)}catch(roomError){console.warn('Grupo criado, mas não foi possível abrir a sala:',roomError);toast('Grupo criado! Atualize a lista para acessá-lo.')}
+   loadCustomGroupSearch(String(searchText||'').trim()).catch(refreshError=>console.warn('Não foi possível atualizar a lista de grupos:',refreshError));
   }catch(error){
    if(createdId){const rollback=await sb.from('swapstay_custom_groups').delete().eq('id',createdId);if(rollback.error)console.error('Falha ao desfazer grupo sem proprietário:',rollback.error)}
    button.disabled=false;button.textContent='Criar grupo';err(error);
@@ -402,7 +415,7 @@ async function openCustomGroupRoom(groupId){
  const group=groupResult.data;
  const membershipResult=user?await sb.from('swapstay_custom_group_members').select('role,status').eq('group_id',groupId).eq('user_id',user.id).maybeSingle():{data:null,error:null};
  if(membershipResult.error)throw membershipResult.error;
- const membership=membershipResult.data,isMember=membership?.status==='active',isAdmin=isMember&&['owner','admin'].includes(membership.role);
+ const membership=membershipResult.data,isCreator=group.creator_id===user?.id,isMember=membership?.status==='active'||isCreator,isAdmin=isCreator||(isMember&&['owner','admin'].includes(membership?.role));
  const [postResult,memberResult]=await Promise.all([
   sb.from('swapstay_custom_group_posts').select('id,group_id,author_id,content,created_at').eq('group_id',groupId).order('created_at',{ascending:false}).limit(40),
   isMember?sb.from('swapstay_custom_group_members').select('user_id,role,status,joined_at').eq('group_id',groupId).order('joined_at',{ascending:true}).limit(100):Promise.resolve({data:[],error:null})
@@ -431,10 +444,21 @@ async function openCustomGroupRoom(groupId){
  (!isMember?'<div class="ss-group-locked-note">'+(membership?.status==='pending'?'Sua solicitação está aguardando aprovação.':group.visibility==='private'?'Este grupo é privado. Peça ao criador um convite.':'Entre no grupo para publicar, comentar e ver os membros.')+'</div>':'')+
  (isMember?'<div class="ss-group-room-tabs"><span>✦ Mural</span><span>♙ '+memberRows.filter(row=>row.status==='active').length+' membros</span><span>◎ Comunidade</span></div><form id="ssGroupPostForm" class="ss-group-composer"><textarea class="input" name="content" maxlength="5000" rows="3" required placeholder="Compartilhe uma dica, foto ou história com o grupo…"></textarea><div><small>Publicação em texto · até 5.000 caracteres</small><button class="btn blue ss-soft-action" type="submit">Publicar</button></div></form>':'')+
  '<section class="ss-group-room-content"><div class="ss-group-feed">'+(postsMarkup||'<div class="ss-custom-group-empty"><span>✈️</span><b>O mural está começando agora.</b><small>Seja a primeira pessoa a compartilhar uma história de viagem.</small></div>')+'</div><aside class="ss-group-sidebar">'+(isMember?'<section class="ss-group-side-card"><h3>Viajantes do grupo</h3>'+memberMarkup+'</section>':'')+(isAdmin?'<section class="ss-group-side-card"><h3>Solicitações pendentes</h3>'+(pendingMarkup||'<small>Nenhuma solicitação aguardando.</small>')+'</section><section class="ss-group-side-card"><h3>Convidar viajantes</h3><form id="ssGroupInviteSearch"><input class="input" name="query" placeholder="Buscar por nome ou @usuário" required><button class="btn light sm ss-soft-action" type="submit">Buscar pessoas</button></form><div id="ssGroupInviteResults"></div></section>':'')+'</aside></div>'+
- (isMember?'<div class="ss-group-room-footer">'+(membership.role==='owner'?'':'<button type="button" class="btn light ss-soft-action" id="ssGroupLeave">Sair do grupo</button>')+(membership.role==='owner'?'<button type="button" class="ss-link-button danger" id="ssGroupDelete">Excluir grupo</button>':'')+'</div>':'')+
+ (isMember?'<div class="ss-group-room-footer">'+(isCreator?'':'<button type="button" class="btn light ss-soft-action" id="ssGroupLeave">Sair do grupo</button>')+(isCreator?'<button type="button" class="ss-link-button danger" id="ssGroupDelete">Excluir meu grupo</button>':'')+'</div>':'')+
  (!isMember&&group.visibility==='public'?'<div class="ss-group-room-footer"><button type="button" class="btn blue ss-soft-action" id="ssGroupJoin">'+(group.join_policy==='approval'?'Solicitar entrada':'Entrar no grupo')+'</button></div>':'')+'</div>';
  modal('Grupo · '+group.name,roomBody);
  const root=$('modalroot'),dialog=root.querySelector('.modal');dialog?.classList.add('ss-custom-group-modal');
+ root.querySelector('#ssGroupDelete')?.addEventListener('click',async event=>{
+  const button=event.currentTarget;if(button.dataset.busy==='true')return;
+  if(!confirm('Excluir este grupo permanentemente? As publicações, comentários e membros também serão removidos.'))return;
+  button.dataset.busy='true';button.disabled=true;button.textContent='Excluindo…';
+  try{
+   const deleted=await sb.from('swapstay_custom_groups').delete().eq('id',groupId).eq('creator_id',user.id).select('id').maybeSingle();
+   if(deleted.error)throw deleted.error;
+   if(!deleted.data)throw new Error('Não foi possível confirmar que este grupo pertence à sua conta.');
+   closeModal();toast('Grupo excluído.');await loadCustomGroupSearch(String(searchText||'').trim());
+  }catch(error){button.disabled=false;button.textContent='Excluir meu grupo';delete button.dataset.busy;err(error)}
+ });
  root.querySelector('#ssGroupPostForm')?.addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type=submit]'),content=String(new FormData(form).get('content')||'').trim();if(!content)return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_posts').insert({group_id:groupId,author_id:user.id,content});if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}});
  root.querySelectorAll('[data-group-comment]').forEach(form=>form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('button'),content=String(new FormData(form).get('content')||'').trim();if(!content)return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_comments').insert({post_id:form.dataset.groupComment,author_id:user.id,content});if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
  root.querySelectorAll('[data-group-like]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{const postId=button.dataset.groupLike;if(myLikes.has(postId)){const result=await sb.from('swapstay_custom_group_reactions').delete().eq('post_id',postId).eq('user_id',user.id).eq('reaction','like');if(result.error)throw result.error}else{const result=await sb.from('swapstay_custom_group_reactions').insert({post_id:postId,user_id:user.id,reaction:'like'});if(result.error&&result.error.code!=='23505')throw result.error}await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
