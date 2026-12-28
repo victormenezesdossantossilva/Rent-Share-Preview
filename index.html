@@ -627,5 +627,25 @@ small,.small,.muted{line-height:1.45}
 }
 </style>
 
+
+<style id="swapstay-follow-suggestions-polish-v1">
+#main .social-aside .aside-card:first-child{padding:18px;border:1px solid #e9edf5;border-radius:18px;background:linear-gradient(155deg,#fff 0%,#fbfcff 100%);box-shadow:0 8px 26px rgba(28,45,82,.055)}
+#main .social-aside .aside-card:first-child .aside-heading{margin-bottom:9px}
+#main .social-aside .suggestion-person{display:flex;align-items:center;gap:10px;min-height:65px;padding:10px 2px;border-bottom:1px solid #edf0f5;transition:background .22s ease,padding .22s ease}
+#main .social-aside .suggestion-person:last-of-type{border-bottom:0}
+#main .social-aside .suggestion-person:hover{padding-left:6px;padding-right:4px;background:linear-gradient(90deg,#f7f8ff,transparent);border-radius:12px}
+#main .social-aside .suggestion-person .mini-person{width:42px;height:42px;min-width:42px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#eef1ff;color:#5966d9;font-size:15px;font-weight:800;box-shadow:0 0 0 2px #fff,0 0 0 3px #e8ebf5}
+#main .social-aside .suggestion-person .mini-person img{width:100%;height:100%;object-fit:cover}
+#main .social-aside .suggestion-info{display:grid;gap:4px;min-width:0;flex:1}
+#main .social-aside .suggestion-info b{font-size:12px;line-height:1.25;color:#263451;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#main .social-aside .suggestion-info small{font-size:10px;color:#8992a5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#main .social-aside .follow-mini{min-width:82px;min-height:32px;padding:6px 12px;border:1px solid #5968dc;border-radius:999px;background:#5968dc;color:#fff;font-size:10px;font-weight:750;letter-spacing:.1px;box-shadow:0 3px 9px rgba(76,91,202,.14);transition:background .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+#main .social-aside .follow-mini:hover{transform:translateY(-1px);box-shadow:0 6px 14px rgba(76,91,202,.19)}
+#main .social-aside .follow-mini:active{transform:scale(.96)}
+#main .social-aside .follow-mini.is-following{background:#f3f5f9;color:#536078;border-color:#e2e7ef;box-shadow:none}
+#main .social-aside .follow-mini.is-following:hover{background:#edf0f6;color:#35435d;border-color:#d8deea}
+#main .social-aside .follow-mini:focus-visible{outline:3px solid #aeb8ff;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){#main .social-aside .suggestion-person,#main .social-aside .follow-mini{transition:none}}
+</style>
 </body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
