@@ -907,6 +907,73 @@ lumaCompactLauncherCss.textContent=`
 `;
 document.head.appendChild(lumaCompactLauncherCss);
 
+/* LUMA MOVABLE LAUNCHER — drag the floating portrait away from navigation controls. */
+(()=>{
+ const button=document.getElementById('swapAiLauncher');
+ if(!button||button.dataset.movableReady==='1')return;
+ button.dataset.movableReady='1';
+ const storageKey='swapstay-luma-launcher-position-v1';
+ const clamp=(value,min,max)=>Math.min(Math.max(value,min),Math.max(min,max));
+ const applyPosition=(left,top)=>{
+  const size=button.getBoundingClientRect();
+  const x=clamp(left,8,window.innerWidth-size.width-8);
+  const y=clamp(top,8,window.innerHeight-size.height-8);
+  button.style.setProperty('left',x+'px','important');
+  button.style.setProperty('top',y+'px','important');
+  button.style.setProperty('right','auto','important');
+  button.style.setProperty('bottom','auto','important');
+  return {left:x,top:y};
+ };
+ try{
+  const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
+  if(saved&&Number.isFinite(saved.left)&&Number.isFinite(saved.top))applyPosition(saved.left,saved.top);
+ }catch(_){}
+ let pointer=null,dragMoved=false;
+ button.style.setProperty('touch-action','none','important');
+ button.style.setProperty('cursor','grab','important');
+ button.setAttribute('aria-description','Você pode arrastar este botão para qualquer canto da tela.');
+ button.title='Arraste para mudar a Luma de lugar. Toque para conversar.';
+ button.addEventListener('pointerdown',event=>{
+  if(event.button!==0||pointer)return;
+  const rect=button.getBoundingClientRect();
+  pointer={id:event.pointerId,startX:event.clientX,startY:event.clientY,left:rect.left,top:rect.top,moved:false};
+  try{button.setPointerCapture(event.pointerId)}catch(_){}
+ });
+ button.addEventListener('pointermove',event=>{
+  if(!pointer||event.pointerId!==pointer.id)return;
+  const dx=event.clientX-pointer.startX,dy=event.clientY-pointer.startY;
+  if(!pointer.moved&&Math.hypot(dx,dy)<6)return;
+  pointer.moved=true;dragMoved=true;
+  button.style.setProperty('cursor','grabbing','important');
+  applyPosition(pointer.left+dx,pointer.top+dy);
+ });
+ const finishDrag=event=>{
+  if(!pointer||event.pointerId!==pointer.id)return;
+  if(pointer.moved){
+   const rect=button.getBoundingClientRect();
+   try{localStorage.setItem(storageKey,JSON.stringify({left:rect.left,top:rect.top}))}catch(_){}
+   dragMoved=true;
+  }
+  pointer=null;
+  button.style.setProperty('cursor','grab','important');
+ };
+ button.addEventListener('pointerup',finishDrag);
+ button.addEventListener('pointercancel',finishDrag);
+ button.addEventListener('lostpointercapture',event=>{if(pointer&&event.pointerId===pointer.id)finishDrag(event)});
+ button.addEventListener('click',event=>{
+  if(!dragMoved)return;
+  event.preventDefault();event.stopImmediatePropagation();dragMoved=false;
+ },true);
+ window.addEventListener('resize',()=>{
+  try{
+   const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
+   if(saved&&Number.isFinite(saved.left)&&Number.isFinite(saved.top)){
+    const position=applyPosition(saved.left,saved.top);
+    localStorage.setItem(storageKey,JSON.stringify(position));
+   }
+  }catch(_){}
+ });
+})();
 
 let lumaModulePromise=null,lumaStylesPromise=null,lumaOpening=false;
 function ensureLumaStyles(){
