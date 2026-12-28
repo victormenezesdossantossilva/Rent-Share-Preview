@@ -549,7 +549,7 @@ test('loads authentication workflow only when the sign-in form is submitted', as
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
   expect(authRequests).toHaveLength(0);
-  await page.evaluate(() => window.openAuth());
+  await page.locator('[data-authopen]:visible').first().click();
   await expect(page.locator('#auth')).toBeVisible();
   expect(authRequests).toHaveLength(0);
   const authModuleResponse = page.waitForResponse(response => response.url().endsWith('/auth-screens.20261227.js') && response.status() === 200);
