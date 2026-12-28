@@ -527,12 +527,12 @@ test('loads Luma panel styles only when the assistant is opened', async ({ page 
 test('loads secondary screen styles only after leaving the homepage', async ({ page }) => {
   const styleRequests = [];
   page.on('request', request => {
-    if (request.url().endsWith('/secondary.20261227-v4.css')) styleRequests.push(request.url());
+    if (request.url().endsWith('/secondary.20261227-v5.css')) styleRequests.push(request.url());
   });
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
   expect(styleRequests).toHaveLength(0);
-  const stylesheetResponse = page.waitForResponse(response => response.url().endsWith('/secondary.20261227-v4.css') && response.status() === 200);
+  const stylesheetResponse = page.waitForResponse(response => response.url().endsWith('/secondary.20261227-v5.css') && response.status() === 200);
   await page.locator('[data-page="clubs"]:visible').first().click();
   await stylesheetResponse;
   await expect(page.locator('.clubs-directory-page')).toBeVisible({ timeout: 20000 });
@@ -580,8 +580,14 @@ test('optimized resort thumbnails retain a working original-image fallback', asy
   });
   expect(optimized.src).toContain('wsrv.nl');
   expect(optimized.src).toContain('output=webp');
+  expect(optimized.attrs).toContain('srcset="');
+  expect(optimized.attrs).toContain('220w');
+  expect(optimized.attrs).toContain('360w');
   expect(optimized.attrs).toContain('data-fallback-src="https://www.buziosresort.com.br/');
   expect(optimized.attrs).toContain('onerror=');
+  const tripAdvisor = await page.evaluate(() => window.resortResponsiveImageAttrs('https://dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/dom-pedro-laguna.jpg?w=900&h=500&s=1'));
+  expect(tripAdvisor).toContain('220w');
+  expect(tripAdvisor).toContain('360w');
 });
 
 test('loads the world geocoder only when a destination field receives focus', async ({ page }) => {
