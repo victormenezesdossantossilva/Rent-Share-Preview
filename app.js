@@ -919,7 +919,7 @@ if(b.hasAttribute('data-editprofile')){editProfile();return}
 if(b.dataset.verification){await verification();return}
 if(b.dataset.reload){await go(page);return}
 if(b.hasAttribute('data-close')){closeModal();return}
-}catch(ex){err(ex)}finally{if(busy){b.disabled=false;b.removeAttribute('aria-busy');b.textContent=oldButtonText;finishLoading()}}});
+}catch(ex){err(ex)}finally{if(busy){b.disabled=false;b.removeAttribute('aria-busy');if(!b.dataset.postsave)b.textContent=oldButtonText;finishLoading()}}});
 document.addEventListener('click',e=>{const x=e.target.closest('[data-backdrop]');if(x&&e.target===x)closeModal()});
 $('authform').addEventListener('submit',authSubmit);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeStoryViewer();closeModal();closeAuth()}if(e.target.id==='homesearch'&&e.key==='Enter'){searchText=e.target.value.trim();go('explore')}});
