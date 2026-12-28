@@ -938,5 +938,5 @@ test('explore falls back to the destination catalog when no member offers match'
   await expect(page.locator('.explore-catalog-fallback')).toContainText('Ainda não temos trocas diretas de usuários para Aquiraz.');
   await expect(page.locator('.explore-catalog-fallback')).toContainText('Acqua Beach Park Resort');
   await expect(page.locator('.explore-catalog-fallback')).toContainText('Wellness Beach Park Resort');
-  await expect(page.locator('.explore-catalog-fallback .resort-card')).toHaveCount(0);
+  await expect(page.locator('.explore-catalog-fallback .resort-card')).toHaveCount(2);
 });
