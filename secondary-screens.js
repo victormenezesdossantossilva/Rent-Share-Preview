@@ -1520,7 +1520,7 @@ async function renderNotifications(){
  };
  const avatarMarkup=(n)=>{
   const actor=actorMap[n.actor_id];
-  if(actor?.avatar_url)return '<img src="'+esc(actor.avatar_url)+'" alt="" class="notification-actor-avatar" loading="lazy">';
+  if(actor?.avatar_url)return '<img src="'+esc(actor.avatar_url)+'" alt="" class="notification-actor-avatar" style="width:38px;height:38px;border-radius:50%;object-fit:cover;flex:none" loading="lazy">';
   return '<div class="notification-icon">'+notificationTypeIcon(n.type)+'</div>';
  };
  $('main').innerHTML='<section class="account-page-hero"><div><span class="home-overline">CENTRAL DE ATUALIZAÇÕES</span><h1>Notificações</h1><p>Acompanhe novidades, pedidos e atividades da sua conta.</p><div class="push-control">'+(pushEnabled?'<button class="btn light" data-disablepush>Desativar push neste dispositivo</button>':'<button class="btn blue" data-enablepush>Ativar notificações push</button>')+'<small>'+(pushEnabled?'Este dispositivo está inscrito para receber alertas.':pushPermission==='denied'?'As notificações estão bloqueadas no navegador. Libere a permissão nas configurações do site.':pushPermission==='unsupported'?'Este navegador não oferece suporte a notificações push.':'Este dispositivo ainda não está inscrito. Ative os alertas aqui; a permissão precisa ser autorizada no navegador.')+'</small><button type="button" class="btn light sm" data-open-push-settings>Configurar notificações</button></div></div><div class="account-hero-stat"><b>'+unread+'</b><small>não lidas</small></div></section>'+
