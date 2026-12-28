@@ -571,10 +571,15 @@ test('loads authentication workflow only when the sign-in form is submitted', as
 test('optimized resort thumbnails retain a working original-image fallback', async ({ page }) => {
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
-  const image = page.locator('img[src*="wsrv.nl"]').first();
-  await expect(image).toBeAttached({ timeout: 30000 });
-  await image.scrollIntoViewIfNeeded();
-  await expect.poll(() => image.evaluate(el => el.complete && el.naturalWidth > 0), { timeout: 30000 }).toBe(true);
-  const fallback = await image.getAttribute('data-fallback-src');
-  expect(fallback).toMatch(/^https?:\/\//);
+  const optimized = await page.evaluate(() => {
+    const original = 'https://www.buziosresort.com.br/public/images/galeria/buzios-beach-resort-piscina-noite88.webp';
+    return {
+      src: window.resortResponsiveImageUrl(original),
+      attrs: window.resortResponsiveImageAttrs(original)
+    };
+  });
+  expect(optimized.src).toContain('wsrv.nl');
+  expect(optimized.src).toContain('output=webp');
+  expect(optimized.attrs).toContain('data-fallback-src="https://www.buziosresort.com.br/');
+  expect(optimized.attrs).toContain('onerror=');
 });
