@@ -389,3 +389,50 @@
  #swapstayNoticePopover.swapstay-notice-popover,
  #swapstayNoticePopover.swapstay-notice-popover.is-closing{animation:none!important}
 }
+
+
+/* Stories rail: gradient ring and clean horizontal scrolling on desktop/mobile. */
+#main .stories-row{
+ display:flex!important;
+ gap:14px!important;
+ overflow-x:auto!important;
+ overflow-y:hidden!important;
+ scroll-behavior:smooth!important;
+ overscroll-behavior-x:contain!important;
+ -webkit-overflow-scrolling:touch!important;
+ scrollbar-width:none!important;
+}
+#main .stories-row::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+#main .story-bubble{flex:0 0 68px!important;min-width:68px!important}
+#main .story-bubble>span{
+ box-sizing:border-box!important;
+ display:grid!important;
+ place-items:center!important;
+ width:64px!important;
+ height:64px!important;
+ padding:3px!important;
+ border:0!important;
+ border-radius:50%!important;
+ background:conic-gradient(from 215deg,#ffb347 0%,#ff5b72 28%,#d83ac5 58%,#7655e8 78%,#ffb347 100%)!important;
+}
+#main .story-bubble>span>img,
+#main .story-bubble>span>i{
+ box-sizing:border-box!important;
+ display:grid!important;
+ place-items:center!important;
+ width:58px!important;
+ height:58px!important;
+ border:2px solid #fff!important;
+ border-radius:50%!important;
+ object-fit:cover!important;
+ background:#fff!important;
+}
+#main .story-bubble>small{
+ max-width:68px!important;
+ overflow:hidden!important;
+ text-overflow:ellipsis!important;
+ white-space:nowrap!important;
+}
+@media(prefers-reduced-motion:reduce){
+ #main .stories-row{scroll-behavior:auto!important}
+}
