@@ -126,7 +126,45 @@ let loadingTasks=0;
 function startLoading(title,detail){loadingTasks++}
 function updateLoading(title,detail,percent){}
 function finishLoading(){loadingTasks=Math.max(0,loadingTasks-1)}
-async function uploadFileWithProgress(bucket,path,file){const ownTask=loadingTasks===0;if(ownTask)startLoading('Enviando arquivo…','Preparando transferência');try{const session=await sb.auth.getSession();const token=session.data.session?.access_token;if(!token)return {data:null,error:new Error('Sua sessão expirou. Entre novamente para enviar arquivos.')};return await new Promise(resolve=>{const xhr=new XMLHttpRequest(),url=SUPA_URL+'/storage/v1/object/'+bucket+'/'+path.split('/').map(encodeURIComponent).join('/');xhr.open('POST',url,true);xhr.setRequestHeader('apikey',SUPA_KEY);xhr.setRequestHeader('Authorization','Bearer '+token);xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');xhr.setRequestHeader('x-upsert','false');xhr.timeout=120000;xhr.upload.onprogress=e=>{if(e.lengthComputable)updateLoading('Enviando '+file.name,'Transferindo arquivo…',e.loaded/e.total*100)};xhr.onload=()=>{let body={};try{body=JSON.parse(xhr.responseText||'{}')}catch{}if(xhr.status>=200&&xhr.status<300){updateLoading('Arquivo enviado','Salvando publicação…',100);resolve({data:{path},error:null})}else resolve({data:null,error:new Error(body.message||body.error||'Falha no upload ('+xhr.status+'). Verifique as permissões do armazenamento.')})};xhr.onerror=()=>resolve({data:null,error:new Error('Falha de conexão durante o upload. Confira sua internet e tente novamente.')});xhr.ontimeout=()=>resolve({data:null,error:new Error('O upload demorou demais. Tente um arquivo menor.')});xhr.send(file)})}finally{if(ownTask)finishLoading()}}
+async function uploadFileWithProgress(bucket,path,file){
+ const ownTask=loadingTasks===0;
+ if(ownTask)startLoading('Enviando arquivo…','Preparando transferência');
+ try{
+  const session=await sb.auth.getSession();
+  const token=session.data.session?.access_token;
+  if(!token)return {data:null,error:Object.assign(new Error('Sua sessão expirou. Entre novamente para enviar arquivos.'),{status:401,stage:'auth'})};
+  return await new Promise(resolve=>{
+   const xhr=new XMLHttpRequest();
+   const url=SUPA_URL+'/storage/v1/object/'+bucket+'/'+path.split('/').map(encodeURIComponent).join('/');
+   xhr.open('POST',url,true);
+   xhr.setRequestHeader('apikey',SUPA_KEY);
+   xhr.setRequestHeader('Authorization','Bearer '+token);
+   xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');
+   xhr.setRequestHeader('x-upsert','false');
+   xhr.timeout=120000;
+   xhr.upload.onprogress=e=>{if(e.lengthComputable)updateLoading('Enviando '+file.name,'Transferindo arquivo…',e.loaded/e.total*100)};
+   xhr.onload=()=>{
+    let body={};
+    try{body=JSON.parse(xhr.responseText||'{}')}catch{body={raw:xhr.responseText||''}}
+    if(xhr.status>=200&&xhr.status<300){
+     updateLoading('Arquivo enviado','Salvando publicação…',100);
+     resolve({data:{path},error:null,status:xhr.status});
+     return;
+    }
+    const error=Object.assign(new Error(body.message||body.error||body.msg||'Falha no upload HTTP '+xhr.status+'.'),{
+     status:xhr.status,statusText:xhr.statusText||'',response:body,stage:'storage-upload',bucket,path,fileName:file.name,fileType:file.type,fileSize:file.size
+    });
+    console.error('[SwapStay][Storage] Upload recusado pelo servidor:',{status:error.status,statusText:error.statusText,response:error.response,bucket,path,fileName:file.name,fileType:file.type,fileSize:file.size},error);
+    resolve({data:null,error,status:xhr.status,response:body});
+   };
+   xhr.onerror=()=>resolve({data:null,error:Object.assign(new Error('Falha de rede durante o upload.'),{stage:'storage-upload',bucket,path,fileName:file.name,status:0})});
+   xhr.ontimeout=()=>resolve({data:null,error:Object.assign(new Error('O upload excedeu o limite de 120 segundos.'),{stage:'storage-upload',bucket,path,fileName:file.name,status:408})});
+   xhr.send(file);
+  });
+ }finally{
+  if(ownTask)finishLoading();
+ }
+}
 function err(e){
  console.error(e);
  const raw=String(e&&e.message?e.message:e||'');
