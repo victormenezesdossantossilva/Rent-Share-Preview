@@ -138,6 +138,7 @@ function err(e){
   ['week_already_listed','Esta semana já possui uma oferta ativa.'],
   ['week_not_available','Esta semana não está disponível no momento.'],
   ['week_already_booked','Esta semana já recebeu uma solicitação de reserva.'],
+  ['rental_bookings_one_pending_per_listing_renter','Você já tem uma solicitação pendente para esta oferta. Acompanhe em Minhas viagens.'],
   ['week_no_longer_available','Esta semana acabou de ser reservada. Atualize a página.'],
   ['offered_week_outside_listing_flexibility','A semana escolhida está fora da flexibilidade de datas desta oferta. Escolha outro período ou envie a solicitação sem indicar uma semana.'],
   ['listing_unavailable','Esta oferta não está mais disponível.'],
@@ -195,7 +196,38 @@ function openMobileNavigationMenu(){
  const root=$('modalroot');root.querySelector('.modalback')?.classList.add('ss-mobile-menu-backdrop');root.querySelector('.modal')?.classList.add('ss-mobile-menu-modal');const trigger=$('bottom')?.querySelector('[data-mobile-more]');if(trigger)trigger.setAttribute('aria-expanded','true');
 }
 function closeModal(){$('modalroot').innerHTML='';unlockMobileMenuScroll();const trigger=$('bottom')?.querySelector('[data-mobile-more]');if(trigger)trigger.setAttribute('aria-expanded','false')}
-async function callApi(op,body){const s=await sb.auth.getSession();const token=s.data.session&&s.data.session.access_token;if(!token)throw new Error('Sua sessão expirou. Entre novamente.');const r=await fetch(SUPA_URL+'/functions/v1/rent-share-api?op='+encodeURIComponent(op),{method:'POST',headers:{Authorization:'Bearer '+token,apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'Não foi possível concluir a operação.');return data}
+async function callApi(op,body){
+ const getAccessToken=async()=>{
+  const current=await sb.auth.getSession();
+  if(current.error)throw new Error('Não foi possível validar sua sessão por uma instabilidade de conexão. Seus dados foram preservados; tente novamente.');
+  let token=current.data.session?.access_token;
+  if(!token){
+   const refreshed=await sb.auth.refreshSession();
+   if(refreshed.error){
+    if(/network|fetch|timeout|failed to fetch/i.test(refreshed.error.message||''))throw new Error('A conexão está instável. Não saímos da sua conta; tente novamente em instantes.');
+    throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+   }
+   token=refreshed.data.session?.access_token;
+  }
+  if(!token)throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+  return token;
+ };
+ const send=async token=>fetch(SUPA_URL+'/functions/v1/rent-share-api?op='+encodeURIComponent(op),{method:'POST',headers:{Authorization:'Bearer '+token,apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+ let token=await getAccessToken(),response=await send(token);
+ if(response.status===401){
+  const refreshed=await sb.auth.refreshSession();
+  if(refreshed.error){
+   if(/network|fetch|timeout|failed to fetch/i.test(refreshed.error.message||''))throw new Error('A conexão está instável. Não saímos da sua conta; tente novamente em instantes.');
+   throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+  }
+  token=refreshed.data.session?.access_token;
+  if(!token)throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+  response=await send(token);
+ }
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||'Não foi possível concluir a operação.');
+ return data;
+}
 function authMsg(s){const el=$('authmsg');el.textContent=s||'';const success=/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
@@ -206,7 +238,7 @@ async function forgot(){const module=await ensureAuthScreens();return module.for
 async function oauth(provider){const module=await ensureAuthScreens();return module.oauth(provider)}
 async function sendOtp(){const module=await ensureAuthScreens();return module.sendOtp()}
 async function verifyOtp(){const module=await ensureAuthScreens();return module.verifyOtp()}
-let bootPromise=null;
+let bootPromise=null,sessionLookupFailed=false;
 
 async function onboardingPage(){const module=await ensureAuthScreens();return module.onboardingPage()}
 
@@ -215,7 +247,7 @@ function boot(){
  if(bootPromise)return bootPromise;
  startLoading('Conectando ao SwapStay…','Verificando sua sessão e carregando seus dados');
  bootPromise=(async()=>{
-  let ss=null;try{ss=await sb.auth.getSession();if(ss.error)throw ss.error;user=ss.data.session&&ss.data.session.user}catch(sessionError){console.warn('Sessão temporariamente indisponível; abrindo a área pública:',sessionError);user=null}
+  let ss=null;try{ss=await sb.auth.getSession();if(ss.error)throw ss.error;sessionLookupFailed=false}catch(sessionError){sessionLookupFailed=true;throw sessionError}user=ss.data.session&&ss.data.session.user;
   isLumaAdmin=false;
   if(!user){
    profile={full_name:'viajante',id:null};
@@ -247,7 +279,7 @@ function boot(){
    profile=profile||{id:user.id,full_name:user.email||'Usuário',username:'',bio:'',city:'',state:'',country:'BR',is_verified:false};
    $('auth').classList.add('hidden');revealApp();$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
    $('main').innerHTML='<section class="card"><h2>Sua conta está autenticada</h2><p>Ocorreu uma falha ao carregar parte do SwapStay: '+esc(e.message||'erro inesperado')+'</p><button class="primary" onclick="location.reload()">Tentar novamente</button></section>';
-  }else{revealApp();$('main').innerHTML='<section class="card" role="alert"><h2>Não foi possível carregar o SwapStay</h2><p class="muted">'+esc(e.message||'Ocorreu uma falha na conexão. Verifique sua internet e tente novamente.')+'</p><button class="btn blue" onclick="location.reload()">Tentar novamente</button></section>';err(e);$('auth').classList.remove('hidden')}
+  }else if(sessionLookupFailed){revealApp();$('auth').classList.add('hidden');$('main').innerHTML='<section class="card" role="alert"><h2>Não foi possível validar sua sessão agora</h2><p class="muted">Isso pode ser uma instabilidade de conexão. Seus dados não foram apagados e você não precisa criar outra conta. Tente novamente quando a conexão estabilizar.</p><button class="btn blue" onclick="location.reload()">Tentar novamente</button></section>'}else{revealApp();$('main').innerHTML='<section class="card" role="alert"><h2>Não foi possível carregar o SwapStay</h2><p class="muted">'+esc(e.message||'Ocorreu uma falha na conexão. Verifique sua internet e tente novamente.')+'</p><button class="btn blue" onclick="location.reload()">Tentar novamente</button></section>';err(e);$('auth').classList.remove('hidden')}
  }).finally(()=>{bootPromise=null;finishLoading()});
  return bootPromise;
 }
@@ -871,7 +903,7 @@ $('authform').addEventListener('submit',authSubmit);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeStoryViewer();closeModal();closeAuth()}if(e.target.id==='homesearch'&&e.key==='Enter'){searchText=e.target.value.trim();go('explore')}});
 window.addEventListener('online',()=>toast('Conexão restabelecida. Seus dados serão atualizados.'));
 window.addEventListener('offline',()=>toast('Você está offline. Clubs e histórico salvo continuam disponíveis para consulta.'));
-sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){aiLoadedUser=null;aiConversation=null;if(notificationChannel){sb.removeChannel(notificationChannel);notificationChannel=null}if(messageChannel){sb.removeChannel(messageChannel);messageChannel=null}unreadNotificationCount=0;unreadMessageCount=0;user=null;profile=null;revealApp();$('auth').classList.add('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');loadBase().then(()=>go('home')).catch(err)}else if(event==='PASSWORD_RECOVERY'){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('recoverywrap').classList.remove('hidden');$('newpassword').focus();authMsg('Link validado. Defina sua nova senha abaixo.')}else if(event==='SIGNED_IN'&&session){boot().catch(err)}});
+sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){window.__swapstayCleanupTripsRealtime?.();aiLoadedUser=null;aiConversation=null;if(notificationChannel){sb.removeChannel(notificationChannel);notificationChannel=null}if(messageChannel){sb.removeChannel(messageChannel);messageChannel=null}unreadNotificationCount=0;unreadMessageCount=0;user=null;profile=null;revealApp();$('auth').classList.add('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');loadBase().then(()=>go('home')).catch(err)}else if(event==='PASSWORD_RECOVERY'){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('recoverywrap').classList.remove('hidden');$('newpassword').focus();authMsg('Link validado. Defina sua nova senha abaixo.')}else if(event==='SIGNED_IN'&&session){boot().catch(err)}});
 wireLocationFields($('authform'));setAuthMode('login');
 const callbackParams=new URLSearchParams(location.hash.slice(1));
 const callbackQuery=new URLSearchParams(location.search);
@@ -907,6 +939,64 @@ lumaCompactLauncherCss.textContent=`
 `;
 document.head.appendChild(lumaCompactLauncherCss);
 
+/* Luma launcher: drag-and-drop com posição persistida por dispositivo. */
+(()=>{
+ const launcher=aiLaunch;
+ let startX=0,startY=0,originX=0,originY=0,dragging=false,moved=false,pointerId=null;
+ const storageKey='swapstay:luma-launcher-position:v1';
+ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ const apply=(left,top)=>{
+  const maxX=Math.max(0,window.innerWidth-launcher.offsetWidth);
+  const maxY=Math.max(0,window.innerHeight-launcher.offsetHeight);
+  const x=clamp(left,0,maxX),y=clamp(top,0,maxY);
+  launcher.style.left=x+'px';launcher.style.top=y+'px';
+  launcher.style.right='auto';launcher.style.bottom='auto';
+  try{localStorage.setItem(storageKey,JSON.stringify({x,y}))}catch(_){}
+ };
+ const restore=()=>{
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(storageKey)||'null')}catch(_){}
+  if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y))apply(saved.x,saved.y);
+ };
+ requestAnimationFrame(restore);
+ launcher.style.touchAction='none';
+ launcher.style.cursor='grab';
+ launcher.setAttribute('aria-label','Abrir conversa com a Luma. Arraste para mudar de posição.');
+ launcher.addEventListener('pointerdown',event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  const rect=launcher.getBoundingClientRect();
+  startX=event.clientX;startY=event.clientY;originX=rect.left;originY=rect.top;
+  dragging=true;moved=false;pointerId=event.pointerId;
+  try{launcher.setPointerCapture(pointerId)}catch(_){}
+ });
+ launcher.addEventListener('pointermove',event=>{
+  if(!dragging||event.pointerId!==pointerId)return;
+  const dx=event.clientX-startX,dy=event.clientY-startY;
+  if(!moved&&Math.hypot(dx,dy)<7)return;
+  moved=true;launcher.style.cursor='grabbing';apply(originX+dx,originY+dy);
+ });
+ const finish=event=>{
+  if(!dragging||event.pointerId!==pointerId)return;
+  dragging=false;pointerId=null;launcher.style.cursor='grab';
+  if(moved){event.preventDefault?.();launcher.dataset.dragged='1';setTimeout(()=>{delete launcher.dataset.dragged},0)}
+ };
+ launcher.addEventListener('pointerup',finish);
+ launcher.addEventListener('pointercancel',finish);
+ launcher.addEventListener('click',event=>{
+  if(launcher.dataset.dragged==='1'){event.preventDefault();event.stopImmediatePropagation();delete launcher.dataset.dragged}
+ });
+ window.addEventListener('resize',()=>{
+  const rect=launcher.getBoundingClientRect();
+  if(launcher.style.left)apply(rect.left,rect.top);
+ });
+ launcher.addEventListener('keydown',event=>{
+  const step=event.shiftKey?24:8;
+  const moves={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
+  if(!moves[event.key])return;
+  event.preventDefault();
+  const rect=launcher.getBoundingClientRect(),[dx,dy]=moves[event.key];
+  apply(rect.left+dx,rect.top+dy);
+ });
+})();
 
 let lumaModulePromise=null,lumaStylesPromise=null,lumaOpening=false;
 function ensureLumaStyles(){
