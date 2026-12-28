@@ -374,8 +374,8 @@ function resortResponsiveImageUrl(url){
  const original=String(url||'');if(!original)return '';
  try{
   const parsed=new URL(original,location.href);
-  if(parsed.hostname==='cf.bstatic.com'&&/\\/max1024x768\\//.test(parsed.pathname)){const small=original.replace('/max1024x768/','/max400x300/');return resortImageProxyUrl(small,400,300,65)}
-  if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900')return resortImageProxyUrl(parsed.hostname+parsed.pathname,420,280,65);
+  if(parsed.hostname==='cf.bstatic.com'&&parsed.pathname.includes('/max1024x768/')){const small=original.replace('/max1024x768/','/max400x300/');return resortImageProxyUrl(small,400,300,65)}
+  if(parsed.hostname==='dynamic-media-cdn.tripadvisor.com'&&parsed.searchParams.get('w')==='900')return resortImageProxyUrl(parsed.origin+parsed.pathname,420,280,65);
   if(parsed.hostname==='www.buziosresort.com.br'||parsed.hostname==='buziosresort.com.br')return resortImageProxyUrl(original,480,480,70);
  }catch(e){}
  return original;
@@ -385,7 +385,7 @@ function resortResponsiveImageAttrs(url){
  const fallback="data-fallback-src=\""+esc(original)+"\" onerror=\"if(this.dataset.fallbackSrc){this.onerror=null;this.removeAttribute('srcset');this.src=this.dataset.fallbackSrc}\"";
  try{
   const parsed=new URL(original,location.href);
-  if(parsed.hostname==='cf.bstatic.com'&&/\\/max1024x768\\//.test(parsed.pathname)){
+  if(parsed.hostname==='cf.bstatic.com'&&parsed.pathname.includes('/max1024x768/')){
    const tiny=original.replace('/max1024x768/','/max300x225/'),small=original.replace('/max1024x768/','/max400x300/');
    return 'srcset="'+esc(resortImageProxyUrl(tiny,300,225,65))+' 300w, '+esc(resortImageProxyUrl(small,400,300,65))+' 400w" sizes="(max-width:760px) 46vw, 341px" '+fallback;
   }
