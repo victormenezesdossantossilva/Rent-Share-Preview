@@ -657,7 +657,7 @@ async function initNotificationRealtime(){
 
 
 
-function editProfile(){
+async function editProfile(){await ensureSecondaryStyles();
  const currentAvatar=profile.avatar_url||'';
  const initials=(profile.full_name||profile.username||'S').trim().slice(0,1).toUpperCase();
  modal('Editar perfil',`
