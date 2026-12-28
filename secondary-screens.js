@@ -1252,7 +1252,7 @@ async function publishPost(text,fileList){
    uploaded.push(path);
    updateLoading('Enviando mídia '+(i+1)+' de '+files.length,'Preparando '+file.name);
    const up=await uploadFileWithProgress('post-media',path,file);
-   if(up?.error)throw new Error('Não foi possível enviar '+file.name+': '+up.error.message);
+   if(up?.error)throw Object.assign(new Error('Não foi possível enviar '+file.name+': '+up.error.message),{code:up.error.code||null,details:up.error.details||null,hint:up.error.hint||null,status:up.status||up.error.status||null,statusText:up.error.statusText||null,response:up.response||up.error.response||null,stage:'storage-upload',fileName:file.name,backendError:up.error});
    const publicUrl=sb.storage.from('post-media').getPublicUrl(path)?.data?.publicUrl;
    if(!publicUrl)throw new Error('O arquivo '+file.name+' foi enviado, mas não consegui gerar o endereço da mídia.');
    mediaRows.push({media_url:publicUrl,media_type:file.type.startsWith('video/')?'video':'image',position:i});
@@ -1265,7 +1265,7 @@ async function publishPost(text,fileList){
   let taggedUserIds=[];
   if(mentionHandles.length){
    const tagged=await sb.from('profiles').select('id,username').in('username',mentionHandles);
-   if(tagged.error)throw new Error('Não foi possível localizar os perfis marcados: '+tagged.error.message);
+   if(tagged.error)throw Object.assign(new Error('Não foi possível localizar os perfis marcados: '+tagged.error.message),{code:tagged.error.code,details:tagged.error.details,hint:tagged.error.hint,status:tagged.status,backendError:tagged.error});
    const found=new Set((tagged.data||[]).map(x=>String(x.username||'').toLowerCase()));
    const missing=mentionHandles.filter(handle=>!found.has(handle));
    if(missing.length)throw new Error('Não encontrei estes usuários: '+missing.map(x=>'@'+x).join(', '));
@@ -1285,7 +1285,7 @@ async function publishPost(text,fileList){
    location:locationText||null,
    tagged_user_ids:taggedUserIds
   }).select('id,author_id,club_id,content,media_url,created_at,location,hashtags,tagged_user_ids,profiles!posts_author_id_fkey(full_name,username,avatar_url)').single();
-  if(saved.error)throw new Error('Não foi possível salvar a publicação: '+saved.error.message);
+  if(saved.error)throw Object.assign(new Error('Não foi possível salvar a publicação: '+saved.error.message),{code:saved.error.code,details:saved.error.details,hint:saved.error.hint,status:saved.status,stage:'insert-post',backendError:saved.error});
   createdPostId=saved.data.id;
 
   stage='insert-post-media';
@@ -1293,7 +1293,7 @@ async function publishPost(text,fileList){
   if(mediaRows.length){
    updateLoading('Finalizando publicação…','Vinculando fotos e vídeos');
    const linked=await sb.from('post_media').insert(mediaRows.map(media=>({...media,post_id:createdPostId,author_id:user.id}))).select('id,post_id,media_url,media_type,position');
-   if(linked.error)throw new Error('A publicação foi criada, mas houve uma falha ao vincular as mídias: '+linked.error.message);
+   if(linked.error)throw Object.assign(new Error('A publicação foi criada, mas houve uma falha ao vincular as mídias: '+linked.error.message),{code:linked.error.code,details:linked.error.details,hint:linked.error.hint,status:linked.status,stage:'insert-post-media',backendError:linked.error});
    persistedMedia=(linked.data||mediaRows).slice().sort((a,b)=>Number(a.position)-Number(b.position));
    if(persistedMedia.length!==mediaRows.length)throw new Error('Nem todas as mídias foram confirmadas pelo servidor. Tente publicar novamente.');
   }
