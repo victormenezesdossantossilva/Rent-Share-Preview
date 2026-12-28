@@ -600,3 +600,23 @@ test('loads the world geocoder only when a destination field receives focus', as
   await expect(city).toHaveAttribute('data-world-geocoder', '1');
   expect(requests).toHaveLength(1);
 });
+
+test('loads the emoji picker module only when an emoji-enabled input is opened', async ({ page }) => {
+  const requests = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/emoji-picker.20261227.js')) requests.push(request.url());
+  });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  expect(requests).toHaveLength(0);
+  const response = page.waitForResponse(item => item.url().endsWith('/emoji-picker.20261227.js') && item.status() === 200);
+  await page.evaluate(() => {
+    const input = document.createElement('textarea');
+    input.id = 'emoji-lazy-load-smoke';
+    document.body.appendChild(input);
+    window.attachEmojiPicker(input);
+  });
+  await response;
+  await expect(page.locator('#emoji-lazy-load-smoke').locator('xpath=following-sibling::div[contains(@class,"emoji-tools")]')).toBeVisible();
+  expect(requests).toHaveLength(1);
+});
