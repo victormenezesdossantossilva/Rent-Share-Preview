@@ -11,6 +11,14 @@ async function runCriticalActionOnce(key,task){
  criticalActionLocks.add(key);
  try{return await task()}finally{criticalActionLocks.delete(key)}
 }
+function stopTripsRealtime(){
+ clearTimeout(tripsRefreshTimer);tripsRefreshTimer=null;
+ if(tripsVisibilityHandler)document.removeEventListener('visibilitychange',tripsVisibilityHandler);
+ tripsVisibilityHandler=null;
+ if(tripsRealtimeChannel)sb.removeChannel(tripsRealtimeChannel);
+ tripsRealtimeChannel=null;
+}
+window.__swapstayCleanupTripsRealtime=stopTripsRealtime;
 function watchTripsRealtime(){
  if(!user?.id)return;
  if(tripsRealtimeChannel&&tripsRealtimeChannel.__userId===user.id)return;
