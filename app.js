@@ -196,7 +196,38 @@ function openMobileNavigationMenu(){
  const root=$('modalroot');root.querySelector('.modalback')?.classList.add('ss-mobile-menu-backdrop');root.querySelector('.modal')?.classList.add('ss-mobile-menu-modal');const trigger=$('bottom')?.querySelector('[data-mobile-more]');if(trigger)trigger.setAttribute('aria-expanded','true');
 }
 function closeModal(){$('modalroot').innerHTML='';unlockMobileMenuScroll();const trigger=$('bottom')?.querySelector('[data-mobile-more]');if(trigger)trigger.setAttribute('aria-expanded','false')}
-async function callApi(op,body){const s=await sb.auth.getSession();const token=s.data.session&&s.data.session.access_token;if(!token)throw new Error('Sua sessão expirou. Entre novamente.');const r=await fetch(SUPA_URL+'/functions/v1/rent-share-api?op='+encodeURIComponent(op),{method:'POST',headers:{Authorization:'Bearer '+token,apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'Não foi possível concluir a operação.');return data}
+async function callApi(op,body){
+ const getAccessToken=async()=>{
+  const current=await sb.auth.getSession();
+  if(current.error)throw new Error('Não foi possível validar sua sessão por uma instabilidade de conexão. Seus dados foram preservados; tente novamente.');
+  let token=current.data.session?.access_token;
+  if(!token){
+   const refreshed=await sb.auth.refreshSession();
+   if(refreshed.error){
+    if(/network|fetch|timeout|failed to fetch/i.test(refreshed.error.message||''))throw new Error('A conexão está instável. Não saímos da sua conta; tente novamente em instantes.');
+    throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+   }
+   token=refreshed.data.session?.access_token;
+  }
+  if(!token)throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+  return token;
+ };
+ const send=async token=>fetch(SUPA_URL+'/functions/v1/rent-share-api?op='+encodeURIComponent(op),{method:'POST',headers:{Authorization:'Bearer '+token,apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+ let token=await getAccessToken(),response=await send(token);
+ if(response.status===401){
+  const refreshed=await sb.auth.refreshSession();
+  if(refreshed.error){
+   if(/network|fetch|timeout|failed to fetch/i.test(refreshed.error.message||''))throw new Error('A conexão está instável. Não saímos da sua conta; tente novamente em instantes.');
+   throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+  }
+  token=refreshed.data.session?.access_token;
+  if(!token)throw new Error('Sua sessão expirou. Entre novamente para continuar.');
+  response=await send(token);
+ }
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||'Não foi possível concluir a operação.');
+ return data;
+}
 function authMsg(s){const el=$('authmsg');el.textContent=s||'';const success=/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
