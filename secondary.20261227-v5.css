@@ -661,3 +661,43 @@
 #main .explore-fallback-note b{display:block;font-size:14px;line-height:1.45;font-weight:750;}
 #main .explore-fallback-note p{margin:4px 0 0;color:var(--muted,#64748b);font-size:12.5px;line-height:1.55;}
 @media(max-width:600px){#main .explore-catalog-fallback{padding:12px;border-radius:15px;}#main .explore-fallback-note{gap:9px;}}
+
+/* SwapStay social: a travel-first editorial feed with the approved ocean palette. */
+.ss-social-feed{--ss-social-navy:#082447;--ss-social-ocean:#0879a8;--ss-social-turquoise:#26b6cf;color:var(--ss-social-navy)}
+.ss-social-feed .social-topline{margin:0 0 18px!important;padding:12px 0 16px!important;align-items:center!important;border-bottom:1px solid #dce8ee}
+.ss-social-feed .social-topline h1{color:var(--ss-social-navy)!important;letter-spacing:-.04em;font-size:clamp(26px,4vw,38px)!important;line-height:1.1!important;margin:5px 0}
+.ss-social-feed .social-topline .eyebrow{color:var(--ss-social-ocean)!important;letter-spacing:.12em}
+.ss-social-feed .social-top-actions{display:flex;flex-wrap:wrap;gap:8px!important;align-items:center}
+.ss-social-feed .icon-action{background:#fff!important;color:var(--ss-social-navy)!important;border:1px solid #dce8ee!important;display:grid!important;place-items:center;width:44px;min-width:44px;height:44px;border-radius:14px!important}
+.ss-social-feed .icon-action .nav-icon{width:22px;height:22px}
+.ss-social-feed .ss-feed-create,.ss-social-feed .btn.blue{background:var(--ss-social-ocean)!important;border-color:var(--ss-social-ocean)!important;color:#fff!important}
+.ss-social-feed .social-columns{grid-template-columns:minmax(0,640px) minmax(230px,1fr)!important;justify-content:center;gap:26px!important;align-items:start}
+.ss-social-feed .social-feed{min-width:0;width:100%;margin:0 auto}
+.ss-social-feed .stories-panel,.ss-social-feed .composer,.ss-social-feed .post-card,.ss-social-feed .aside-card{background:white!important;border:1px solid #dce8ee!important;border-radius:20px!important;box-shadow:0 3px 16px #08244708!important}
+.ss-social-feed .stories-row{display:flex;align-items:flex-start;overflow-x:auto;scrollbar-width:thin;gap:14px!important;padding:10px 2px 6px;scroll-snap-type:x proximity}
+.ss-social-feed .story-bubble{scroll-snap-align:start;flex-shrink:0}
+.ss-social-feed .story-bubble>span{border:2px solid var(--ss-social-turquoise)!important;box-shadow:0 0 0 3px white inset!important}
+.ss-social-feed .story-bubble.add-story>span{background:#e4f7fa!important;color:var(--ss-social-ocean)!important;border:2px dashed var(--ss-social-ocean)!important}
+.ss-social-feed .post-card{padding:17px!important;content-visibility:visible!important;contain-intrinsic-size:none!important}
+.ss-social-feed .feedhead{gap:10px!important;margin-bottom:12px!important}
+.ss-social-feed .ss-post-author{border:0;background:none;color:var(--ss-social-navy);font-weight:800;font-size:14px;padding:0;text-align:left;cursor:pointer}
+.ss-social-feed .ss-post-author:hover{text-decoration:underline}
+.ss-social-feed .feed-reason{font-size:11px!important;color:#56738a!important;letter-spacing:.01em}
+.ss-social-feed .posttext{font-size:14px!important;line-height:1.65!important;color:#18334c;white-space:pre-wrap}
+.ss-social-feed .post-carousel{border-radius:14px;overflow:hidden;background:#eaf1f5}
+.ss-social-feed .post-media{width:100%;max-height:680px;object-fit:contain;display:block;background:#eaf1f5}
+.ss-social-feed .post-actions{display:flex!important;align-items:center;flex-wrap:wrap;gap:7px!important;padding:8px 0!important;margin:10px 0!important;border-top:1px solid #e5edf3!important;border-bottom:1px solid #e5edf3!important}
+.ss-social-feed .post-actions button{color:var(--ss-social-navy)!important;font-size:12px!important;min-height:40px;padding:7px 9px!important;border-radius:10px!important;white-space:nowrap}
+.ss-social-feed .post-actions button[data-liked="true"]{color:#b92a50!important;background:#fff1f5!important}
+.ss-social-feed .post-actions button[data-saved="true"]{color:var(--ss-social-ocean)!important;background:#e6f5fa!important}
+.ss-social-feed .feed-toolbar{align-items:center;padding:7px 0}
+.ss-social-feed .feed-tabs{border:1px solid #dce8ee;background:#f5fafb!important;border-radius:12px;padding:3px}
+.ss-social-feed .feed-tabs button{color:#536a80!important;border-radius:9px!important;min-height:36px}
+.ss-social-feed .feed-tabs button.active{background:#082447!important;color:#fff!important}
+.ss-social-feed .feed-search .input{border-radius:12px!important;border-color:#dce8ee!important;background:#fff!important}
+.ss-social-feed .ss-feed-refresh{margin:0 0 12px;color:var(--ss-social-ocean)}
+.ss-social-feed [hidden]{display:none!important}
+.ss-social-feed button:focus-visible,.ss-social-feed input:focus-visible,.ss-social-feed textarea:focus-visible{outline:3px solid var(--ss-social-turquoise)!important;outline-offset:2px}
+@media(max-width:1080px){.ss-social-feed .social-columns{grid-template-columns:minmax(0,680px)!important}.ss-social-feed .social-aside{width:100%;max-width:680px;margin:0 auto}}
+@media(max-width:600px){.ss-social-feed .social-topline{gap:12px!important;align-items:flex-start!important;flex-direction:column}.ss-social-feed .social-topline h1{font-size:27px!important}.ss-social-feed .social-top-actions{width:100%;justify-content:flex-start}.ss-social-feed .ss-feed-create{margin-left:auto;min-height:44px}.ss-social-feed .post-card{padding:12px!important;border-radius:16px!important}.ss-social-feed .stories-panel,.ss-social-feed .composer{padding:13px!important}.ss-social-feed .post-actions{gap:3px!important}.ss-social-feed .post-actions button{font-size:11px!important;padding:6px!important}.ss-social-feed .social-columns{display:block!important}.ss-social-feed .social-aside{margin-top:22px}}
+@media(prefers-reduced-motion:reduce){.ss-social-feed *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}

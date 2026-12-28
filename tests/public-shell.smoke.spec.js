@@ -939,3 +939,43 @@ test('explore falls back to the destination catalog when no member offers match'
   await expect(page.locator('.explore-catalog-fallback')).toContainText('Wellness Beach Park Resort');
   await expect(page.locator('.explore-catalog-fallback .resort-card')).toHaveCount(2);
 });
+
+test('feed opens with accessible social navigation and combines search with following', async ({ page }) => {
+  const origin = new URL(baseURL).origin;
+  const author = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const rows = Array.from({length:15}, (_, i) => ({
+    id: 'cccccccc-cccc-4ccc-8ccc-'+String(i+1).padStart(12,'0'),
+    author_id:i===0?author:other, content:i===0?'Praia de São Miguel':'Montanha '+i,
+    location:i===0?'São Miguel':'Minas Gerais', hashtags:[], created_at:new Date(Date.now()-i*1000).toISOString(),
+    profiles:{full_name:i===0?'Ana':'Bruno',username:i===0?'ana':'bruno',avatar_url:null}
+  }));
+  const headers={'access-control-allow-origin':origin,'access-control-allow-headers':'*','access-control-allow-methods':'GET,OPTIONS','content-type':'application/json'};
+  await page.route('https://zefkspyjhpdcsqtyobck.supabase.co/rest/v1/posts?**', route=>{
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    return route.fulfill({status:200,headers,body:JSON.stringify(rows)});
+  });
+  await page.route('https://zefkspyjhpdcsqtyobck.supabase.co/rest/v1/follows?**', route=>{
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    return route.fulfill({status:200,headers,body:JSON.stringify([{following_id:author}])});
+  });
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await enterPublicApp(page);
+  await expect(page.locator('.navbtn[data-page="community"]')).toBeVisible();
+  await page.evaluate(()=>{window.user={id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',email:'fixture@example.com'};window.profile={full_name:'Viajante de Teste'};});
+  await page.locator('.navbtn[data-page="community"]').click();
+  await expect(page.locator('.ss-social-feed #socialposts .post-card:visible')).toHaveCount(12);
+  await page.locator('#feedShowMore').click();
+  await expect(page.locator('#socialposts .post-card:visible')).toHaveCount(15);
+  await page.locator('[data-feedfilter="following"]').click();
+  await expect(page.locator('#socialposts .post-card:visible')).toHaveCount(1);
+  await page.locator('#feedsearch').fill('Montanha');
+  await expect(page.locator('#feedNoMatches')).toBeVisible();
+  await page.locator('#feedsearch').fill('sao miguel');
+  await expect(page.locator('#socialposts .post-card:visible')).toHaveCount(1);
+  await page.locator('.ss-feed-create').click();
+  await expect(page.locator('#quickpost')).toBeFocused();
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('#bottom [data-page="community"]')).toBeVisible();
+  await expect(page.locator('#bottom [data-page="profile"]')).toBeVisible();
+});
