@@ -938,7 +938,7 @@ if(b.dataset.communityPrompt){const input=$('quickpost');if(!user){openAuth('Ent
 if(b.hasAttribute('data-authopen')){openAuth('Crie sua conta para participar da comunidade.');return}
 if(b.dataset.feedfilter){document.querySelectorAll('[data-feedfilter]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('#socialposts .post-card').forEach(el=>el.style.display=(b.dataset.feedfilter==='following'&&el.dataset.postfollowing!=='true')?'none':'');return}
 if(b.dataset.authrequired){openAuth('Entre ou crie uma conta para interagir com a comunidade.');return}
-if(b.dataset.newstory){newStoryModal();return}
+if(b.hasAttribute('data-newstory')){await newStoryModal();return}
 if(b.dataset.createstory){await createStory();return}
 if(b.dataset.story){await openStory(b.dataset.story);return}
 if(b.dataset.storynext){storyAdvance(1);return}if(b.dataset.storyprev){storyAdvance(-1);return}if(b.dataset.storyclose){closeStoryViewer();return}if(b.dataset.storymenu){storyOptionsModal(b.dataset.storymenu);return}if(b.dataset.storyedit){await editStoryModal(b.dataset.storyedit);return}if(b.dataset.storydeleteconfirm){const st=storyQueue.find(x=>x.id===b.dataset.storydeleteconfirm);if(st){storyIndex=storyQueue.findIndex(x=>x.id===st.id);confirmDeleteStory()}return}if(b.dataset.storydelete){confirmDeleteStory();return}if(b.dataset.profiledelete){await deleteOwnPostModal(b.dataset.profiledelete);return}if(b.dataset.profilepostmenu){await postOptionsModal(b.dataset.profilepostmenu);return}if(b.dataset.postmenu){await postOptionsModal(b.dataset.postmenu);return}if(b.dataset.profilestorydelete){await deleteOwnStory(b.dataset.profilestorydelete);return}
