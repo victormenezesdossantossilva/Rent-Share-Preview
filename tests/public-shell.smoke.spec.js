@@ -879,10 +879,9 @@ test('authenticated traveler can publish a story with media from the story compo
     });
   }, { userId });
 
-  await page.evaluate(async () => {
-    const api = await window.__swapstayEnsureSecondaryScreens();
-    api.newStoryModal();
-  });
+  await page.evaluate(async () => { await go('community'); });
+  await expect(page.locator('[data-newstory]')).toBeVisible({ timeout: 10000 });
+  await page.locator('[data-newstory]').click();
   await expect(page.locator('#storyform')).toBeVisible({ timeout: 10000 });
   await page.locator('#storyform input[name="media"]').setInputFiles({
     name: 'story.png',
