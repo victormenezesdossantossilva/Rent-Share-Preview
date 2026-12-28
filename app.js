@@ -138,6 +138,7 @@ function err(e){
   ['week_already_listed','Esta semana já possui uma oferta ativa.'],
   ['week_not_available','Esta semana não está disponível no momento.'],
   ['week_already_booked','Esta semana já recebeu uma solicitação de reserva.'],
+  ['rental_bookings_one_pending_per_listing_renter','Você já tem uma solicitação pendente para esta oferta. Acompanhe em Minhas viagens.'],
   ['week_no_longer_available','Esta semana acabou de ser reservada. Atualize a página.'],
   ['offered_week_outside_listing_flexibility','A semana escolhida está fora da flexibilidade de datas desta oferta. Escolha outro período ou envie a solicitação sem indicar uma semana.'],
   ['listing_unavailable','Esta oferta não está mais disponível.'],
