@@ -677,6 +677,80 @@ test('diagnostic: report unused initial homepage CSS selectors', async ({ page }
   await client.detach();
 });
 
+
+test('authenticated traveler can publish a photo and caption to the community feed', async ({ page }) => {
+  const origin = new URL(baseURL).origin;
+  const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const postId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  let savedPost = null;
+  let savedMedia = [];
+  const headers = {
+    'access-control-allow-origin': origin,
+    'access-control-allow-credentials': 'true',
+    'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS,HEAD',
+    'access-control-allow-headers': '*',
+    'content-type': 'application/json',
+  };
+
+  await page.route('https://zefkspyjhpdcsqtyobck.supabase.co/**', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const method = request.method();
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (url.pathname.includes('/storage/v1/object/post-media/') && method === 'POST') {
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({ Key: url.pathname }) });
+    }
+    if (url.pathname.endsWith('/rest/v1/posts') && method === 'POST') {
+      const payload = request.postDataJSON();
+      savedPost = {
+        id: postId, ...payload, created_at: new Date().toISOString(),
+        profiles: { full_name: 'Viajante de Teste', username: 'viajante_teste', avatar_url: null },
+      };
+      return route.fulfill({ status: 201, headers, body: JSON.stringify([savedPost]) });
+    }
+    if (url.pathname.endsWith('/rest/v1/post_media') && method === 'POST') {
+      savedMedia = request.postDataJSON().map((item, index) => ({
+        id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', ...item, position: index,
+      }));
+      return route.fulfill({ status: 201, headers, body: JSON.stringify(savedMedia) });
+    }
+    if (url.pathname.endsWith('/rest/v1/posts') && method === 'GET') {
+      return route.fulfill({ status: 200, headers, body: JSON.stringify(savedPost ? [savedPost] : []) });
+    }
+    if (url.pathname.endsWith('/rest/v1/post_media') && method === 'GET') {
+      return route.fulfill({ status: 200, headers, body: JSON.stringify(savedMedia) });
+    }
+    return route.fallback();
+  });
+
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+  await page.evaluate(({ userId }) => {
+    window.user = { id: userId, email: 'smoke@example.com' };
+    window.profile = { id: userId, full_name: 'Viajante de Teste', username: 'viajante_teste', avatar_url: null };
+    window.sb.auth.getSession = async () => ({
+      data: { session: { access_token: 'swapstay-smoke-token' } }, error: null,
+    });
+  }, { userId });
+
+  await page.locator('[data-page="community"]:visible').first().click();
+  await expect(page.locator('#quickpost')).toBeVisible({ timeout: 20000 });
+  await page.locator('#quickpost').fill('Minha viagem publicada no SwapStay!');
+  await page.locator('#quickpostfile').setInputFiles({
+    name: 'viagem.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pWQAAAAASUVORK5CYII=', 'base64'),
+  });
+  await expect(page.locator('#postPreview img.post-preview-main-media')).toBeVisible();
+  await page.locator('.composer-footer [data-publishquick]').click();
+  await expect(page.locator('#toast')).toContainText('Publicação enviada com sucesso!', { timeout: 20000 });
+  await expect(page.locator('#socialposts')).toContainText('Minha viagem publicada no SwapStay!', { timeout: 20000 });
+  expect(savedPost?.author_id).toBe(userId);
+  expect(savedMedia).toHaveLength(1);
+  expect(savedMedia[0].post_id).toBe(postId);
+});
+
 test('post composer preview uses the same media state exposed by the app', async ({ page }) => {
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
