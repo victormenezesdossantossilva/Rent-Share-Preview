@@ -939,6 +939,64 @@ lumaCompactLauncherCss.textContent=`
 `;
 document.head.appendChild(lumaCompactLauncherCss);
 
+/* Luma launcher: drag-and-drop com posição persistida por dispositivo. */
+(()=>{
+ const launcher=aiLaunch;
+ let startX=0,startY=0,originX=0,originY=0,dragging=false,moved=false,pointerId=null;
+ const storageKey='swapstay:luma-launcher-position:v1';
+ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ const apply=(left,top)=>{
+  const maxX=Math.max(0,window.innerWidth-launcher.offsetWidth);
+  const maxY=Math.max(0,window.innerHeight-launcher.offsetHeight);
+  const x=clamp(left,0,maxX),y=clamp(top,0,maxY);
+  launcher.style.left=x+'px';launcher.style.top=y+'px';
+  launcher.style.right='auto';launcher.style.bottom='auto';
+  try{localStorage.setItem(storageKey,JSON.stringify({x,y}))}catch(_){}
+ };
+ const restore=()=>{
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(storageKey)||'null')}catch(_){}
+  if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y))apply(saved.x,saved.y);
+ };
+ requestAnimationFrame(restore);
+ launcher.style.touchAction='none';
+ launcher.style.cursor='grab';
+ launcher.setAttribute('aria-label','Abrir conversa com a Luma. Arraste para mudar de posição.');
+ launcher.addEventListener('pointerdown',event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  const rect=launcher.getBoundingClientRect();
+  startX=event.clientX;startY=event.clientY;originX=rect.left;originY=rect.top;
+  dragging=true;moved=false;pointerId=event.pointerId;
+  try{launcher.setPointerCapture(pointerId)}catch(_){}
+ });
+ launcher.addEventListener('pointermove',event=>{
+  if(!dragging||event.pointerId!==pointerId)return;
+  const dx=event.clientX-startX,dy=event.clientY-startY;
+  if(!moved&&Math.hypot(dx,dy)<7)return;
+  moved=true;launcher.style.cursor='grabbing';apply(originX+dx,originY+dy);
+ });
+ const finish=event=>{
+  if(!dragging||event.pointerId!==pointerId)return;
+  dragging=false;pointerId=null;launcher.style.cursor='grab';
+  if(moved){event.preventDefault?.();launcher.dataset.dragged='1';setTimeout(()=>{delete launcher.dataset.dragged},0)}
+ };
+ launcher.addEventListener('pointerup',finish);
+ launcher.addEventListener('pointercancel',finish);
+ launcher.addEventListener('click',event=>{
+  if(launcher.dataset.dragged==='1'){event.preventDefault();event.stopImmediatePropagation();delete launcher.dataset.dragged}
+ });
+ window.addEventListener('resize',()=>{
+  const rect=launcher.getBoundingClientRect();
+  if(launcher.style.left)apply(rect.left,rect.top);
+ });
+ launcher.addEventListener('keydown',event=>{
+  const step=event.shiftKey?24:8;
+  const moves={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
+  if(!moves[event.key])return;
+  event.preventDefault();
+  const rect=launcher.getBoundingClientRect(),[dx,dy]=moves[event.key];
+  apply(rect.left+dx,rect.top+dy);
+ });
+})();
 
 let lumaModulePromise=null,lumaStylesPromise=null,lumaOpening=false;
 function ensureLumaStyles(){
