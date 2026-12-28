@@ -167,10 +167,10 @@ Atenção: o anfitrião precisa receber eventos das solicitações associadas ao
 - Luma: viewport 360×800, 320×700, landscape 800×360, teclado virtual aberto, scroll longo, botões de voz/microfone/envio, toque rápido e leitor de tela.
 - Segurança: RLS para cada tabela exposta, policies SELECT/UPDATE coerentes, nenhum service-role no cliente, nenhum dado pessoal em logs.
 
-## 6. Achado de configuração do projeto
+## 6. Implementações preparadas nesta rodada\n\n- O bootstrap agora diferencia falha ao validar sessão de ausência real de sessão; não deve abrir o fluxo público/login por uma falha temporária de `getSession()`. A mensagem oferece nova tentativa e preserva os campos já digitados.\n- Cadastro e recuperação passaram a validar mínimo de 8 caracteres no cliente; a configuração Auth do servidor ainda precisa ser conferida no painel.\n- A tela Explorar ignora anúncios com período encerrado, protege contra respostas de busca fora de ordem e exibe rotas de recuperação quando a consulta de ofertas ou hospedagens falha.\n- `My SwapStay` atualiza após eventos Realtime e ao retornar à aba; o canal é encerrado no logout. A tela de solicitações já possuía canal Realtime para trocas.\n- Ações de confirmação/resposta agora possuem trava contra reentrada na mesma sessão/aba. As funções SQL existentes também fazem lock de linhas e validam estado; confirmações de conclusão são naturalmente repetíveis.\n- A migration para duplicidade de aluguel foi criada, mas permanece pendente de aplicação.\n\n## 7. Achado de configuração do projeto
 
 O verificador Supabase reportou **Leaked Password Protection Disabled**. Habilitar a proteção contra senhas comprometidas no painel Auth antes da produção, validar o mínimo de 8 caracteres solicitado para o SwapStay e testar cadastro/alteração de senha. O cliente não substitui essa configuração do servidor.
 
-## Critério de liberação
+## 8. Critério de liberação
 
 Não marcar como “pronto para produção” até os testes acima passarem em ambiente de preview com duas contas reais de teste e os estados do banco serem verificados após cada ação. Não executar deploy/merge automático como parte desta auditoria.
