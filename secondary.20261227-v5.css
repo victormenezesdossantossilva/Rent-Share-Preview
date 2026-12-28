@@ -228,7 +228,7 @@
 
 /* Visualizador de publicação inspirado no Instagram: foto em destaque e detalhes ao lado. */
 #modalroot .post-detail-modal{width:min(1080px,calc(100vw - 32px))!important;height:min(760px,calc(100dvh - 32px))!important;max-height:calc(100dvh - 32px)!important;padding:0!important;overflow:hidden!important;border-radius:14px!important;background:#fff!important}
-#modalroot .post-detail-modal .modal-head{padding:14px 18px!important;margin:0!important;border-bottom:1px solid #eee!important}
+#modalroot .post-detail-modal .modalhead{padding:14px 18px!important;margin:0!important;border-bottom:1px solid #eee!important}
 #modalroot .post-detail-modal .post-detail-layout{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(310px,.85fr)!important;gap:0!important;width:100%!important;height:calc(100% - 52px)!important;max-height:none!important;overflow:hidden!important;padding:0!important;margin:0!important;background:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important}
 #modalroot .post-detail-visual{display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:0!important;background:#101010!important;overflow:hidden!important}
 #modalroot .post-detail-visual .post-carousel{position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;height:100%!important;max-height:none!important;background:#101010!important;overflow:hidden!important}
@@ -246,7 +246,7 @@
 #modalroot .post-detail-comments .comment-expanded small{color:#8a8a8a!important}
 @media(max-width:700px){
  #modalroot .post-detail-modal{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:100dvh!important;margin:0!important;border-radius:0!important;overflow:auto!important}
- #modalroot .post-detail-modal .modal-head{position:sticky!important;top:0!important;z-index:5!important;background:#fff!important}
+ #modalroot .post-detail-modal .modalhead{position:sticky!important;top:0!important;z-index:5!important;background:#fff!important}
  #modalroot .post-detail-modal .post-detail-layout{display:flex!important;flex-direction:column!important;width:100%!important;height:auto!important;min-height:calc(100dvh - 52px)!important;overflow:visible!important}
  #modalroot .post-detail-visual{flex:0 0 auto!important;width:100%!important;height:min(72vw,62dvh)!important;min-height:280px!important;max-height:62dvh!important}
  #modalroot .post-detail-visual .post-carousel{height:100%!important}
@@ -254,3 +254,5 @@
  #modalroot .post-detail-sidebar{overflow:visible!important;min-height:260px!important}
  #modalroot .post-detail-sidebar .post-detail-comments{max-height:38dvh!important;overflow:auto!important}
 }
+
+#modalroot .post-detail-modal>div[style*="height:1px"]{display:none!important}
