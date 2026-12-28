@@ -532,7 +532,7 @@ test('loads secondary screen styles only after leaving the homepage', async ({ p
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
   expect(styleRequests).toHaveLength(0);
-  const stylesheetResponse = page.waitForResponse(response => response.url().endsWith('/secondary.20261227-v5.css') && response.status() === 200);
+  const stylesheetResponse = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/secondary.20261227-v5.css') && response.status() === 200);
   await page.locator('[data-page="clubs"]:visible').first().click();
   await stylesheetResponse;
   await expect(page.locator('.clubs-directory-page')).toBeVisible({ timeout: 20000 });
