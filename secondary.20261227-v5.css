@@ -157,3 +157,24 @@
 #swapstayNoticePopover .swapstay-notice-row{min-width:0;overflow:hidden!important}
 #swapstayNoticePopover .swapstay-notice-avatar{box-sizing:border-box!important;flex:0 0 32px!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;max-width:32px!important;max-height:32px!important;overflow:hidden!important;border-radius:50%!important}
 #swapstayNoticePopover .swapstay-notice-avatar img{box-sizing:border-box!important;display:block!important;flex:0 0 32px!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;max-width:32px!important;max-height:32px!important;object-fit:cover!important;object-position:center!important;border-radius:50%!important}
+
+
+/* Perfil público no padrão Instagram: capa independente e identidade abaixo dela */
+.public-profile-hero{position:relative!important;overflow:visible!important}
+.public-profile-cover{position:relative!important;display:block!important;height:180px!important;min-height:180px!important;overflow:hidden!important;border-radius:20px 20px 0 0!important}
+.public-profile-identity{position:relative!important;display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:14px!important;margin:0!important;padding:68px 26px 0!important;min-height:0!important}
+.public-profile-identity>.public-profile-avatar{position:absolute!important;top:-58px!important;left:26px!important;z-index:3!important;width:116px!important;height:116px!important;min-width:116px!important;max-width:116px!important;flex:0 0 116px!important;margin:0!important;border:5px solid #fff!important;object-fit:cover!important}
+.public-profile-identity>.public-profile-maininfo{position:relative!important;z-index:1!important;display:block!important;flex:1 1 280px!important;min-width:0!important;margin:0 0 0 132px!important;padding:0!important}
+.public-profile-identity>.public-profile-maininfo h1{position:static!important;margin:2px 0 4px!important;line-height:1.2!important;overflow-wrap:anywhere!important;word-break:normal!important}
+.public-profile-identity>.public-profile-actions{position:relative!important;display:flex!important;align-items:center!important;gap:9px!important;flex:0 1 auto!important;margin:0 0 0 auto!important;padding:0!important}
+.public-profile-bio{padding-top:16px!important}
+@media(max-width:700px){
+ .public-profile-cover{height:132px!important;min-height:132px!important;border-radius:16px 16px 0 0!important}
+ .public-profile-identity{gap:10px!important;padding:54px 16px 0!important;align-items:flex-start!important}
+ .public-profile-identity>.public-profile-avatar{top:-44px!important;left:16px!important;width:88px!important;height:88px!important;min-width:88px!important;max-width:88px!important;flex:0 0 88px!important;border-width:4px!important}
+ .public-profile-identity>.public-profile-maininfo{flex:1 1 calc(100% - 108px)!important;min-width:0!important;margin:0 0 0 102px!important;padding:0!important}
+ .public-profile-identity>.public-profile-maininfo h1{font-size:21px!important;line-height:1.2!important}
+ .public-profile-identity>.public-profile-actions{display:flex!important;flex:1 1 100%!important;width:100%!important;margin:12px 0 0!important;padding:0!important}
+ .public-profile-identity>.public-profile-actions .btn{flex:1 1 0!important;min-width:0!important;white-space:normal!important;justify-content:center!important}
+ .public-profile-bio{padding:14px 17px 8px!important}
+}
