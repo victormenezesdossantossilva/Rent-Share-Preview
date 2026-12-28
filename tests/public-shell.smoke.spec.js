@@ -589,16 +589,16 @@ test('optimized resort thumbnails retain a working original-image fallback', asy
     const url = 'https://dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/dom-pedro-laguna.jpg?w=900&h=500&s=1';
     return { src: window.resortResponsiveImageUrl(url), attrs: window.resortResponsiveImageAttrs(url) };
   });
-  expect(tripAdvisor.src).toContain('output=avif');
-  expect(tripAdvisor.attrs).toContain('output=avif');
+  expect(tripAdvisor.src).toContain('output=webp');
+  expect(tripAdvisor.attrs).toContain('output=webp');
   expect(tripAdvisor.attrs).toContain('220w');
   expect(tripAdvisor.attrs).toContain('360w');
   try {
-    const probe = await page.request.get('https://wsrv.nl/?url=dynamic-media-cdn.tripadvisor.com%2Fmedia%2Fphoto-o%2F23%2F38%2F8a%2Fbe%2Fdom-pedro-laguna.jpg&w=360&h=260&fit=cover&output=avif&q=45', { timeout: 15000 });
+    const probe = await page.request.get('https://wsrv.nl/?url=dynamic-media-cdn.tripadvisor.com%2Fmedia%2Fphoto-o%2F23%2F38%2F8a%2Fbe%2Fdom-pedro-laguna.jpg&w=360&h=260&fit=cover&output=webp&q=45', { timeout: 15000 });
     const body = await probe.body();
-    console.log('SWAPSTAY_AVIF_PROXY_PROBE', JSON.stringify({ status: probe.status(), contentType: probe.headers()['content-type'], bytes: body.length }));
+    console.log('SWAPSTAY_WEBP_PROXY_PROBE', JSON.stringify({ status: probe.status(), contentType: probe.headers()['content-type'], bytes: body.length }));
   } catch (error) {
-    console.log('SWAPSTAY_AVIF_PROXY_PROBE', JSON.stringify({ error: String(error).slice(0, 180) }));
+    console.log('SWAPSTAY_WEBP_PROXY_PROBE', JSON.stringify({ error: String(error).slice(0, 180) }));
   }
 });
 
