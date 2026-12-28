@@ -1734,8 +1734,11 @@ async function verification(){
 async function openSwapstayNoticePopover(){
  if(!user){openAuth('Entre na sua conta para acompanhar suas notificações.');return}
  if(swapstayNoticePopoverOpen){closeSwapstayNoticePopover();return}
- closeSwapstayNoticePopover();swapstayNoticePopoverOpen=true;
- const panel=document.createElement('section');panel.id='swapstayNoticePopover';panel.className='swapstay-notice-popover';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Notificações recentes');
+ closeSwapstayNoticePopover();
+ document.getElementById('swapstayNoticePopover')?.remove();
+ swapstayNoticePopoverOpen=true;
+ document.querySelector('header [data-page="notifications"]')?.setAttribute('aria-expanded','true');
+ const panel=document.createElement('section');panel.id='swapstayNoticePopover';panel.className='swapstay-notice-popover';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Notificações recentes');panel.setAttribute('aria-modal','false');
  panel.innerHTML='<div class="swapstay-notice-head"><div><b>Notificações</b><small>O que está acontecendo na sua viagem</small></div><button type="button" class="swapstay-notice-close" aria-label="Fechar">×</button></div><div class="swapstay-notice-body"><div class="swapstay-notice-loading">Carregando novidades…</div></div><div class="swapstay-notice-foot"><button type="button" class="swapstay-notice-all">Ver todas as notificações</button></div>';
  document.body.appendChild(panel);
  panel.querySelector('.swapstay-notice-close').addEventListener('click',closeSwapstayNoticePopover);
