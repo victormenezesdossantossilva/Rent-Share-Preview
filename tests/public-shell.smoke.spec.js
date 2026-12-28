@@ -527,12 +527,12 @@ test('loads Luma panel styles only when the assistant is opened', async ({ page 
 test('loads secondary screen styles only after leaving the homepage', async ({ page }) => {
   const styleRequests = [];
   page.on('request', request => {
-    if (request.url().endsWith('/secondary.20261227-v3.css')) styleRequests.push(request.url());
+    if (request.url().endsWith('/secondary.20261227-v4.css')) styleRequests.push(request.url());
   });
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
   expect(styleRequests).toHaveLength(0);
-  const stylesheetResponse = page.waitForResponse(response => response.url().endsWith('/secondary.20261227-v3.css') && response.status() === 200);
+  const stylesheetResponse = page.waitForResponse(response => response.url().endsWith('/secondary.20261227-v4.css') && response.status() === 200);
   await page.locator('[data-page="clubs"]:visible').first().click();
   await stylesheetResponse;
   await expect(page.locator('.clubs-directory-page')).toBeVisible({ timeout: 20000 });
