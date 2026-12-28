@@ -170,20 +170,44 @@
 })();
 </script><script src="/app.js" defer></script><script>
 (function(){
- const intro=document.getElementById('brandIntro');
- if(!intro)return;
- let closed=false;
- const close=()=>{
-  if(closed)return;
-  closed=true;
-  intro.classList.add('is-leaving');
-  window.setTimeout(()=>{intro.remove();document.getElementById('app')?.classList.remove('hidden')},280);
+ const intro=document.getElementById('brandIntro');if(!intro)return;
+ let closed=false,chimePlayed=false,audioContext=null,closeTimer=null;
+ const close=()=>{if(closed)return;closed=true;intro.classList.add('is-leaving');window.setTimeout(()=>{intro.remove();document.getElementById('app')?.classList.remove('hidden')},280)};
+ const scheduleChime=()=>{
+  if(chimePlayed||closed||!audioContext||audioContext.state!=='running')return;
+  chimePlayed=true;clearTimeout(closeTimer);closeTimer=window.setTimeout(close,5700);
+  const now=audioContext.currentTime,duration=2.35;
+  const buffer=audioContext.createBuffer(1,Math.ceil(audioContext.sampleRate*duration),audioContext.sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(.72+Math.random()*.28);
+  const wind=audioContext.createBufferSource();wind.buffer=buffer;
+  const lowCut=audioContext.createBiquadFilter();lowCut.type='highpass';lowCut.frequency.value=95;lowCut.Q.value=.55;
+  const air=audioContext.createBiquadFilter();air.type='lowpass';air.frequency.setValueAtTime(300,now);air.frequency.exponentialRampToValueAtTime(1650,now+1.35);air.frequency.exponentialRampToValueAtTime(850,now+duration);air.Q.value=.65;
+  const swell=audioContext.createGain();swell.gain.setValueAtTime(.0001,now);swell.gain.exponentialRampToValueAtTime(.78,now+.85);swell.gain.setValueAtTime(.78,now+1.25);swell.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  wind.connect(lowCut);lowCut.connect(air);air.connect(swell);swell.connect(audioContext.destination);wind.start(now);wind.stop(now+duration);
+  const hiss=audioContext.createBufferSource();hiss.buffer=buffer;
+  const hissFilter=audioContext.createBiquadFilter();hissFilter.type='bandpass';hissFilter.frequency.setValueAtTime(560,now);hissFilter.frequency.exponentialRampToValueAtTime(1450,now+1.45);hissFilter.frequency.exponentialRampToValueAtTime(900,now+duration);hissFilter.Q.value=.42;
+  const hissGain=audioContext.createGain();hissGain.gain.setValueAtTime(.0001,now);hissGain.gain.exponentialRampToValueAtTime(.2,now+.95);hissGain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  hiss.connect(hissFilter);hissFilter.connect(hissGain);hissGain.connect(audioContext.destination);hiss.start(now);hiss.stop(now+duration);
+  const chimeAt=now+2.55,master=audioContext.createGain();master.gain.setValueAtTime(.0001,chimeAt);master.gain.exponentialRampToValueAtTime(.46,chimeAt+.07);master.gain.setValueAtTime(.46,chimeAt+.85);master.gain.exponentialRampToValueAtTime(.0001,chimeAt+1.65);
+  const filter=audioContext.createBiquadFilter();filter.type='lowpass';filter.frequency.value=3000;filter.Q.value=.5;
+  const delay=audioContext.createDelay(.5);delay.delayTime.value=.18;const echo=audioContext.createGain();echo.gain.value=.18;
+  master.connect(filter);filter.connect(audioContext.destination);filter.connect(delay);delay.connect(echo);echo.connect(audioContext.destination);
+  [[659.25,0],[523.25,.38]].forEach(([frequency,offset])=>{[1,2,3].forEach((harmonic,index)=>{const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type=index===0?'sine':'triangle';osc.frequency.setValueAtTime(frequency*harmonic,chimeAt+offset);gain.gain.setValueAtTime(.0001,chimeAt+offset);gain.gain.exponentialRampToValueAtTime(index===0?.88:.14,chimeAt+offset+.03);gain.gain.exponentialRampToValueAtTime(.0001,chimeAt+offset+.72);osc.connect(gain);gain.connect(master);osc.start(chimeAt+offset);osc.stop(chimeAt+offset+.76);});});
  };
- const enter=document.getElementById('enterBrandIntro');
- if(enter)enter.addEventListener('click',close,{once:true});
- intro.addEventListener('click',close,{once:true});
- // A apresentação é breve e nunca bloqueia a entrada na plataforma.
- window.setTimeout(close,1250);
+ const tryPlay=()=>{
+  if(chimePlayed||closed)return;
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;
+  try{
+   audioContext=audioContext||new AudioCtx();
+   if(audioContext.state==='running'){scheduleChime();return}
+   const resumed=audioContext.resume();
+   if(resumed&&typeof resumed.then==='function')resumed.then(scheduleChime).catch(()=>{});
+   else scheduleChime();
+  }catch(e){/* O navegador pode exigir outra interação para liberar o áudio. */}
+ };
+ window.addEventListener('load',()=>{window.setTimeout(tryPlay,500);window.setTimeout(()=>{if(!chimePlayed)close()},9000)},{once:true});
+ ['pointerdown','keydown','touchstart'].forEach(type=>window.addEventListener(type,tryPlay,{once:true,capture:true,passive:true}));
+ document.getElementById('enterBrandIntro')?.addEventListener('click',tryPlay,{once:true});
 })();</script>
 
 
