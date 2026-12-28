@@ -370,29 +370,53 @@ async function loadCustomGroupSearch(term=''){
 
 function createCustomGroupModal(){
  if(!user){openAuth('Entre ou crie sua conta para criar seu próprio grupo.');return}
- modal('Criar grupo no SwapStay','<form id="ssCustomGroupForm" class="ss-custom-group-form"><label class="label" for="ssGroupName">Nome do grupo</label><input class="input" id="ssGroupName" name="name" maxlength="60" minlength="3" required placeholder="Ex.: Viajantes do Nordeste"><label class="label" for="ssGroupDescription">Sobre o grupo</label><textarea class="input" id="ssGroupDescription" name="description" maxlength="500" rows="3" placeholder="Conte o que as pessoas vão compartilhar por aqui."></textarea><div class="formgrid"><div><label class="label" for="ssGroupEmoji">Ícone</label><select class="input" id="ssGroupEmoji" name="emoji"><option>✈️</option><option>🏖️</option><option>🏔️</option><option>🌴</option><option>👨‍👩‍👧‍👦</option><option>🍽️</option><option>🎒</option><option>🌎</option><option>🏨</option></select></div><div><label class="label" for="ssGroupVisibility">Privacidade</label><select class="input" id="ssGroupVisibility" name="visibility"><option value="public">Público</option><option value="private">Privado · somente convidados</option></select></div></div><label class="label" for="ssGroupJoinPolicy">Como as pessoas entram?</label><select class="input" id="ssGroupJoinPolicy" name="join_policy"><option value="open">Entrada livre</option><option value="approval">Precisa da minha aprovação</option></select><p class="ss-form-hint">Em grupos privados, somente você e as pessoas convidadas poderão encontrar e acessar o conteúdo.</p><div class="ss-custom-group-form-actions"><button type="button" class="btn light ss-soft-action" data-close>Cancelar</button><button type="submit" class="btn blue ss-soft-action" id="ssCreateGroupSubmit">Criar grupo</button></div></form>');
- const form=$('modalroot').querySelector('#ssCustomGroupForm');
+ modal('Criar grupo no SwapStay','<form id="ssCustomGroupForm" class="ss-custom-group-form" novalidate><label class="label" for="ssGroupName">Nome do grupo</label><input class="input" id="ssGroupName" name="name" maxlength="60" minlength="3" required placeholder="Ex.: Viajantes do Nordeste"><label class="label" for="ssGroupDescription">Sobre o grupo</label><textarea class="input" id="ssGroupDescription" name="description" maxlength="500" rows="3" placeholder="Conte o que as pessoas vão compartilhar por aqui."></textarea><div class="formgrid"><div><label class="label" for="ssGroupEmoji">Ícone</label><select class="input" id="ssGroupEmoji" name="emoji"><option value="✈️">✈️</option><option value="🏖️">🏖️</option><option value="🏔️">🏔️</option><option value="🌴">🌴</option><option value="👨‍👩‍👧‍👦">👨‍👩‍👧‍👦</option><option value="🍽️">🍽️</option><option value="🎒">🎒</option><option value="🌎">🌎</option><option value="🏨">🏨</option></select></div><div><label class="label" for="ssGroupVisibility">Privacidade</label><select class="input" id="ssGroupVisibility" name="visibility"><option value="public">Público</option><option value="private">Privado · somente convidados</option></select></div></div><label class="label" for="ssGroupJoinPolicy">Como as pessoas entram?</label><select class="input" id="ssGroupJoinPolicy" name="join_policy"><option value="open">Entrada livre</option><option value="approval">Precisa da minha aprovação</option></select><p class="ss-form-hint">Em grupos privados, somente você e as pessoas convidadas poderão encontrar e acessar o conteúdo.</p><p id="ssGroupCreateFeedback" class="ss-group-create-feedback" role="status" aria-live="polite"></p><div class="ss-custom-group-form-actions"><button type="button" class="btn light ss-soft-action" data-close>Cancelar</button><button type="submit" class="btn blue ss-soft-action" id="ssCreateGroupSubmit">Criar grupo</button></div></form>');
+ const root=$('modalroot'),form=root.querySelector('#ssCustomGroupForm');
+ root.querySelector('.modalback')?.classList.add('ss-custom-group-modal-backdrop');
+ root.querySelector('.modal')?.classList.add('ss-custom-group-modal');
+ if(!form)return;
+ const button=form.querySelector('#ssCreateGroupSubmit'),feedback=form.querySelector('#ssGroupCreateFeedback');
+ let submitting=false;
+ const showError=message=>{if(feedback){feedback.textContent=message;feedback.classList.add('visible')}else toast(message)};
  form.addEventListener('submit',async event=>{
-  event.preventDefault();const button=form.querySelector('[type=submit]');if(button.disabled)return;
+  event.preventDefault();event.stopPropagation();
+  if(submitting)return;
   const data=new FormData(form),name=String(data.get('name')||'').trim(),description=String(data.get('description')||'').trim();
-  if(name.length<3){toast('Use pelo menos 3 caracteres no nome do grupo.');return}
-  button.disabled=true;button.textContent='Criando…';
-  let createdId=null;
+  if(name.length<3){showError('Digite um nome com pelo menos 3 caracteres.');form.querySelector('#ssGroupName')?.focus();return}
+  submitting=true;button.disabled=true;button.textContent='Criando grupo…';button.setAttribute('aria-busy','true');
   try{
-   const created=await sb.rpc('create_swapstay_custom_group',{p_name:name,p_description:description,p_emoji:String(data.get('emoji')||'✈️'),p_visibility:String(data.get('visibility')||'public'),p_join_policy:String(data.get('join_policy')||'open')});
-   if(created.error)throw created.error;
-   createdId=created.data;
-   if(!createdId)throw new Error('O banco não confirmou a criação do grupo. Tente novamente.');
-   closeModal();toast('Seu grupo foi criado. Agora convide seus viajantes!');
-   try{await openCustomGroupRoom(createdId)}catch(roomError){console.warn('Grupo criado, mas não foi possível abrir a sala:',roomError);toast('Grupo criado! Atualize a lista para acessá-lo.')}
-   loadCustomGroupSearch(String(searchText||'').trim()).catch(refreshError=>console.warn('Não foi possível atualizar a lista de grupos:',refreshError));
+   let sessionResult=await sb.auth.getSession();
+   if(sessionResult.error)throw new Error('Não foi possível validar sua sessão. Tente novamente.');
+   let session=sessionResult.data.session;
+   if(!session?.access_token){
+    const refreshed=await sb.auth.refreshSession();
+    if(refreshed.error||!refreshed.data.session?.access_token)throw new Error('Sua sessão expirou. Entre novamente para criar o grupo.');
+    session=refreshed.data.session;
+   }
+   if(session.user?.id&&user?.id&&session.user.id!==user.id)throw new Error('Sua sessão mudou. Atualize a página e tente novamente.');
+   const payload={p_name:name,p_description:description,p_emoji:String(data.get('emoji')||'✈️'),p_visibility:String(data.get('visibility')||'public'),p_join_policy:String(data.get('join_policy')||'open')};
+   const created=await sb.rpc('create_swapstay_custom_group',payload);
+   if(created.error){
+    console.error('[SwapStay] create_swapstay_custom_group failed',created.error);
+    const detail=created.error.message||created.error.details||created.error.hint||'Erro não identificado';
+    throw new Error('Não foi possível criar o grupo: '+detail);
+   }
+   const createdId=typeof created.data==='string'?created.data:created.data?.id;
+   if(!createdId)throw new Error('O banco não retornou o identificador do grupo. Nenhum grupo foi confirmado.');
+   const verify=await sb.from('swapstay_custom_groups').select('id,creator_id').eq('id',createdId).maybeSingle();
+   if(verify.error)throw new Error('O grupo foi enviado, mas não consegui confirmar sua gravação: '+(verify.error.message||'falha de leitura'));
+   if(!verify.data||verify.data.creator_id!==session.user.id)throw new Error('O banco não confirmou o grupo na sua conta. Atualize a lista antes de tentar novamente.');
+   closeModal();
+   toast('Grupo criado com sucesso! Abrindo sua comunidade…');
+   await loadCustomGroupSearch(String(searchText||'').trim()).catch(error=>console.warn('[SwapStay] refresh groups failed',error));
+   try{await openCustomGroupRoom(createdId)}catch(roomError){console.error('[SwapStay] group created but room failed to open',roomError);toast('Seu grupo foi criado e salvo. Ele já está na lista; tente abri-lo novamente.')}
   }catch(error){
-   if(createdId){const rollback=await sb.from('swapstay_custom_groups').delete().eq('id',createdId);if(rollback.error)console.error('Falha ao desfazer grupo sem proprietário:',rollback.error)}
-   button.disabled=false;button.textContent='Criar grupo';err(error);
+   console.error('[SwapStay] group creation flow failed',error);
+   showError(error?.message||'Falha ao criar grupo. Tente novamente.');
+   submitting=false;button.disabled=false;button.textContent='Criar grupo';button.removeAttribute('aria-busy');
   }
  });
 }
-
 async function joinCustomGroup(groupId){
  if(!user){openAuth('Entre para participar deste grupo.');return}
  const groupResult=await sb.from('swapstay_custom_groups').select('id,visibility,join_policy').eq('id',groupId).maybeSingle();
