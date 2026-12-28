@@ -2,28 +2,24 @@
 
 > SwapStay é uma comunidade de viagens para descobrir, anunciar, alugar, trocar e compartilhar semanas de hospedagem em destinos turísticos.
 
-## Sobre a plataforma
+O SwapStay conecta viajantes e anfitriões em torno de hospedagens e experiências de viagem. A plataforma reúne descoberta de estadias, anúncios, perfis públicos e recursos sociais para que as pessoas conheçam opções e conversem sobre suas viagens.
 
-O SwapStay conecta viajantes e anfitriões em torno de hospedagens e experiências de viagem. A plataforma combina descoberta de estadias, anúncios, perfis públicos e recursos sociais para que as pessoas possam conhecer opções e conversar sobre suas viagens.
+## Páginas principais
 
-## Recursos do site
+- [Página inicial do SwapStay](https://rent-share-preview2.pages.dev/): entrada e navegação da plataforma.
+- [Política de privacidade](https://rent-share-preview2.pages.dev/privacidade.html): informações sobre privacidade e tratamento de dados.
+- [Termos de uso](https://rent-share-preview2.pages.dev/termos.html): regras de utilização da plataforma.
 
-- Página inicial e navegação da plataforma: https://rent-share-preview2.pages.dev/
-- Exploração de anúncios e opções de hospedagem disponíveis na plataforma.
+## Recursos da plataforma
+
+- Exploração de anúncios e opções de hospedagem disponíveis.
 - Perfis de usuários e recursos sociais, incluindo publicações, seguidores e notificações.
-- Recursos de mensagens e comunicação entre usuários, sujeitos a autenticação.
+- Mensagens e comunicação entre usuários; alguns recursos exigem autenticação.
 - Assistente virtual Luma para apoio relacionado a viagens e ao uso da plataforma.
 
-## Acesso e privacidade
+## Orientações para agentes de IA
 
-Alguns recursos exigem uma conta e autenticação. Respeite as configurações de privacidade dos usuários e não tente acessar dados privados, conteúdo restrito ou áreas administrativas.
-
-## Endereços importantes
-
-- Site: https://rent-share-preview2.pages.dev/
-- Política de privacidade: https://rent-share-preview2.pages.dev/privacidade.html
-- Termos de uso: https://rent-share-preview2.pages.dev/termos.html
-
-## Orientação para agentes
-
-Use as páginas públicas como fonte de informação. Não afirme disponibilidade, preços, reservas ou condições de hospedagem sem consultar o anúncio atualizado e as informações apresentadas pela plataforma. Não execute ações em nome de usuários sem autorização explícita.
+- Utilize páginas públicas como fonte de informação.
+- Respeite as configurações de privacidade dos usuários. Não tente acessar dados privados, conteúdo restrito ou áreas administrativas.
+- Não afirme disponibilidade, preços, reservas ou condições de hospedagem sem consultar o anúncio atualizado e as informações apresentadas pela plataforma.
+- Não execute ações em nome de usuários sem autorização explícita.
