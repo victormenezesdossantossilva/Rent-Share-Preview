@@ -920,3 +920,23 @@ test('post composer preview uses the same media state exposed by the app', async
   expect(preview.previewImage).toBe(true);
   expect(preview.previewCounter).toBe('1 / 1');
 });
+
+test('explore falls back to the destination catalog when no member offers match', async ({ page }) => {
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await enterPublicApp(page);
+  await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(1200);
+  await page.evaluate(async () => {
+    window.user = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'fallback-smoke@example.com' };
+    window.profile = { id: window.user.id, full_name: 'Viajante de Teste', username: 'viajante_teste' };
+    window.searchText = 'Aquiraz';
+    window.filterType = 'Todos';
+    const screens = await window.__swapstayEnsureSecondaryScreens();
+    await screens.explore();
+  });
+  await expect(page.locator('.explore-catalog-fallback')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.explore-catalog-fallback')).toContainText('Ainda não temos trocas diretas de usuários para Aquiraz.');
+  await expect(page.locator('.explore-catalog-fallback')).toContainText('Acqua Beach Park Resort');
+  await expect(page.locator('.explore-catalog-fallback')).toContainText('Wellness Beach Park Resort');
+  await expect(page.locator('.explore-catalog-fallback .resort-card')).toHaveCount(0);
+});
