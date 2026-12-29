@@ -1,5 +1,3 @@
--- Review only. Additive, no changes to existing policies, roles or JWT checks.
-BEGIN;
 CREATE TABLE public.push_receipts (
   attempt_id uuid PRIMARY KEY REFERENCES public.push_delivery_attempts(id) ON DELETE CASCADE,
   received_hash text UNIQUE CHECK(length(received_hash)=64),
@@ -40,4 +38,3 @@ END;
 $fn$;
 REVOKE ALL ON FUNCTION public.consume_push_receipt(text,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.consume_push_receipt(text,text) TO service_role;
-COMMIT;

@@ -28,7 +28,7 @@ if(process.env.BASELINE){
  await db.exec("truncate app_private.user_identity,counters; set test.actor='first'");
  console.log('Baseline collision reproduced');
 }
-await db.exec(readFileSync('supabase/pending/identity.sql','utf8'));
+await db.exec(readFileSync('supabase/migrations/20261229181421_swapstay_identity_resubmission_and_conflicts.sql','utf8'));
 await assert.rejects(call('alpha',false),/cpf_consent_required/);
 await assert.rejects(call('invalid'),/cpf_invalid/);
 assert.equal(await call('alpha'),true);

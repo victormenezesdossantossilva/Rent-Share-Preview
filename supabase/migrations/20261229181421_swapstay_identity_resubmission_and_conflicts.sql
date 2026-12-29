@@ -1,5 +1,3 @@
--- Review only. Existing invoker wrapper, grants, row policies and unique index remain intact.
-BEGIN;
 CREATE OR REPLACE FUNCTION app_private.register_my_cpf_with_consent_impl(p_cpf text, p_consent boolean, p_consent_version text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
 AS $body$
@@ -32,4 +30,3 @@ BEGIN
   RETURN true;
 END;
 $body$;
-COMMIT;

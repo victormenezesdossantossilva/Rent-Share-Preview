@@ -10,7 +10,7 @@ await db.exec(`
  create table push_delivery_events(notification_id uuid,user_id uuid,subscription_id uuid,provider text,event_type text, metadata jsonb);
  insert into push_delivery_attempts(status) values('sent');
 `);
-await db.exec(readFileSync('supabase/pending/receipts.sql','utf8'));
+await db.exec(readFileSync('supabase/migrations/20261229181411_swapstay_scoped_push_receipts.sql','utf8'));
 const context={crypto,TextEncoder,Response,URL,console:{error(){},info(){}},Deno:{env:{get(){}},serve:fn=>handler=fn},createClient:()=>admin};
 let handler,saved,body,subscribed,attempt,preference,provider,count,failedStorage;
 const admin={
