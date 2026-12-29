@@ -720,7 +720,7 @@ async function explore(){
   const directPlaceMatch=destinationQuery.length>=2&&(place.includes(destinationQuery)||destinationTokens.some(token=>place.split(' ').includes(token)));
   return directPlaceMatch||matchesTravelIntent([r.name,r.city,r.state,r.country,r.model,r.description,(r.amenities||[]).join(' '),(r.differentiators||[]).join(' ')].join(' '),intent);
  });
- const catalogFallback=!marketLoadError&&list.length===0&&destinationQuery.length>=2&&catalog.length>0;
+ const catalogFallback=!!user&&!marketLoadError&&list.length===0&&destinationQuery.length>=2&&catalog.length>0;
  const hostList=hostProperties.filter(p=>matchesTravelIntent([p.title,p.property_type,p.city,p.state,p.country,p.address,p.description].join(' '),intent));
  const internationalCount=catalog.filter(r=>!['Brasil','BR','Brazil'].includes(r.country)).length;
  const total=activeMarket.length;
