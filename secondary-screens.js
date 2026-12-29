@@ -1088,7 +1088,11 @@ async function joinClubFromButton(button,memberIds){
  }catch(error){button.disabled=false;button.textContent=oldText;delete button.dataset.busy;err(error)}
 }
 
-async function clubsDirectoryPage(){
+async function clubsDirectoryPage(mineOnly=false){
+ if(mineOnly){
+  $('main').innerHTML='<div class="clubs-directory-page"><section class="card ss-mine"><h1>Meus Grupos</h1><div id="ssMyGroups" aria-live="polite">Carregando grupos…</div></section><button type="button" class="btn blue ss-soft-action" data-page="clubs">Explorar o Club</button></div>';
+  return refreshMyGroups();
+ }
  const main=$('main');main.innerHTML='<div class="clubs-directory-page"><header class="clubs-directory-hero"><span>SWAPSTAY CLUBS</span><h1>Encontre sua turma de viagem.</h1><p>Comunidades gratuitas para trocar experiências, tirar dúvidas, descobrir destinos e conhecer pessoas que viajam como você.</p><div class="clubs-hero-actions"><button type="button" class="btn light ss-soft-action" data-social-search>Buscar viajantes e grupos</button><button type="button" class="btn blue ss-soft-action" data-create-custom-group>＋ Criar meu grupo</button></div></header><section class="clubs-network-section" id="clubsNetworkDirectory"><h2>Clubes de férias e redes de intercâmbio</h2><p>Conheça programas e redes que podem ampliar suas possibilidades de hospedagem.</p><div class="clubs-network-loading">Carregando programas e resorts associados…</div></section></div>';
  const safe=async(promise,label)=>{try{const r=await promise;if(r.error){console.warn('Clubs: '+label,r.error);return []}return r.data||[]}catch(error){console.warn('Clubs: '+label,error);return []}};
  const [clubs,categories,links,members,stats]=await Promise.all([
