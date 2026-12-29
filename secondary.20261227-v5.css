@@ -737,8 +737,8 @@ body:has(#modalroot .story-viewer){overflow:hidden}
 #main #socialposts .feedhead{margin-bottom:12px!important;gap:10px}
 #main #socialposts .feedhead .who{min-width:0}
 #main #socialposts .who :is(.ss-post-author,.muted){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#main #socialposts .post-carousel{border-radius:0!important;background:#081426!important;margin:0!important;touch-action:pan-y pinch-zoom}
-#main #socialposts .post-media{width:100%!important;margin:0!important;max-height:min(74svh,680px)!important;object-fit:contain!important;border-radius:0!important;background:#081426!important}
+#main #socialposts .post-carousel{grid-template-columns:minmax(0,1fr);width:100%;aspect-ratio:1;max-height:min(74svh,680px);grid-template-rows:minmax(0,1fr);border-radius:0!important;background:#081426!important;margin:0!important;touch-action:pan-y pinch-zoom}
+#main #socialposts .post-media{height:100%!important;width:100%!important;margin:0!important;max-height:min(74svh,680px)!important;object-fit:contain!important;border-radius:0!important;background:#081426!important}
 #main #socialposts .ss-no-media{display:grid;color:#fff;place-items:center;font-size:14px}
 #main #socialposts .post-actions{display:flex!important;flex-wrap:nowrap!important;border:0!important;gap:1px!important;padding:4px 8px!important;margin:0!important}
 #main #socialposts .post-actions button{display:inline-flex!important;align-items:center;justify-content:center;gap:5px;background:transparent!important;min-width:38px;min-height:44px;padding:5px 8px!important;font-size:13px!important;font-weight:650;color:#122b4b!important}
@@ -757,6 +757,8 @@ body:has(#modalroot .story-viewer){overflow:hidden}
  #main .ss-social-feed .social-top-actions [data-page=chat],#main .ss-social-feed .social-top-actions [data-page=notifications]{display:none!important}
  #main .ss-social-feed .stories-panel .row .muted{display:none}
  #main .ss-social-feed .stories-panel:has(.stories-row>.muted:only-child){display:none}
+ #main .ss-social-feed .guest-composer{flex-direction:row!important;gap:6px;font-size:13px}
+ #main .ss-social-feed .guest-composer>div{flex:1;text-align:left}
  #main .ss-social-feed .feed-toolbar{margin-block:8px!important}
  #main #socialposts .post-actions button{padding:4px!important;min-width:34px}
 }
