@@ -144,7 +144,7 @@ async function recordPushEvent(notificationId,userId,subscriptionId,eventType,me
     });
     if (error) console.error("push_event_audit_failed", { code: error.code, event_type: eventType });
   } catch (error) {
-    console.error("push_event_audit_exception", String(error).slice(0, 180));
+    console.error("push_event_audit_exception", "audit_failed");
   }
 }
 
@@ -283,20 +283,21 @@ async function processNotification(notificationId: string, queueMessageId: numbe
         error_message: null,
         updated_at: new Date().toISOString(),
       };
-      const { error: upsertError } = await admin.from("push_delivery_attempts")
-        .upsert(attemptRow, { onConflict: "notification_id,subscription_id" });
+      const { data: attempt, error: upsertError } = await admin.from("push_delivery_attempts")
+        .upsert(attemptRow, { onConflict: "notification_id,subscription_id" }).select("id").single();
       if (upsertError) throw upsertError;
 
       let parsedEndpoint: URL | null = null;
       try { parsedEndpoint = new URL(sub.endpoint); } catch { /* invalid stored endpoint */ }
       if (!parsedEndpoint || !isAllowedPushEndpoint(parsedEndpoint)) {
-        await admin.from("push_subscriptions").delete().eq("id", sub.id);
+        const { error: removalError } = await admin.from("push_subscriptions").delete().eq("id", sub.id).eq("user_id", notification.user_id);
+          if (removalError) throw removalError;
         await admin.from("push_delivery_attempts").update({
           status: "invalid_subscription",
           error_code: "untrusted_push_endpoint",
           error_message: "Push endpoint host is not allowlisted.",
           updated_at: new Date().toISOString(),
-        }).eq("notification_id", notificationId).eq("subscription_id", sub.id);
+        }).eq("id", attempt.id);
         if (sub.device_id) {
           await admin.from("push_device_states").update({
             registration_state: "unregistered",
@@ -304,7 +305,7 @@ async function processNotification(notificationId: string, queueMessageId: numbe
             updated_at: new Date().toISOString(),
           }).eq("user_id", notification.user_id).eq("device_id", sub.device_id);
         }
-        await recordPushEvent(notificationId, notification.user_id, sub.id, "invalid_token", { code: "untrusted_push_endpoint" });
+        await recordPushEvent(notificationId, notification.user_id, null, "invalid_token", { code: "untrusted_push_endpoint" });
         continue;
       }
 
@@ -314,6 +315,7 @@ async function processNotification(notificationId: string, queueMessageId: numbe
           keys: { p256dh: sub.p256dh, auth: sub.auth },
         }, message, { TTL: 60 * 60 * 24 });
         const responseStatus = Number(response?.statusCode || response?.status || 201);
+        if (responseStatus >= 400) throw { statusCode: responseStatus };
         await admin.from("push_delivery_attempts").update({
           status: "sent",
           response_status: responseStatus,
@@ -321,14 +323,15 @@ async function processNotification(notificationId: string, queueMessageId: numbe
           error_code: null,
           error_message: null,
           updated_at: new Date().toISOString(),
-        }).eq("notification_id", notificationId).eq("subscription_id", sub.id);
+        }).eq("id", attempt.id);
         await recordPushEvent(notificationId, notification.user_id, sub.id, "provider_accepted", { http_status: responseStatus });
         accepted++;
       } catch (err: any) {
         const classified = classifyError(err);
-        const safeMessage = classified.message.replaceAll(sub.endpoint, "[endpoint-redacted]");
+        const safeMessage = classified.code;
         if (classified.status === "invalid_subscription") {
-          await admin.from("push_subscriptions").delete().eq("id", sub.id);
+          const { error: removalError } = await admin.from("push_subscriptions").delete().eq("id", sub.id).eq("user_id", notification.user_id);
+          if (removalError) throw removalError;
           if (sub.device_id) {
             await admin.from("push_device_states").update({
               registration_state: "unregistered",
@@ -336,7 +339,7 @@ async function processNotification(notificationId: string, queueMessageId: numbe
               updated_at: new Date().toISOString(),
             }).eq("user_id", notification.user_id).eq("device_id", sub.device_id);
           }
-          await recordPushEvent(notificationId, notification.user_id, sub.id, "invalid_token", { code: classified.code, http_status: classified.http });
+          await recordPushEvent(notificationId, notification.user_id, null, "invalid_token", { code: classified.code, http_status: classified.http });
         }
         const finalStatus = classified.status === "retry" && nextAttempt >= MAX_DEVICE_ATTEMPTS
           ? "permanent_failure"
@@ -349,7 +352,7 @@ async function processNotification(notificationId: string, queueMessageId: numbe
             : classified.code,
           error_message: safeMessage.slice(0, 450),
           updated_at: new Date().toISOString(),
-        }).eq("notification_id", notificationId).eq("subscription_id", sub.id);
+        }).eq("id", attempt.id);
         if (finalStatus === "retry") retryNeeded = true;
       }
     }
@@ -424,7 +427,7 @@ Deno.serve(async (req: Request) => {
         const result = await processNotification(String(notificationId), id);
         results.push({ msg_id: id, ...result });
       } catch (err: any) {
-        const safeError = String(err?.message || err).slice(0, 300);
+        const safeError = "push_processing_failed";
         if (Number(item.read_ct || 1) >= 8) {
           await admin.from("push_delivery_attempts").update({
             status: "permanent_failure",
@@ -458,7 +461,7 @@ Deno.serve(async (req: Request) => {
     }
     return json({ processed: results.length, results });
   } catch (err: any) {
-    console.error("push-dispatch", String(err?.message || err).slice(0, 500));
+    console.error("push-dispatch", "worker_failed");
     return json({ error: "Falha ao processar fila de notificações." }, 500);
   }
 });
