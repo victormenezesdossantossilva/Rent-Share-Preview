@@ -677,9 +677,9 @@ async function explore(){
  let marketLoadError=null;
  const restoreExploreFocus=document.activeElement?.id==='exploresearch';const restoreExploreCursor=restoreExploreFocus?document.activeElement.selectionStart:null;
  if(user){try{await refreshMarket()}catch(error){marketLoadError=error;console.warn('Marketplace temporariamente indisponível:',error)}}
- if(requestSequence!==exploreRequestSequence)return;
+ if(page!=='explore'||requestSequence!==exploreRequestSequence)return;
  const hostResult=await sb.from('host_properties').select('id,owner_id,property_type,title,description,address,city,state,country,latitude,longitude,photo_urls,resort_id').eq('publication_status','published').order('created_at',{ascending:false}).limit(80);
- if(requestSequence!==exploreRequestSequence)return;
+ if(page!=='explore'||requestSequence!==exploreRequestSequence)return;
  const hostLoadError=hostResult.error||null;
  if(hostLoadError)console.warn('Hospedagens da comunidade indisponíveis:',hostLoadError);
  const hostProperties=hostResult.data||[];
