@@ -701,3 +701,23 @@
 @media(max-width:1080px){.ss-social-feed .social-columns{grid-template-columns:minmax(0,680px)!important}.ss-social-feed .social-aside{width:100%;max-width:680px;margin:0 auto}}
 @media(max-width:600px){.ss-social-feed .social-topline{gap:12px!important;align-items:flex-start!important;flex-direction:column}.ss-social-feed .social-topline h1{font-size:27px!important}.ss-social-feed .social-top-actions{width:100%;justify-content:flex-start}.ss-social-feed .ss-feed-create{margin-left:auto;min-height:44px}.ss-social-feed .post-card{padding:12px!important;border-radius:16px!important}.ss-social-feed .stories-panel,.ss-social-feed .composer{padding:13px!important}.ss-social-feed .post-actions{gap:3px!important}.ss-social-feed .post-actions button{font-size:11px!important;padding:6px!important}.ss-social-feed .social-columns{display:block!important}.ss-social-feed .social-aside{margin-top:22px}}
 @media(prefers-reduced-motion:reduce){.ss-social-feed *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Stories — controls, captions and replies each have room in the viewport. */
+body:has(#modalroot .story-viewer){overflow:hidden}
+#modalroot .story-viewer{height:min(860px,100dvh);outline:none;background:#081428}
+#modalroot .story-viewer-head{top:calc(18px + env(safe-area-inset-top));gap:7px;isolation:isolate}
+#modalroot .story-viewer-head::before{content:"";position:absolute;inset:-70px -20px -27px;z-index:-1;pointer-events:none;background:linear-gradient(#020b1ee0,transparent)}
+#modalroot .story-progress{top:calc(9px + env(safe-area-inset-top));z-index:5}
+#modalroot .story-viewer-user{min-width:0;flex:1}
+#modalroot .story-viewer-user>div{min-width:0}
+#modalroot .story-viewer-user b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+#modalroot .story-viewer-head button{flex-shrink:0;display:grid;place-items:center;padding:0!important;width:40px;height:40px;background:#07132680;border-radius:50%;color:#fff}
+#modalroot .story-viewer-head button[hidden]{display:none}
+#modalroot [data-play-story]{font-size:15px}
+#modalroot .story-view-stage{grid-template: minmax(0,1fr) / minmax(0,1fr);overflow:hidden;touch-action:pan-y pinch-zoom}
+#modalroot .story-view-media{min-height:0;object-fit:contain}
+#modalroot .story-view-stage:has(video) .story-hit{bottom:60px}
+#modalroot .story-view-caption{position:static;max-height:16dvh;flex-shrink:0;padding:10px 16px 12px;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+#modalroot .story-unavailable{color:#fff;padding:18px;text-align:center}
+#modalroot .story-viewer button:focus-visible{outline:2px solid white;outline-offset:-3px}
+@media(max-width:500px){#modalroot .story-viewer{border-radius:0;width:100%}}
