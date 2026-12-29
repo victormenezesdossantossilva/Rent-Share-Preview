@@ -544,7 +544,7 @@ test('loads secondary screen styles only after leaving the homepage', async ({ p
 test('loads authentication workflow only when the sign-in form is submitted', async ({ page }) => {
   const authRequests = [];
   page.on('request', request => {
-    if (request.url().endsWith('/auth-screens.20261227.js')) authRequests.push(request.url());
+    if (new URL(request.url()).pathname === '/auth-screens.20261227.js') authRequests.push(request.url());
   });
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
@@ -559,7 +559,7 @@ test('loads authentication workflow only when the sign-in form is submitted', as
   }));
   await page.locator('#authemail').fill('smoke@example.com');
   await page.locator('#authpass').fill('WrongPassword123!');
-  const authModuleResponse = page.waitForResponse(response => response.url().endsWith('/auth-screens.20261227.js') && response.status() === 200);
+  const authModuleResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/auth-screens.20261227.js' && response.status() === 200);
   const authApiResponse = page.waitForResponse(response => response.url().includes('/auth/v1/token?grant_type=password'));
   await page.locator('#authsubmit').click();
   await authModuleResponse;
@@ -978,4 +978,36 @@ test('feed opens with accessible social navigation and combines search with foll
   await page.setViewportSize({width:390,height:844});
   await expect(page.locator('#bottom [data-page="community"]')).toBeVisible();
   await expect(page.locator('#bottom [data-page="profile"]')).toBeVisible();
+});
+
+test('new traveler without CPF can follow back from Notifications', async ({page})=>{
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await enterPublicApp(page);
+  await expect(page.locator('#homeSearchInput')).toBeVisible();
+  await page.evaluate(async()=>{
+    const me='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const actor='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    window.user={id:me};
+    window.profile={id:me,full_name:'Viajante',cpf_registered:false,account_roles:['traveler']};
+    window.writes=[];
+    window.sb.from=table=>{
+      const data=table==='notifications'?[{id:'test',type:'follow',actor_id:actor,user_id:me,created_at:new Date().toISOString()}]:
+        table==='profiles'?[{id:actor,username:'ana',full_name:'Ana'}]:[];
+      const query={select:()=>query,eq:()=>query,order:()=>query,limit:()=>query,in:()=>query,
+        insert:async row=>{if(table==='follows')window.writes.push(row);return {error:null}},
+        then:done=>done({data,error:null})};
+      return query;
+    };
+    window.sb.rpc=async()=>({data:null,error:null});
+    await window.go('notifications');
+  });
+  const follow=page.locator('[data-follow-back]');
+  await expect(follow).toHaveText('Seguir de volta');
+  await follow.click();
+  await expect(follow).toHaveText('Seguindo');
+  expect(await page.evaluate(()=>window.writes)).toEqual([{
+    follower_id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    following_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  }]);
+  await expect(page.locator('#cpfRegistrationForm')).toHaveCount(0);
 });

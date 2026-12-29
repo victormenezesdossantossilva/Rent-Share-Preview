@@ -30,8 +30,7 @@ export async function onboardingPage(){
   const status=m=>{errorBox.textContent=m;errorBox.classList.add('success');};
   const wantsHost=role.value!=='traveler';
   if(b.dataset.busy==='1')return;
-  const canHost=profile?.cpf_registered===true;
-  const propertyReady=wantsHost&&canHost&&['onboardPropertyTitle','onboardAddress','onboardCity'].every(id=>$(id).value.trim());
+  const propertyReady=wantsHost&&['onboardPropertyTitle','onboardAddress','onboardCity'].every(id=>$(id).value.trim());
   const files=[...($('onboardPhotos').files||[])];
   if(files.length>8||files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024)){fail('Envie até 8 imagens JPG, PNG ou WebP de no máximo 8 MB cada.');return;}
   const shouldCreateProperty=propertyReady&&files.length>0;
@@ -46,8 +45,7 @@ export async function onboardingPage(){
    const activeUser=sessionResult.data.session?.user;
    if(!activeUser)throw new Error('Sua sessão expirou. Entre novamente para concluir o cadastro.');
    user=activeUser;
-   const hostActivationPending=wantsHost&&!canHost;
-   const roles=role.value==='both'?(canHost?['traveler','host']:['traveler']):role.value==='host'?(canHost?['host']:['traveler']):['traveler'];
+   const roles=role.value==='both'?['traveler','host']:role.value==='host'?['host']:['traveler'];
    if(shouldCreateProperty){
     const urls=[];
     for(let index=0;index<files.length;index++){
@@ -71,7 +69,7 @@ export async function onboardingPage(){
    }catch(profileReadError){console.warn('Perfil concluído; leitura complementar pendente:',profileReadError);}
    try{await loadBase();}catch(dataError){console.warn('Cadastro concluído; dados complementares serão carregados depois:',dataError);}
    try{await initNotificationRealtime();}catch(notificationError){console.warn('Notificações serão iniciadas depois:',notificationError);}
-   toast(hostActivationPending?'Perfil criado! Para ativar o modo anfitrião, cadastre seu CPF na área de verificação.':shouldCreateProperty?'Cadastro concluído! Sua propriedade foi enviada.':wantsHost?'Perfil de anfitrião criado. Você pode cadastrar a propriedade depois.':'Cadastro concluído! Bem-vindo ao SwapStay.');
+   toast(shouldCreateProperty?'Cadastro concluído! Sua propriedade foi enviada.':wantsHost?'Perfil de anfitrião criado. Você pode cadastrar a propriedade depois.':'Cadastro concluído! Bem-vindo ao SwapStay.');
    status('Cadastro concluído! Abrindo a página inicial…');
    try{await go('home');}catch(navError){console.error('Falha na navegação pós-cadastro:',navError);page='home';$('main').innerHTML='<section class="card"><h2>Cadastro concluído!</h2><p>Seu perfil foi salvo. Clique abaixo para entrar no SwapStay.</p><button class="btn blue" id="onboardingGoHome" type="button">Ir para a página inicial</button></section>';$('onboardingGoHome')?.addEventListener('click',()=>go('home'));}
   }catch(error){

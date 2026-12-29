@@ -209,7 +209,7 @@
  document.addEventListener('focusin',event=>{
   if(requested||!event.target?.matches?.(selectors))return;
   requested=true;
-  const script=document.createElement('script');script.src='/world-geocoder.20261227.js?v=781b062c';script.async=true;
+  const script=document.createElement('script');script.src='/world-geocoder.20261227.js?v=flows2';script.async=true;
   script.onerror=()=>{requested=false;script.remove()};document.head.appendChild(script);
  },true);
 })();

@@ -1576,9 +1576,14 @@ function reviewModal(listingId,reviewedUserId,reviewType){
  });
 }
 
+let tripsVersion=0;
 async function trips(){
- watchTripsRealtime();
+ if(!user?.id){openAuth();return}
+ const viewer=user.id,version=++tripsVersion;
+ try{watchTripsRealtime()}catch{stopTripsRealtime()}
+ try{
  const [br,er]=await Promise.all([sb.from('rental_bookings').select('id,listing_id,renter_id,amount,status,completed_at,created_at,start_date,end_date,listings(title,listing_type,owner_id)').order('created_at',{ascending:false}),sb.from('exchange_requests').select('id,listing_id,requester_id,offered_week_id,message,status,completed_at,created_at,listings(title,owner_id)').order('created_at',{ascending:false})]);
+ if(version!==tripsVersion||user?.id!==viewer||page!=='trips')return;
  if(br.error)throw br.error;if(er.error)throw er.error;bookings=br.data||[];exchanges=er.data||[];
  const pending=bookings.filter(x=>x.status==='pending').length+exchanges.filter(x=>x.status==='pending').length;
  const exchangeCards=exchanges.map(x=>{
@@ -1587,7 +1592,7 @@ async function trips(){
   const offered=outgoing&&x.offered_week_id?weeks.find(w=>w.id===x.offered_week_id):null;
   const statusLabel=x.completed_at?'Concluída':(({pending:'Aguardando resposta',accepted:'Aceita',rejected:'Recusada',cancelled:'Cancelada',completed:'Concluída'})[x.status]||x.status);
   const statusClass=x.status==='accepted'||x.status==='completed'?'positive':x.status==='rejected'||x.status==='cancelled'?'negative':'waiting';
-  return '<article class="account-request-card"><div class="account-request-top"><div><span class="request-type exchange-label">TROCA · '+(outgoing?'ENVIADA':'RECEBIDA')+'</span><h3>'+esc(x.listings?.title||'Oferta de troca')+'</h3><small>Solicitada em '+new Date(x.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small>'+(b.start_date&&b.end_date?'<small class="muted">Período: '+date(b.start_date)+' – '+date(b.end_date)+'</small>':'')+'</div><span class="request-status '+statusClass+'">'+esc(statusLabel)+'</span></div>'+(x.message?'<p class="account-request-message">'+esc(x.message)+'</p>':'')+(offered?'<p class="account-request-message"><b>Sua semana oferecida:</b> '+esc(offered.ownerships?.resorts?.name||'Resort')+' · '+date(offered.start_date)+' – '+date(offered.end_date)+'</p>':'')+(outgoing&&x.status==='pending'?'<button class="btn light sm" data-cancelexchange="'+x.id+'">Cancelar proposta</button>':'')+(!outgoing&&x.status==='pending'?(profile?.account_roles?.includes('host')?'<div class="row"><button class="btn green sm" data-respond="accepted" data-request="'+x.id+'" data-requester="'+x.requester_id+'">Aceitar</button><button class="btn red sm" data-respond="rejected" data-request="'+x.id+'" data-requester="'+x.requester_id+'">Recusar</button></div>':'<div class="notice">Ative o modo anfitrião para responder a esta proposta.<br><button class="btn light sm" data-page="profile">Ativar modo anfitrião</button></div>'):'')+(x.status==='accepted'&&counterpart?'<div class="row"><button class="btn blue sm" data-contact="'+counterpart+'">Abrir conversa</button>'+(x.completed_at?'<button class="btn light sm" data-reviewopen data-review-listing="'+x.listing_id+'" data-review-user="'+counterpart+'" data-review-type="'+(outgoing?'host':'traveler')+'">Avaliar como '+(outgoing?'anfitrião':'viajante')+'</button>':'<button class="btn green sm" data-completeexchange="'+x.id+'">Confirmar conclusão</button>')+'</div>':'')+'</article>';
+  return '<article class="account-request-card"><div class="account-request-top"><div><span class="request-type exchange-label">TROCA · '+(outgoing?'ENVIADA':'RECEBIDA')+'</span><h3>'+esc(x.listings?.title||'Oferta de troca')+'</h3><small>Solicitada em '+new Date(x.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small>'+'</div><span class="request-status '+statusClass+'">'+esc(statusLabel)+'</span></div>'+(x.message?'<p class="account-request-message">'+esc(x.message)+'</p>':'')+(offered?'<p class="account-request-message"><b>Sua semana oferecida:</b> '+esc(offered.ownerships?.resorts?.name||'Resort')+' · '+date(offered.start_date)+' – '+date(offered.end_date)+'</p>':'')+(outgoing&&x.status==='pending'?'<button class="btn light sm" data-cancelexchange="'+x.id+'">Cancelar proposta</button>':'')+(!outgoing&&x.status==='pending'?(profile?.account_roles?.includes('host')?'<div class="row"><button class="btn green sm" data-respond="accepted" data-request="'+x.id+'" data-requester="'+x.requester_id+'">Aceitar</button><button class="btn red sm" data-respond="rejected" data-request="'+x.id+'" data-requester="'+x.requester_id+'">Recusar</button></div>':'<div class="notice">Ative o modo anfitrião para responder a esta proposta.<br><button class="btn light sm" data-page="profile">Ativar modo anfitrião</button></div>'):'')+(x.status==='accepted'&&counterpart?'<div class="row"><button class="btn blue sm" data-contact="'+counterpart+'">Abrir conversa</button>'+(x.completed_at?'<button class="btn light sm" data-reviewopen data-review-listing="'+x.listing_id+'" data-review-user="'+counterpart+'" data-review-type="'+(outgoing?'host':'traveler')+'">Avaliar como '+(outgoing?'anfitrião':'viajante')+'</button>':'<button class="btn green sm" data-completeexchange="'+x.id+'">Confirmar conclusão</button>')+'</div>':'')+'</article>';
  }).join('');
  $('main').innerHTML='<section class="account-page-hero"><div><span class="home-overline">SUA JORNADA SWAPSTAY</span><h1>Minhas viagens</h1><p>Acompanhe seus pedidos de aluguel e propostas de troca em um só lugar.</p></div><div class="account-hero-stat"><b>'+pending+'</b><small>pendentes</small></div></section>'+
  '<section class="account-summary-grid"><div class="account-summary"><small>Pedidos de aluguel</small><b>'+bookings.length+'</b></div><div class="account-summary"><small>Propostas de troca</small><b>'+exchanges.length+'</b></div><div class="account-summary"><small>Aguardando resposta</small><b>'+pending+'</b></div></section>'+
@@ -1595,6 +1600,11 @@ async function trips(){
  (bookings.map(b=>'<article class="account-request-card"><div class="account-request-top"><div><span class="request-type">ALUGUEL</span><h3>'+esc(b.listings?.title||'Oferta de aluguel')+'</h3><small>Solicitado em '+new Date(b.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small></div><span class="request-status '+(b.status==='confirmed'||b.status==='completed'?'positive':b.status==='rejected'||b.status==='cancelled'?'negative':'waiting')+'">'+esc(({pending:'Pendente',confirmed:'Confirmado',rejected:'Recusado',cancelled:'Cancelado',completed:'Concluído'})[b.status]||b.status)+'</span></div><div class="account-request-bottom"><strong>'+money(b.amount)+'</strong>'+(b.listings?.owner_id===user.id&&b.status==='pending'?(profile?.account_roles?.includes('host')?'<div class="row"><button class="btn green sm" data-rentalrespond="confirmed" data-booking="'+b.id+'">Aceitar e conversar</button><button class="btn red sm" data-rentalrespond="rejected" data-booking="'+b.id+'">Recusar</button></div>':'<div class="notice">Ative o modo anfitrião para responder a este pedido.<br><button class="btn light sm" data-page="profile">Ativar modo anfitrião</button></div>'):'')+(b.renter_id===user.id&&b.status==='pending'?'<button class="btn light sm" data-cancelrental="'+b.id+'">Cancelar solicitação</button>':'')+(b.status==='confirmed'?'<small class="muted">Cancelamentos após confirmação precisam ser tratados com o suporte.</small>':'')+(b.status==='confirmed'?(b.listings?.owner_id===user.id?'<button class="btn green sm" data-completerental="'+b.id+'">Confirmar estadia concluída</button>':'<button class="btn green sm" data-completerental="'+b.id+'">Confirmar estadia concluída</button>'):'')+(b.status==='completed'?(b.listings?.owner_id===user.id?'<button class="btn light sm" data-reviewopen data-review-listing="'+b.listing_id+'" data-review-user="'+b.renter_id+'" data-review-type="traveler">Avaliar como viajante</button>':'<button class="btn light sm" data-reviewopen data-review-listing="'+b.listing_id+'" data-review-user="'+b.listings?.owner_id+'" data-review-type="host">Avaliar como anfitrião</button>'):'')+'</div></article>').join('')||'<div class="account-empty">Você ainda não tem pedidos de aluguel. Explore as ofertas e encontre sua próxima estadia.</div>')+'</section>'+
  '<section class="account-list-section"><div class="account-section-heading"><div><h2>Propostas de troca</h2><p>Veja o que você enviou, o que recebeu e acompanhe cada etapa.</p></div><span class="account-count">'+exchanges.length+'</span></div>'+
  (exchangeCards||'<div class="account-empty">Suas propostas de troca aparecerão aqui quando você enviar ou receber uma solicitação.</div>')+'</section>';
+ }catch(error){
+  if(version!==tripsVersion||user?.id!==viewer||page!=='trips')return;
+  console.warn('Minhas viagens',error?.code||error?.name);
+  $('main').innerHTML='<section class="card"><h1>Minhas viagens</h1><p>Não foi possível consultar suas viagens agora.</p><button class="btn blue" data-page="trips">Tentar novamente</button></section>';
+ }
 }
 
 async function respondRental(id,decision){return runCriticalActionOnce('rental-response:'+id,async()=>{if(!confirm(decision==='confirmed'?'Confirmar este aluguel?':'Recusar este pedido de aluguel?'))return;try{await callApi('respond_rental_booking',{booking_id:id,decision});toast('Resposta enviada.');await go('trips')}catch(e){err(e)}
@@ -1815,7 +1825,13 @@ async function registerPushDevice(payload){
  return {data,error:null};
 }
 
-async function enablePushNotifications(){
+let pushRegistrationTask=null;
+function enablePushNotifications(){
+ if(!pushRegistrationTask)pushRegistrationTask=activatePush().finally(()=>{pushRegistrationTask=null});
+ return pushRegistrationTask;
+}
+async function activatePush(){
+ const owner=user?.id;
  if(!user){toast('Entre na sua conta para ativar as notificações.');return}
  if(!window.isSecureContext)throw new Error('O Push exige HTTPS. Abra o SwapStay pelo endereço oficial.');
  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error('Este navegador não oferece suporte a notificações push. Use Chrome ou Edge atualizado; no iPhone, abra o SwapStay pela tela inicial.');
@@ -1834,9 +1850,15 @@ async function enablePushNotifications(){
  if(!keyResponse.ok){let detail='';try{detail=(await keyResponse.json()).error||''}catch(_){}throw new Error(detail||'O servidor de notificações não respondeu (HTTP '+keyResponse.status+').')}
  const keyData=await keyResponse.json();if(!keyData.publicKey)throw new Error('O servidor não disponibilizou a chave pública de notificações.');
  let sub=await withPushTimeout(reg.pushManager.getSubscription(),8000,'A consulta da inscrição push demorou demais. Tente novamente.');
+ const key=pushKeyBytes(keyData.publicKey),old=sub?.options?.applicationServerKey;
+ if(old&&(old.byteLength!==key.length||key.some((byte,i)=>byte!==new Uint8Array(old)[i]))){
+  if(!await sub.unsubscribe())throw new Error('Não foi possível atualizar a inscrição. Tente novamente.');
+  sub=null;
+ }
  if(!sub)sub=await withPushTimeout(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(keyData.publicKey)}),12000,'A criação da inscrição push demorou demais. Confira a permissão do navegador e tente novamente.');
  const raw=sub.toJSON(),keys=raw.keys||{};
  if(!raw.endpoint||!keys.p256dh||!keys.auth)throw new Error('O navegador criou uma assinatura incompleta. Tente novamente.');
+ if(user?.id!==owner)throw new Error('A conta mudou. Tente ativar novamente.');
  const saved=await withPushTimeout(registerPushDevice({provider:'webpush',platform:'web',device_id:deviceId,subscription:raw,permission_state:'granted',user_agent:navigator.userAgent}),14000,'O servidor demorou para registrar este dispositivo. Tente novamente.');
  if(saved.error||!saved.data?.registered)throw new Error('A permissão foi concedida, mas o dispositivo não foi registrado: '+(saved.data?.error||saved.error?.message||'erro desconhecido'));
  toast('Notificações push ativadas neste dispositivo!');if(page==='notifications')await renderNotifications();
@@ -1846,7 +1868,7 @@ async function disablePushNotifications(){
  if(!user)return;
  const reg=await navigator.serviceWorker.getRegistration('/');
  const sub=reg?await reg.pushManager.getSubscription():null;
- if(sub){await sb.from('push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',sub.endpoint);await sub.unsubscribe()}
+ if(sub){const removed=await sb.from('push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',sub.endpoint);if(removed.error)throw removed.error;await sub.unsubscribe()}
  await renderNotifications();toast('Notificações push desativadas neste dispositivo.');
 }
 
@@ -1883,16 +1905,15 @@ async function renderNotifications(){
  }
  const followedActorIds=actorIds.length?(await sb.from('follows').select('following_id').eq('follower_id',user.id).in('following_id',actorIds)).data||[]:[];
  const alreadyFollowing=new Set(followedActorIds.map(x=>x.following_id));
- const pushRegistration=('serviceWorker' in navigator)?await navigator.serviceWorker.getRegistration('/'):null;
- const activePushSubscription=pushRegistration?await pushRegistration.pushManager.getSubscription():null;
+ let activePushSubscription=null;
+ try{const registration=await navigator.serviceWorker?.getRegistration('/');activePushSubscription=await registration?.pushManager?.getSubscription()}catch{}
  let pushEnabled=false;
  if(activePushSubscription){
   const [savedPush,preferenceResult]=await Promise.all([
    sb.from('push_subscriptions').select('id').eq('user_id',user.id).eq('endpoint',activePushSubscription.endpoint).maybeSingle(),
    sb.from('notification_preferences').select('push_enabled').eq('user_id',user.id).maybeSingle()
   ]);
-  if(savedPush.error)throw savedPush.error;
-  if(preferenceResult.error)throw preferenceResult.error;
+  if(savedPush.error||preferenceResult.error)console.warn('Não foi possível conferir a inscrição push.');
   pushEnabled=!!savedPush.data&&preferenceResult.data?.push_enabled===true;
  }
  const pushPermission=('Notification' in window)?Notification.permission:'unsupported';
@@ -1943,7 +1964,8 @@ async function profilePage(){
  wireConnections(authenticatedUser.id,document.querySelector('.my-profile-stats'));
 if(page==='settings'&&$('trustStart')&&profile?.cpf_registered)$('trustStart').textContent='CPF cadastrado';
 $('trustStart')?.addEventListener('click',()=>{
- modal('Cadastrar CPF com segurança','<p class="muted small">O CPF é usado para vincular sua identidade à conta e habilitar o modo anfitrião. O SwapStay valida o número e guarda apenas uma impressão criptográfica; o CPF não é armazenado em texto simples nem enviado à Luma.</p><form id="cpfRegistrationForm" data-private-form novalidate><label class="label" for="cpfNumber">CPF</label><input id="cpfNumber" aria-describedby="cpfStatus" class="input" type="text" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required><p id="cpfStatus" class="small" role="status" aria-live="polite"></p><label class="row" style="align-items:flex-start;gap:10px;margin:12px 0"><input type="checkbox" name="cpfConsent" required style="margin-top:4px"><span><b>Consentimento para uso do CPF</b><small class="muted">Autorizo a validação do meu CPF e o armazenamento da impressão criptográfica vinculada à minha conta.</small></span></label><button class="btn blue block" type="submit">Cadastrar CPF</button></form>');
+ if(profile?.cpf_registered===true){toast('Seu CPF já está cadastrado.');return}
+ modal('Cadastrar CPF com segurança','<p class="muted small">O CPF é usado para vincular sua identidade à conta para trocas e aluguéis. O SwapStay valida o número e guarda apenas uma impressão criptográfica; o CPF não é armazenado em texto simples nem enviado à Luma.</p><form id="cpfRegistrationForm" data-private-form novalidate><label class="label" for="cpfNumber">CPF</label><input id="cpfNumber" aria-describedby="cpfStatus" class="input" type="text" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required><p id="cpfStatus" class="small" role="status" aria-live="polite"></p><label class="row" style="align-items:flex-start;gap:10px;margin:12px 0"><input type="checkbox" name="cpfConsent" required style="margin-top:4px"><span><b>Consentimento para uso do CPF</b><small class="muted">Autorizo a validação do meu CPF e o armazenamento da impressão criptográfica vinculada à minha conta.</small></span></label><button class="btn blue block" type="submit">Cadastrar CPF</button></form>');
  const field=$('cpfNumber'),status=$('cpfStatus');
  const digits=()=>field.value.replace(/\D/g,'').slice(0,11);
  function validCPF(v){
@@ -1954,6 +1976,10 @@ $('trustStart')?.addEventListener('click',()=>{
   }
   return true;
  }
+ field.addEventListener('paste',e=>{
+  const value=e.clipboardData?.getData('text')?.replace(/\D/g,'');
+  if(value?.length===11){e.preventDefault();field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}))}
+ });
  field.addEventListener('input',()=>{
   const v=digits(),atEnd=field.selectionStart===field.value.length;
   const before=field.value.slice(0,field.selectionStart).replace(/\D/g,'').length;
@@ -1972,17 +1998,23 @@ $('trustStart')?.addEventListener('click',()=>{
   if(button?.disabled)return;
   if(button){button.disabled=true;button.textContent='Cadastrando…';}
   try{
-   const cpf=String(form.elements.cpf.value||'').replace(/\D/g,'');
+   const cpf=digits();
+   const session=await sb.auth.getSession();
+   if(session.error||session.data?.session?.user?.id!==authenticatedUser.id)throw new Error('Sessão inválida. Entre novamente antes de cadastrar o CPF.');
    const result=await sb.rpc('register_my_cpf_with_consent',{
     p_cpf:cpf,p_consent:form.elements.cpfConsent.checked,p_consent_version:'swapstay-cpf-v1'
    });
-   if(result.error)throw new Error('Não foi possível cadastrar o CPF com segurança. Tente novamente.');
-   if(result.data!==true)throw new Error('Não foi possível validar ou vincular este CPF. Confira os dados ou tente novamente mais tarde.');
+   if(result.error)throw new Error(result.error.code==='28000'?'Entre novamente e tente cadastrar o CPF.':'O cadastro não foi confirmado pelo servidor. Tente novamente.');
+   if(result.data!==true){
+    const check=await sb.rpc('has_registered_cpf');
+    if(!check.error&&check.data===true)throw new Error('Esta conta já tem CPF vinculado. Consulte a Luma se precisar de ajuda.');
+   }
+   if(result.data!==true)throw new Error('Não foi possível vincular o CPF. Confira os dados. Após várias tentativas, aguarde uma hora.');
    if(user?.id!==authenticatedUser.id)return;
    profile={...(profile||{}),cpf_registered:true};
    if(form.isConnected)closeModal();
    if($('trustStart'))$('trustStart').textContent='CPF cadastrado';
-   toast('CPF cadastrado com segurança. Agora você pode ativar o modo anfitrião ou solicitar análise dos documentos.');
+   toast('CPF cadastrado com segurança. Você já pode prosseguir com trocas e aluguéis.');
   }catch(error){
    status.textContent=error?.message||'Falha ao cadastrar. Tente novamente.';
    toast(error?.message||'Não foi possível cadastrar o CPF.');
@@ -1997,7 +2029,7 @@ $('activateHost')?.addEventListener('click',async()=>{
  if(!button||button.disabled)return;
  button.disabled=true;
  try{
-  if(profile?.cpf_registered!==true){$('trustStart')?.click();return;}
+  
   const current=Array.isArray(profile?.account_roles)?profile.account_roles:['traveler'];
   const roles=[...new Set([...current,'host'])].slice(0,2);
   const result=await sb.rpc('set_my_account_roles',{p_roles:roles});
@@ -2010,7 +2042,7 @@ $('activateHost')?.addEventListener('click',async()=>{
  finally{if($('activateHost'))$('activateHost').disabled=false;}
 });
 $('verificationRequest')?.addEventListener('click',verification);
-$('documentform')?.addEventListener('submit',async e=>{e.preventDefault();if(profile?.cpf_registered!==true){toast('Cadastre seu CPF antes de enviar documentos.');$('trustStart')?.click();return}const form=e.target,file=form.elements.document.files[0],type=form.elements.document_type.value;if(!file)return;if(file.size>10485760){toast('O arquivo precisa ter até 10 MB.');return}if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type)){toast('Formato não permitido. Envie PDF, JPG, PNG ou WEBP.');return}const safeName=file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');const path=user.id+'/'+crypto.randomUUID()+'-'+safeName;try{const upload=await uploadFileWithProgress('verification-documents',path,file);if(upload.error)throw upload.error;const saved=await sb.from('documents').insert({user_id:user.id,document_type:type,storage_path:path});if(saved.error){await sb.storage.from('verification-documents').remove([path]);throw saved.error}toast('Documento enviado com segurança.');await go('profile')}catch(uploadError){err(uploadError)}});$('logout2')?.addEventListener('click',signOut);
+$('documentform')?.addEventListener('submit',async e=>{e.preventDefault();const form=e.target,file=form.elements.document.files[0],type=form.elements.document_type.value;if(!file)return;if(file.size>10485760){toast('O arquivo precisa ter até 10 MB.');return}if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type)){toast('Formato não permitido. Envie PDF, JPG, PNG ou WEBP.');return}const safeName=file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');const path=user.id+'/'+crypto.randomUUID()+'-'+safeName;try{const upload=await uploadFileWithProgress('verification-documents',path,file);if(upload.error)throw upload.error;const saved=await sb.from('documents').insert({user_id:user.id,document_type:type,storage_path:path});if(saved.error){await sb.storage.from('verification-documents').remove([path]);throw saved.error}toast('Documento enviado com segurança.');await go('profile')}catch(uploadError){err(uploadError)}});$('logout2')?.addEventListener('click',signOut);
  const prefForm=$('notificationPreferencesForm');
  if(prefForm){
   let contactPreferences=null;
@@ -2038,8 +2070,10 @@ $('documentform')?.addEventListener('submit',async e=>{e.preventDefault();if(pro
   }catch(loadError){$('notificationPreferenceFeedback').textContent='Não foi possível carregar todas as preferências: '+(loadError.message||loadError)}
   prefForm.addEventListener('submit',async ev=>{
    ev.preventDefault();const d=new FormData(prefForm);const wantsPush=d.get('push_enabled')==='on';let pushAllowed=false;
-   if(wantsPush&&'Notification' in window){let permission=await requestNotificationPermissionSafely();if(permission==='granted'){try{await enablePushNotifications();pushAllowed=true}catch(pushError){pushAllowed=false;prefForm.elements.push_enabled.checked=false;toast(pushError.message||'Não foi possível ativar o Push neste dispositivo.')}}else{prefForm.elements.push_enabled.checked=false;toast(permission==='denied'?'O navegador bloqueou as notificações. Abra as permissões do site e selecione Permitir.':'A permissão ainda não foi concedida; tente novamente pelo painel de notificações.')}}
-   else if(wantsPush){prefForm.elements.push_enabled.checked=false;toast('Este navegador não oferece notificações push.');}
+   if(wantsPush){
+    try{await enablePushNotifications();pushAllowed=true}
+    catch(pushError){$('notificationPreferenceFeedback').textContent=pushError.message||'Não foi possível ativar push.';return}
+   }
    const emailConsent=d.get('email_consent')==='on',emailEnabled=d.get('email_enabled')==='on'&&emailConsent;
    if(d.get('email_enabled')==='on'&&!emailConsent){prefForm.elements.email_enabled.checked=false;toast('Marque o consentimento de e-mail para ativar essa preferência.');}
    const payload={user_id:user.id,in_app_enabled:d.get('in_app_enabled')==='on',match_alerts_enabled:d.get('match_alerts_enabled')==='on',community_digest_enabled:d.get('community_digest_enabled')==='on',push_enabled:pushAllowed,email_enabled:emailEnabled,quiet_hours_enabled:d.get('quiet_hours_enabled')==='on',quiet_start:d.get('quiet_start')||'22:00',quiet_end:d.get('quiet_end')||'08:00',timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo',max_daily_alerts:Number(d.get('max_daily_alerts')||5),email_consent_at:emailConsent?new Date().toISOString():null,push_consent_at:pushAllowed?new Date().toISOString():null,updated_at:new Date().toISOString()};
@@ -2059,11 +2093,6 @@ $('documentform')?.addEventListener('submit',async e=>{e.preventDefault();if(pro
 
 async function verification(){
  try{
-  if(profile?.cpf_registered!==true){
-   toast('Cadastre seu CPF antes de solicitar a análise.');
-   $('trustStart')?.click();
-   return;
-  }
   const docs=await sb.from('documents').select('id').eq('user_id',user.id).eq('document_type','identity').limit(1);
   if(docs.error)throw docs.error;
   if(!docs.data?.length){

@@ -27,7 +27,7 @@
      el.dispatchEvent(new Event('change',{bubbles:true}));close(wrap);
     });menu.appendChild(b);
    });
-   const credit=document.createElement('div');credit.className='world-place-credit';credit.textContent=type==='country'?'Países · REST Countries':'Sugestões globais · dados GeoNames via Open-Meteo';menu.appendChild(credit);menu.classList.add('open');
+   const credit=document.createElement('div');credit.className='world-place-credit';credit.textContent=type==='country'?'Países · REST Countries':'GeoNames · Open-Meteo · OpenStreetMap · Photon';menu.appendChild(credit);menu.classList.add('open');
   };
   let selected=false;const search=async()=>{if(selected)return;
    const q=el.value.trim();if(q.length<3){close(wrap);return}
@@ -41,9 +41,20 @@
      render(items,q);
     }else{
      const url='https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=12&language=pt&format=json';
-     const response=await fetch(url,{signal:controller.signal});if(!response.ok)throw new Error('geocoding unavailable');
-     const data=await response.json();if(controller.signal.aborted||!el.isConnected||el.value.trim()!==q)return;
-     const rows=data.results||[];
+     const read=async address=>{
+      const response=await fetch(address,{signal:controller.signal});
+      if(!response.ok)throw Error('geocoding unavailable');
+      return response.json();
+     };
+     const [geo,poi]=await Promise.allSettled([read(url),read('https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=15')]);
+     if(controller.signal.aborted||!el.isConnected||el.value.trim()!==q)return;
+     const names=new Intl.DisplayNames(['pt-BR'],{type:'region'});
+     const places=(poi.value?.features||[]).map(f=>{
+      const p=f.properties||{},code=p.countrycode?.toUpperCase();
+      return {name:p.name,admin1:[p.city,p.state].filter(v=>v&&v!==p.name).join(' · '),country:/^[A-Z]{2}$/.test(code)?names.of(code):p.country,country_code:code,id:p.osm_id,latitude:f.geometry?.coordinates?.[1],longitude:f.geometry?.coordinates?.[0]};
+     });
+     const rows=[...(geo.value?.results||[]).slice(0,5),...places,...(geo.value?.results||[]).slice(5)];
+     if(geo.status==='rejected'&&poi.status==='rejected')throw Error('offline');
      const seen=new Set();const items=rows.filter(x=>x.name&&x.country).filter(x=>{const k=normalize(x.name+'|'+x.admin1+'|'+x.country);if(seen.has(k))return false;seen.add(k);return true}).map(x=>({title:x.name,subtitle:[x.admin1,x.country].filter(Boolean).join(' · '),value:['homeSearchInput','exploresearch'].includes(el.id)?x.name:[x.name,x.admin1,x.country].filter(Boolean).join(', '),id:String(x.id),latitude:x.latitude,longitude:x.longitude,countryCode:x.country_code}));
      if(['homeSearchInput','exploresearch'].includes(el.id)){
       const local=[];
@@ -54,9 +65,9 @@
        }
        if(local.length>=5)break;
       }
-      items.unshift(...local);
+      items.push(...local);
      }
-     render(items.filter((x,i)=>items.findIndex(y=>y.value===x.value&&y.subtitle===x.subtitle)===i).slice(0,12),q);
+     render(items.sort((a,b)=>Number(normalize(b.title).startsWith(normalize(q)))-Number(normalize(a.title).startsWith(normalize(q)))).filter((x,i)=>items.findIndex(y=>y.value===x.value&&y.subtitle===x.subtitle)===i).slice(0,12),q);
     }
    }catch(e){if(e.name!=='AbortError')showStatus('Não foi possível carregar sugestões agora. Confira sua conexão e tente novamente.')}
   };
