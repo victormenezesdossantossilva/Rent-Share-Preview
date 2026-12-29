@@ -1,6 +1,6 @@
 /* SwapStay service worker: offline app shell + push.
    Never cache authenticated Supabase/API responses or private user data. */
-const SHELL_CACHE = 'swapstay-shell-v68';
+const SHELL_CACHE = 'swapstay-shell-v69';
 const SHELL_ASSETS = ['/', '/index.html', '/app.js', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon.svg', '/brand-wordmark.svg', '/apple-touch-icon.svg', '/apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
@@ -76,6 +76,17 @@ self.addEventListener('fetch', event => {
   }
 });
 
+async function confirmPush(event,receipt){
+  if(!receipt)return;
+  try{
+    await fetch('https://zefkspyjhpdcsqtyobck.supabase.co/functions/v1/push-track',{
+      method:'POST', credentials:'omit',cache:'no-store',redirect:'error',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({event,receipt}),signal:AbortSignal.timeout(6000)
+    });
+  }catch{/* Offline or expired. Display and navigation are independent. */}
+}
+
 self.addEventListener('push', event => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch (_) {}
@@ -84,14 +95,17 @@ self.addEventListener('push', event => {
     body: payload.body || 'Você tem uma nova atualização.',
     icon: '/icon-192.svg',
     badge: '/icon-192.svg',
-    data: { url: payload.url || '/', notificationId: payload.notificationId || null },
+    data: { openReceipt: payload.receipts?.opened, url: payload.url || '/', notificationId: payload.notificationId || null },
     tag: payload.notificationId ? 'swapstay-' + payload.notificationId : 'swapstay-update',
     renotify: false
   };
   event.waitUntil(self.registration.showNotification(title, options));
+  if(payload.receipts?.delivered)event.waitUntil(confirmPush('delivered',payload.receipts.delivered));
 });
 
 self.addEventListener('notificationclick', event => {
+  const openReceipt=event.notification.data?.openReceipt;
+  if(openReceipt)event.waitUntil(confirmPush('opened',openReceipt));
   event.notification.close();
   let target;
   try {
@@ -104,13 +118,13 @@ self.addEventListener('notificationclick', event => {
       if (client.url.startsWith(self.location.origin) && 'focus' in client) {
         await client.focus();
         if ('navigate' in client && client.url !== target.href) await client.navigate(target.href);
-        if (event.notification.data?.notificationId) client.postMessage({ type: 'SWAPSTAY_PUSH_OPENED', notificationId: event.notification.data.notificationId });
+        if (!openReceipt && event.notification.data?.notificationId) client.postMessage({ type: 'SWAPSTAY_PUSH_OPENED', notificationId: event.notification.data.notificationId });
         return;
       }
     }
     if (self.clients.openWindow) {
       const notificationId = event.notification.data?.notificationId;
-      if (notificationId) target.searchParams.set('pushNotificationId', notificationId);
+      if (!openReceipt && notificationId) target.searchParams.set('pushNotificationId', notificationId);
       await self.clients.openWindow(target.href);
     }
   })());

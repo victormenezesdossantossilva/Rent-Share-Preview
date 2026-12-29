@@ -148,6 +148,24 @@ async function recordPushEvent(notificationId,userId,subscriptionId,eventType,me
   }
 }
 
+
+async function receiptDigest(value: string) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function prepareReceipts(attemptId: string) {
+  const issued = { delivered: crypto.randomUUID(), opened: crypto.randomUUID() };
+  const { error } = await admin.from("push_receipts").upsert({
+    attempt_id: attemptId,
+    received_hash: await receiptDigest(issued.delivered),
+    opened_hash: await receiptDigest(issued.opened),
+    expires_at: new Date(Date.now() + 48 * 3600000).toISOString(),
+  }, { onConflict: "attempt_id" });
+  if (error) throw new Error("receipt_storage_failed");
+  return issued;
+}
+
 async function processNotification(notificationId: string, queueMessageId: number | null) {
   const now = new Date().toISOString();
   const { data: notification, error: nError } = await admin.from("notifications")
@@ -188,11 +206,13 @@ async function processNotification(notificationId: string, queueMessageId: numbe
     if (notification.type === "listing_match" && preferences && preferences.match_alerts_enabled !== true) {
       await admin.from("notifications").update({ push_skipped_at: new Date().toISOString(), push_claimed_at: null }).eq("id", notificationId);
       if (queueMessageId !== null) await admin.rpc("push_queue_delete", { p_msg_id: queueMessageId });
+      console.info("push_skip", "match_opt_out");
       return { status: "match_opt_out" };
     }
     if (preferences && preferences.push_enabled !== true) {
       await admin.from("notifications").update({ push_skipped_at: new Date().toISOString(), push_claimed_at: null }).eq("id", notificationId);
       if (queueMessageId !== null) await admin.rpc("push_queue_delete", { p_msg_id: queueMessageId });
+      console.info("push_skip", "push_opt_out");
       return { status: "push_opt_out" };
     }
 
@@ -214,6 +234,7 @@ async function processNotification(notificationId: string, queueMessageId: numbe
       if ((count || 0) >= Number(preferences.max_daily_alerts || 5)) {
         await admin.from("notifications").update({ push_skipped_at: new Date().toISOString(), push_claimed_at: null }).eq("id", notificationId);
         if (queueMessageId !== null) await admin.rpc("push_queue_delete", { p_msg_id: queueMessageId });
+        console.info("push_skip", "daily_limit");
         return { status: "daily_limit" };
       }
     }
@@ -224,12 +245,13 @@ async function processNotification(notificationId: string, queueMessageId: numbe
     if (!subs?.length) {
       await admin.from("notifications").update({ push_skipped_at: new Date().toISOString(), push_claimed_at: null }).eq("id", notificationId);
       if (queueMessageId !== null) await admin.rpc("push_queue_delete", { p_msg_id: queueMessageId });
+      console.info("push_skip", "no_subscriptions");
       return { status: "no_subscriptions" };
     }
 
     const cfg = await getConfig();
     webpush.setVapidDetails("mailto:suporte@swapstay.com", cfg.vapid_public, cfg.vapid_private);
-    const message = JSON.stringify({
+    const message = {
       title: titles[notification.type] || "Atualização do SwapStay",
       body: notification.type === "message"
         ? "Você recebeu uma nova mensagem no SwapStay."
@@ -240,8 +262,8 @@ async function processNotification(notificationId: string, queueMessageId: numbe
           ? APP_URL + "/?openListing=" + notification.listing_id
           : APP_URL + "/?openNotifications=1",
       notificationId: notification.id,
-      schemaVersion: 1,
-    });
+      schemaVersion: 2,
+    };
 
     let retryNeeded = false;
     let maxAttempt = 1;
@@ -291,7 +313,7 @@ async function processNotification(notificationId: string, queueMessageId: numbe
       try { parsedEndpoint = new URL(sub.endpoint); } catch { /* invalid stored endpoint */ }
       if (!parsedEndpoint || !isAllowedPushEndpoint(parsedEndpoint)) {
         const { error: removalError } = await admin.from("push_subscriptions").delete().eq("id", sub.id).eq("user_id", notification.user_id);
-          if (removalError) throw removalError;
+        if (removalError) throw removalError;
         await admin.from("push_delivery_attempts").update({
           status: "invalid_subscription",
           error_code: "untrusted_push_endpoint",
@@ -309,11 +331,16 @@ async function processNotification(notificationId: string, queueMessageId: numbe
         continue;
       }
 
+      // Accounting must never prevent a user-visible push.
+      const receipts = await prepareReceipts(attempt.id).catch(() => {
+        console.error("receipt_storage_failed");
+        return undefined;
+      });
       try {
         const response: any = await webpush.sendNotification({
           endpoint: sub.endpoint,
           keys: { p256dh: sub.p256dh, auth: sub.auth },
-        }, message, { TTL: 60 * 60 * 24 });
+        }, JSON.stringify({ ...message, receipts }), { TTL: 60 * 60 * 24 });
         const responseStatus = Number(response?.statusCode || response?.status || 201);
         if (responseStatus >= 400) throw { statusCode: responseStatus };
         await admin.from("push_delivery_attempts").update({
@@ -378,6 +405,7 @@ async function processNotification(notificationId: string, queueMessageId: numbe
       push_claimed_at: null,
     }).eq("id", notificationId);
     if (queueMessageId !== null) await admin.rpc("push_queue_delete", { p_msg_id: queueMessageId });
+    if (!sentCount) console.info("push_skip", "no_valid_devices");
     return { status: sentCount > 0 ? "provider_accepted" : "no_valid_devices", accepted: sentCount };
   } catch (err) {
     await admin.from("notifications").update({ push_claimed_at: null }).eq("id", notificationId);
