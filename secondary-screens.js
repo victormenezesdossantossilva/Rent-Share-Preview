@@ -1700,8 +1700,44 @@ async function followUser(id,following){if(pendingFollows.has(id))return;if(!use
  if(next)Promise.resolve().then(()=>track('follow',null,null,{author_id:id})).catch(()=>{});toast(next?'Você começou a seguir este viajante.':'Você deixou de seguir este viajante.')}catch(e){buttons.forEach(btn=>setButtonState(btn,following));if(countNode){const current=Number(countNode.textContent)||0;countNode.textContent=String(Math.max(0,current+(next?-1:1)))}throw e}finally{pendingFollows.delete(id)}}
 
 async function confirmExchangeCompletion(id){return runCriticalActionOnce('exchange-complete:'+id,async()=>{
- try{const r=await sb.rpc('confirm_exchange_completion',{p_request_id:id});if(r.error)throw r.error;toast(r.data?'Troca concluída! As avaliações estão liberadas.':'Sua confirmação foi registrada. A outra parte também precisa confirmar.');await go('trips');}
- catch(e){if(['stay_not_finished_yet','offered_stay_not_finished_yet'].includes(String(e?.message||''))){toast('A confirmação estará disponível após o fim das datas da troca.');return}err(e)}
+ const viewer=user?.id;
+ if(!viewer)return;
+ const early=confirm=>sb.rpc('check_early_exchange',{p_request_id:id,p_confirm:confirm});
+ try{
+  // A missing or disabled exception must leave the normal workflow available.
+  let state;
+  try{const probe=await early(false);if(!probe.error)state=probe.data}catch{}
+  if(user?.id!==viewer)return;
+  if(state==='ready'){
+   if(!window.confirm('Confirmar a conclusão antecipada desta troca? Se os dois participantes confirmarem dentro do prazo de teste, a troca será concluída de verdade e as avaliações serão liberadas.'))return;
+   const response=await early(true);
+   if(response.error)throw response.error;
+   if(user?.id!==viewer)return;
+   state=response.data;
+   if(!['waiting','completed'].includes(state)){
+    toast('A conclusão antecipada não está mais disponível. Atualize suas viagens.');
+    return;
+   }
+  }
+  if(state==='waiting'){
+   toast('Você já confirmou. Falta a confirmação da outra pessoa dentro do prazo de teste.');
+   return;
+  }
+  if(state==='completed'){
+   toast('Troca concluída! As avaliações estão liberadas.');
+   await go('trips');
+   return;
+  }
+  const r=await sb.rpc('confirm_exchange_completion',{p_request_id:id});
+  if(r.error)throw r.error;
+  toast(r.data?'Troca concluída! As avaliações estão liberadas.':'Sua confirmação foi registrada. A outra parte também precisa confirmar.');
+  await go('trips');
+ }catch(e){
+  if(['stay_not_finished_yet','offered_stay_not_finished_yet'].includes(String(e?.message||''))){
+   toast('A confirmação estará disponível após o fim das datas da troca.');return;
+  }
+  err(e);
+ }
 })}
 
 async function confirmRentalCompletion(id){return runCriticalActionOnce('rental-complete:'+id,async()=>{
