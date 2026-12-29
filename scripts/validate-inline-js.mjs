@@ -40,12 +40,18 @@ for (const [source, required] of [
   [html, 'id="main"'],
   [appJs, "async function go(p)"],
   [appJs, "p==='clubs'"],
-  [appJs, "import('/secondary-screens.js')"],
+  [appJs, "import('/secondary-screens.js?v="],
   [secondaryScreensJs, "async function rentListing(id)"],
   [secondaryScreensJs, "data-rent="],
   [rentApi, 'rpc("create_rental_booking"'],
 ]) {
   if (!source.includes(required)) failures.push("required application marker missing: " + required);
+}
+const release = html.match(/src="\/app\.js\?v=([\w-]+)"/)?.[1];
+const worker = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+if (!release || !appJs.includes("import('/secondary-screens.js?v=" + release + "')") ||
+    !appJs.includes(".css?v=" + release + "'") || !worker.includes("'/app.js?v=" + release + "'")) {
+  failures.push("The HTML, secondary module, stylesheet and offline shell must use matching asset versions.");
 }
 if (appJs.includes("data-interest-rent=")) {
   failures.push("rental CTA must create a booking request, not only send a chat message");
