@@ -1093,7 +1093,7 @@ lumaCompactLauncherCss.textContent=`
 #swapAiLauncher:hover,#swapAiLauncher:focus-visible{transform:scale(1.045)!important;box-shadow:0 10px 30px #07173555,0 0 0 4px #7189df45!important}
 #swapAiLauncher:hover:after,#swapAiLauncher:focus-visible:after{opacity:1;visibility:visible;transform:translate(0,-50%)}
 #swapAiLauncher:hover:before,#swapAiLauncher:focus-visible:before{opacity:1;visibility:visible}
-@media(max-width:760px){#swapAiLauncher{width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important;padding:2px!important}#swapAiLauncher:after,#swapAiLauncher:before{display:none!important}}
+@media(max-width:760px){#swapAiLauncher{bottom:calc(var(--ss-mobile-nav,68px) + 8px)!important;width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important;padding:2px!important}#swapAiLauncher:after,#swapAiLauncher:before{display:none!important}}
 @media(prefers-reduced-motion:reduce){#swapAiLauncher,#swapAiLauncher:after,#swapAiLauncher:before{transition:none!important}}
 `;
 document.head.appendChild(lumaCompactLauncherCss);
