@@ -2146,31 +2146,36 @@ $('trustStart')?.addEventListener('click',()=>{
   if(button?.disabled)return;
   cpfSaving.add(authenticatedUser.id);field.readOnly=true;form.setAttribute('aria-busy','true');
   if(button){button.disabled=true;button.textContent='Cadastrando…';}
+  class RegistrationError extends Error{}
   try{
    const cpf=digits();
    const session=await sb.auth.getSession();
-   if(session.error||session.data?.session?.user?.id!==authenticatedUser.id)throw new Error('Sessão inválida. Entre novamente antes de cadastrar o CPF.');
+   if(session.error||session.data?.session?.user?.id!==authenticatedUser.id)throw new RegistrationError('Sessão inválida. Entre novamente antes de cadastrar o CPF.');
    const result=await sb.rpc('register_my_cpf_with_consent',{
     p_cpf:cpf,p_consent:form.elements.cpfConsent.checked,p_consent_version:'swapstay-cpf-v1'
    });
    const reason=result.error?.message||'';
    if(reason.includes('cpf_rate_limit')){
     const mins=Math.ceil(Number(result.error.details)/60);
-    throw new Error('Limite de tentativas atingido. '+(mins>0?'Tente de novo em '+mins+' min.':'Tente mais tarde.'));
+    throw new RegistrationError('Limite de tentativas atingido. '+(mins>0?'Tente de novo em '+mins+' min.':'Tente mais tarde.'));
    }
-   if(reason.includes('profile_not_ready'))throw new Error('Seu perfil ainda está sendo criado. Aguarde alguns segundos e tente novamente.');
-   if(result.error&&!reason.includes('cpf_already_linked')){
+   if(reason.includes('profile_not_ready'))throw new RegistrationError('Seu perfil ainda está sendo criado. Aguarde alguns segundos e tente novamente.');
+   if(result.error){
     if(result.status===0||/fetch|network|timeout|offline/i.test(reason))throw new TypeError();
-    throw new Error(result.error.code==='28000'?'Entre novamente e tente cadastrar o CPF.':'O servidor não confirmou o cadastro. Tente novamente.');
+    if(result.error.code==='22023')throw new RegistrationError('Confira os dígitos do CPF e tente novamente.');
+    if(reason.includes('cpf_already_linked'))throw new RegistrationError('O cadastro anterior foi preservado. Reabra as configurações ou procure o suporte.');
+    throw new RegistrationError(result.error.code==='28000'||result.status===401?'Entre novamente e tente cadastrar o CPF.':'O servidor não confirmou o cadastro. Tente novamente.');
    }
-   if(result.data!==true&&!reason.includes('cpf_already_linked'))throw new Error('Não foi possível vincular o CPF. Confira o número ou procure a Luma.');
+   if(result.data===false)throw new RegistrationError('Não foi possível vincular o CPF. Confira os dados. Se já usou o SwapStay, recupere seu acesso ou procure o suporte pela Luma.');
+   if(result.data!==true)throw new RegistrationError('O servidor não confirmou o cadastro. Tente novamente.');
    if(user?.id!==authenticatedUser.id)return;
    profile={...(profile||{}),cpf_registered:true};
    if(form.isConnected)closeModal();
    if($('trustStart'))$('trustStart').textContent='CPF cadastrado';
-   toast(reason.includes('cpf_already_linked')?'Esta conta já tem CPF cadastrado. O número anterior foi mantido.':'CPF cadastrado com segurança.');
+   toast('CPF cadastrado com segurança.');
   }catch(error){
-   status.textContent=error instanceof TypeError||!navigator.onLine?'Falha de conexão. Não foi possível confirmar o cadastro. Reconecte-se e tente novamente.':error.message;
+   if(user?.id!==authenticatedUser.id)return;
+   status.textContent=error instanceof TypeError||!navigator.onLine?'Falha de conexão. Não foi possível confirmar o cadastro. Reconecte-se e tente novamente.':error instanceof RegistrationError?error.message:'Não foi possível confirmar o cadastro. Tente novamente.';
    toast(status.textContent);
   }finally{
    cpfSaving.delete(authenticatedUser.id);form.removeAttribute('aria-busy');field.readOnly=false;
