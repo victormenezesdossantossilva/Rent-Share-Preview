@@ -27,7 +27,7 @@ with sync_playwright() as p:
  t.evaluate("""async()=>{window.changed=false;navigator.serviceWorker.addEventListener('controllerchange',()=>window.changed=true);await (await navigator.serviceWorker.ready).update()}""")
  t.wait_for_function('changed',timeout=10000)
  t.wait_for_function("navigator.serviceWorker.controller.state==='activated'",timeout=5000)
- assert sorted(t.evaluate('caches.keys()'))==['other','swapstay-shell-v72']
+ assert sorted(t.evaluate('caches.keys()'))==['other','swapstay-shell-v73']
  for route in ['auth','functions','rest','storage','realtime']:
   assert t.evaluate("async r=>{await fetch('/'+r+'/private.js');return !(await caches.match('/'+r+'/private.js'))}",route)
  ctx.set_offline(True)
