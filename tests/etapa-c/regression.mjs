@@ -34,7 +34,7 @@ const start=src.indexOf(" $('cpfRegistrationForm')?.addEventListener");
 const end=src.indexOf('\n });\n});',start)+5;
 assert.ok(end>start);
 for(const [result,pattern] of [
- [{data:true},/cadastrado com segurança/],[{data:false},/recupere seu acesso/],
+ [{data:true},/cadastrado com segurança/],[{data:false},/^CPF já cadastrado[.] Deseja recuperar sua conta[?]$/],
  [{error:{message:'cpf_rate_limit',details:'120'}},/2 min/],
  [{error:{message:'cpf_already_linked'}},/preservado/],
  [{error:{message:'untrusted'}},/não confirmou/],[{data:null},/não confirmou/],
@@ -42,7 +42,7 @@ for(const [result,pattern] of [
 ]){
  let submit,message,closed=false,calls=0;
  const user={id:'first'},field={},button={isConnected:true},form={isConnected:true,elements:{cpfConsent:{checked:true}},querySelector:()=>button,setAttribute:noop,removeAttribute:noop};
- const env={user,authenticatedUser:user,profile:{},navigator:{onLine:true},toast:m=>message=m,closeModal:()=>closed=true,field,status:{},digits:()=>null,validCPF:()=>true,cpfSaving:new Set(),$:id=>id==='cpfRegistrationForm'?{addEventListener:(_,f)=>submit=f}:null,
+ const env={window:{confirm:m=>{message=m;return false}},user,authenticatedUser:user,profile:{},navigator:{onLine:true},toast:m=>message=m,closeModal:()=>closed=true,field,status:{},digits:()=>null,validCPF:()=>true,cpfSaving:new Set(),$:id=>id==='cpfRegistrationForm'?{addEventListener:(_,f)=>submit=f}:null,
  sb:{auth:{getSession:async()=>({data:{session:{user}}})},rpc:async()=>{calls++;return result}}};
  vm.runInNewContext(src.slice(start,end),env);
  await Promise.all([1,2].map(()=>submit({preventDefault:noop,currentTarget:form})));
