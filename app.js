@@ -193,7 +193,7 @@ function err(e){
  const match=known.find(([code])=>raw.toLowerCase().includes(code.toLowerCase()));
  if(raw.includes('cpf_registration_required')||raw.includes('identity_verification_required')){
   toast('Cadastre seu CPF com segurança para continuar.');
-  void go('profile').then(()=>$('trustStart')?.click()).catch(navError=>console.error('CPF navigation',navError));
+  void go('settings').then(()=>$('trustStart')?.click()).catch(navError=>console.error('CPF navigation',navError));
   return;
  }
  if(raw.includes('host_role_required')){
@@ -204,7 +204,7 @@ function err(e){
  toast(match?match[1]:(raw||'Ocorreu um erro. Tente novamente.'));
 }
 const nativeAddEventListener=EventTarget.prototype.addEventListener;
-EventTarget.prototype.addEventListener=function(type,listener,options){if(type==='submit'&&this instanceof HTMLFormElement&&this.id!=='authform'&&this.id!=='sendform'&&typeof listener==='function'){const form=this;const wrapped=async function(event){if(form.dataset.busySubmit==='1'){event.preventDefault();return}form.dataset.busySubmit='1';const button=form.querySelector('button[type="submit"],button:not([type])');const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Processando…'}startLoading('Salvando informações…');try{return await listener.call(this,event)}finally{if(button){button.disabled=false;button.textContent=previous||'Enviar'}delete form.dataset.busySubmit;finishLoading()}};return nativeAddEventListener.call(this,type,wrapped,options)}return nativeAddEventListener.call(this,type,listener,options)}
+EventTarget.prototype.addEventListener=function(type,listener,options){if(type==='submit'&&this instanceof HTMLFormElement&&this.id!=='authform'&&this.id!=='sendform'&&this.id!=='cpfRegistrationForm'&&typeof listener==='function'){const form=this;const wrapped=async function(event){if(form.dataset.busySubmit==='1'){event.preventDefault();return}form.dataset.busySubmit='1';const button=form.querySelector('button[type="submit"],button:not([type])');const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Processando…'}startLoading('Salvando informações…');try{return await listener.call(this,event)}finally{if(button){button.disabled=false;button.textContent=previous||'Enviar'}delete form.dataset.busySubmit;finishLoading()}};return nativeAddEventListener.call(this,type,wrapped,options)}return nativeAddEventListener.call(this,type,listener,options)}
 function head(t,s,extra){return '<div class="head"><div><h1>'+t+'</h1><div class="muted small">'+(s||'')+'</div></div>'+(extra||'')+'</div>'}
 function navIcon(name){const p={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plane:'<path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/>', 'layout-dashboard':'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>', 'user-round':'<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>', 'users-round':'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', 'message-circle':'<path d="M21 11.5a8.5 8.5 0 0 1-12.7 7.4L3 21l2.1-5.3A8.5 8.5 0 1 1 21 11.5Z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>', 'briefcase-business':'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>',heart:'<path d="M20.8 8.7c0 5.5-8.8 11.3-8.8 11.3S3.2 14.2 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z"/>','calendar-days':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',luggage:'<rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2M8 21v-3M16 21v-3M8 11v6M16 11v6"/>','messages-square':'<path d="M21 15a3 3 0 0 1-3 3H8l-5 3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/><path d="M8 9h8M8 13h5"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',star:'<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>','circle-help':'<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.7c-1.2 1.2-1.9 1.4-1.9 3M12 17h.01"/>','chart-no-axes-combined':'<path d="M3 3v18h18M7 14l4-4 4 3 6-7"/><path d="M17 6h4v4"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};return '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(p[name]||p['circle-help'])+'</svg>'}
 function navMarkup(){return navs.filter(n=>n[0]!=='executive'||isLumaAdmin).map(n=>'<button class="navbtn '+(page===n[0]?'active':'')+'" data-page="'+n[0]+'" '+(page===n[0]?'aria-current="page"':'')+'><span>'+navIcon(n[1])+'</span>'+n[2]+(n[0]==='notifications'&&unreadNotificationCount?'<i class="nav-unread-count">'+(unreadNotificationCount>99?'99+':unreadNotificationCount)+'</i>':'')+(n[0]==='chat'&&unreadMessageCount?'<i class="nav-unread-count">'+(unreadMessageCount>99?'99+':unreadMessageCount)+'</i>':'')+'</button>').join('')}
@@ -267,7 +267,7 @@ async function callApi(op,body){
  return data;
 }
 function authMsg(s){const el=$('authmsg');el.textContent=s||'';const success=/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
-function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
+function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
 function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
@@ -290,7 +290,7 @@ function boot(){
   if(!user){
    profile={full_name:'viajante',id:null};
    revealApp();$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');
-   if(authCallbackMessage){$('auth').classList.remove('hidden');authMsg(authCallbackMessage)}else $('auth').classList.add('hidden');
+   if(new URLSearchParams(location.search).get('login')==='1'){history.replaceState({},'',location.pathname);setAuthMode('login');openAuth()}else if(authCallbackMessage){$('auth').classList.remove('hidden');authMsg(authCallbackMessage)}else $('auth').classList.add('hidden');
    const publicResort=new URLSearchParams(location.search).get('openResort');if(publicResort){await loadBase();selectedResortId=publicResort;await go('resort')}else{const catalogLoad=loadBase();await go('home');catalogLoad.then(()=>{if(!user&&page==='home')home().catch(err)}).catch(error=>{console.warn('Catálogo público ainda não disponível; a página inicial permanece acessível:',error)})}return;
   }
   try{const adminCheck=await sb.from('luma_crm_admins').select('user_id').eq('user_id',user.id).maybeSingle();isLumaAdmin=!adminCheck.error&&!!adminCheck.data}catch(adminError){isLumaAdmin=false;console.warn('Admin panel check unavailable:',adminError)}
@@ -339,20 +339,55 @@ function attachPhotonAutocomplete(input,opts={}){
  const wrap=document.createElement('div');wrap.className='photon-wrap';input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);
  const panel=document.createElement('div');panel.className='photon-suggestions hidden';panel.setAttribute('role','listbox');wrap.appendChild(panel);
  let timer,controller,seq=0;
- const close=()=>{panel.classList.add('hidden');panel.replaceChildren()};
+ const close=()=>{seq++;clearTimeout(timer);controller?.abort();panel.classList.add('hidden');panel.replaceChildren()};
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
  const show=(msg)=>{panel.replaceChildren();const x=document.createElement('div');x.className='photon-status';x.textContent=msg;panel.append(x);panel.classList.remove('hidden')};
- const render=items=>{panel.replaceChildren();if(!items.length){show('Nenhuma opção encontrada. Refine a busca.');return}items.forEach(x=>{const btn=document.createElement('button');btn.type='button';btn.className='photon-option';btn.setAttribute('role','option');const t=document.createElement('strong'),d=document.createElement('small');t.textContent=x.value;d.textContent=x.detail||'';btn.append(t,d);btn.addEventListener('pointerdown',e=>e.preventDefault());btn.addEventListener('click',()=>{input.value=x.value;input.dispatchEvent(new Event('change',{bubbles:true}));x.select?.();close()});panel.append(btn)});panel.classList.remove('hidden')};
- input.addEventListener('input',()=>{clearTimeout(timer);controller?.abort();const q=input.value.trim();if(q.length<2){close();return}timer=setTimeout(async()=>{const id=++seq;controller=new AbortController();show('Buscando opções…');try{let items=[];
+ const render=items=>{panel.replaceChildren();if(!items.length){show('Nenhuma opção encontrada. Refine a busca.');return}items.forEach(x=>{const btn=document.createElement('button');btn.type='button';btn.className='photon-option';btn.setAttribute('role','option');const t=document.createElement('strong'),d=document.createElement('small');t.textContent=x.value;d.textContent=x.detail||'';btn.append(t,d);btn.addEventListener('pointerdown',e=>e.preventDefault());btn.addEventListener('click',()=>{input.value=x.value;x.select?.();input.dispatchEvent(new Event('change',{bubbles:true}));close()});panel.append(btn)});panel.classList.remove('hidden')};
+ input.addEventListener('input',()=>{close();const q=input.value.trim();if(q.length<2){close();return}timer=setTimeout(async()=>{const id=++seq;controller=new AbortController();show('Buscando opções…');try{let items=[];
   if(opts.kind==='state'&&(!opts.countryInput?.value||norm(opts.countryInput.value).includes('brasil')||norm(opts.countryInput.value).includes('brazil')))items=brStates.filter(x=>norm(x[0]).includes(norm(q))||norm(x[1]).includes(norm(q))).slice(0,12).map(x=>({value:x[0],detail:x[1]}));
   else if(opts.kind==='country'){const dn=new Intl.DisplayNames([appLanguage==='en'?'en':appLanguage==='es'?'es':'pt-BR'],{type:'region'});items=isoCountries.map(c=>dn.of(c)).filter(x=>norm(x).includes(norm(q))).slice(0,12).map(value=>({value}))}
-  else if(opts.kind==='city'&&(!opts.countryInput?.value||norm(opts.countryInput.value).includes('brasil')||norm(opts.countryInput.value).includes('brazil'))){const rawState=(opts.stateInput?.value||'').trim();const stateMatch=brStates.find(x=>norm(x[0])===norm(rawState)||norm(x[1])===norm(rawState));const uf=stateMatch?.[0]||(rawState.length===2?rawState.toUpperCase():'');let rows;if(uf){const res=await fetch('https://servicodados.ibge.gov.br/api/v1/localidades/estados/'+encodeURIComponent(uf)+'/municipios',{signal:controller.signal});if(!res.ok)throw Error('IBGE');rows=await res.json()}else{if(!window.__swapstayMunicipalitiesPromise)window.__swapstayMunicipalitiesPromise=fetch('https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome').then(r=>{if(!r.ok)throw Error('IBGE');return r.json()}).catch(e=>{window.__swapstayMunicipalitiesPromise=null;throw e});rows=await window.__swapstayMunicipalitiesPromise;}items=rows.filter(x=>norm(x.nome).includes(norm(q))).slice(0,12).map(x=>({value:x.nome,detail:uf||'Brasil',select:()=>{if(opts.countryInput)opts.countryInput.value='Brasil';if(opts.stateInput&&!uf){const ufName=x.microrregiao?.mesorregiao?.UF;if(ufName)opts.stateInput.value=ufName.sigla}}}))}
-  else {const url='https://photon.komoot.io/api/?q='+encodeURIComponent(q)+'&limit=25&lang=pt';const res=await fetch(url,{signal:controller.signal});if(!res.ok)throw Error('Photon');const data=await res.json(),seen=new Set();for(const f of data.features||[]){const p=f.properties||{};let value='',detail='';if(opts.kind==='city'){if(!['city','town','village','municipality','locality'].includes(String(p.type||'').toLowerCase()))continue;value=p.city||p.name||'';detail=[p.state,p.country].filter(Boolean).join(' · ')}else if(opts.kind==='state'){value=p.state||'';detail=p.country||''}else{value=p.country||''}const k=norm(value);if(!k||seen.has(k))continue;seen.add(k);items.push({value,detail});if(items.length===12)break}}
+  else if(opts.kind==='city'&&(!opts.countryInput?.value||norm(opts.countryInput.value).includes('brasil')||norm(opts.countryInput.value).includes('brazil'))){const rawState=(opts.stateInput?.value||'').trim();const stateMatch=brStates.find(x=>norm(x[0])===norm(rawState)||norm(x[1])===norm(rawState));const uf=stateMatch?.[0]||(rawState.length===2?rawState.toUpperCase():'');let rows;if(uf){const res=await fetch('https://servicodados.ibge.gov.br/api/v1/localidades/estados/'+encodeURIComponent(uf)+'/municipios',{signal:controller.signal});if(!res.ok)throw Error('IBGE');rows=await res.json()}else{if(!window.__swapstayMunicipalitiesPromise)window.__swapstayMunicipalitiesPromise=fetch('https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome').then(r=>{if(!r.ok)throw Error('IBGE');return r.json()}).catch(e=>{window.__swapstayMunicipalitiesPromise=null;throw e});rows=await window.__swapstayMunicipalitiesPromise;}items=rows.filter(x=>norm(x.nome).includes(norm(q))).slice(0,12).map(x=>({value:x.nome,detail:uf||x.microrregiao?.mesorregiao?.UF?.sigla||x['regiao-imediata']?.['regiao-intermediaria']?.UF?.sigla||'Brasil',select:()=>{if(opts.countryInput)opts.countryInput.value='Brasil';if(opts.stateInput&&!uf){const ufName=x.microrregiao?.mesorregiao?.UF||x['regiao-imediata']?.['regiao-intermediaria']?.UF;if(ufName)opts.stateInput.value=ufName.sigla}}}))}
+  else {
+   const region=opts.countryInput?.value.trim()||'';
+   const regionNames=new Intl.DisplayNames(['pt-BR'],{type:'region'});
+   const code=region&&isoCountries.find(c=>[c,regionNames.of(c),new Intl.DisplayNames(['en'],{type:'region'}).of(c),new Intl.DisplayNames(['es'],{type:'region'}).of(c)].some(v=>norm(v)===norm(region)));
+   const seen=new Set();
+   function add(value,detail,select){
+    const key=norm(value+'|'+detail);
+    if(value&&value.length<=(input.maxLength>0?input.maxLength:120)&&!seen.has(key)&&items.length<12){seen.add(key);items.push({value,detail,select})}
+   }
+   if(!opts.kind){
+    for(const r of resorts||[]){
+     if(norm(r.name).includes(norm(q)))add(r.name,[r.city,r.state,r.country].filter(Boolean).join(' · '));
+     if(items.length>=4)break;
+    }
+    if(items.length&&id===seq)render(items);
+   }
+   const query=[q,opts.stateInput?.value,region].filter(Boolean).join(', ');
+   const res=await fetch('https://photon.komoot.io/api/?q='+encodeURIComponent(query)+'&limit=25',{signal:controller.signal});
+   if(!res.ok)throw Error('Photon');
+   for(const f of (await res.json()).features||[]){
+    const p=f.properties||{},cc=p.countrycode?.toUpperCase();
+    if(code&&code!==cc)continue;
+    const country=cc&&/^[A-Z]{2}$/.test(cc)?regionNames.of(cc):p.country;
+    if(opts.kind==='city'){
+     const city=p.city||(['city','town','village','municipality','locality'].includes(p.type)?p.name:'');
+     if(!norm(city).includes(norm(q)))continue;
+     add(city,[p.state,country].filter(Boolean).join(' · '),()=>{if(opts.stateInput)opts.stateInput.value=p.state||'';if(opts.countryInput&&country)opts.countryInput.value=country});
+    }else if(opts.kind==='state'){
+     const state=p.state||(p.type==='state'?p.name:'');
+     if(norm(state).includes(norm(q)))add(state,country);
+    }else if(p.name){
+     const place=[...new Set([p.name,p.city,p.state,country].filter(Boolean))];
+     add(place.join(', '),p.osm_value==='hotel'?'Hotel':'OpenStreetMap · Photon');
+    }
+   }
+  }
   if(id===seq)render(items)
- }catch(e){if(e.name!=='AbortError'&&id===seq)show('Não foi possível consultar agora. Tente novamente.')}},250)});
+ }catch(e){if(e.name!=='AbortError'&&id===seq&&!panel.querySelector('button'))show('Não foi possível consultar agora. Tente novamente.')}},250)});
  input.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='ArrowDown'){const x=panel.querySelector('button');if(x){e.preventDefault();x.focus()}}});
  input.addEventListener('blur',()=>setTimeout(()=>{if(!wrap.contains(document.activeElement))close()},160));
- document.addEventListener('pointerdown',e=>{if(!wrap.contains(e.target))close()});
+ wrap.addEventListener('focusout',()=>setTimeout(()=>{if(!wrap.contains(document.activeElement))close()},160));
 }
 async function lookupCep(cep){
  const digits=String(cep||'').replace(/\D/g,'');if(digits.length!==8)throw Error('Digite os 8 números do CEP.');
@@ -370,8 +405,14 @@ function wireCepField(form,city,state,country,address){
 function wireLocationFields(form){
  if(!form)return;const city=form.querySelector('[name="city"],#onboardCity'),state=form.querySelector('[name="state"],#onboardState'),country=form.querySelector('[name="country"],#onboardCountry'),address=form.querySelector('[name="address"],#onboardAddress');
  if(city){city.removeAttribute('list');attachPhotonAutocomplete(city,{kind:'city',stateInput:state,countryInput:country})}
- if(state){state.removeAttribute('list');attachPhotonAutocomplete(state,{kind:'state'})}
+ if(state){state.removeAttribute('list');attachPhotonAutocomplete(state,{kind:'state',countryInput:country})}
  if(country){country.removeAttribute('list');attachPhotonAutocomplete(country,{kind:'country'})}
+ if(country&&!country.dataset.ssLinked){
+  country.dataset.ssLinked='1';
+  let oldCountry=country.value,oldState=state?.value;
+  country.addEventListener('change',()=>{if(oldCountry!==country.value&&country===document.activeElement){if(state)state.value='';if(city)city.value=''}oldCountry=country.value});
+  state?.addEventListener('change',()=>{if(oldState!==state.value&&state===document.activeElement&&city)city.value='';oldState=state.value});
+ }
  wireCepField(form,city,state,country,address);
 }
 
@@ -860,7 +901,31 @@ async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!second
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
-function openAuth(message){$('auth').classList.remove('hidden');if(message)authMsg(message)}function closeAuth(){$('auth').classList.add('hidden')}async function signOut(){try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith('swapstay:bookings:v1:'))localStorage.removeItem(key)}}catch(cacheError){}if(chatChannel){sb.removeChannel(chatChannel);chatChannel=null}if(requestChannel){sb.removeChannel(requestChannel);requestChannel=null}if(messageChannel){sb.removeChannel(messageChannel);messageChannel=null}if(notificationChannel){sb.removeChannel(notificationChannel);notificationChannel=null}if(socialChannel){sb.removeChannel(socialChannel);socialChannel=null}await sb.auth.signOut();user=null;profile=null;revealApp();$('auth').classList.add('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');await loadBase();await go('home');toast('Você saiu da conta.')}
+function openAuth(message){$('auth').classList.remove('hidden');if(message)authMsg(message)}function closeAuth(){$('auth').classList.add('hidden')}let signingOut=false;
+function returnToLogin(){
+ if(window.__ssSignedOut)return;
+ window.__ssSignedOut=true;
+ user=null;profile=null;isLumaAdmin=false;
+ try{
+  sessionStorage.removeItem('swapstay:resume-snapshot:v1');
+  sessionStorage.removeItem('swapstay-current-page');
+  for(const key of Object.keys(localStorage))if(key.startsWith('swapstay:bookings:v1:'))localStorage.removeItem(key);
+ }catch{}
+ $('main').replaceChildren();$('modalroot').replaceChildren();
+ $('app').classList.add('hidden');$('authpass').value='';
+ setAuthMode('login');openAuth();
+ location.replace(location.pathname+'?login=1');
+}
+async function signOut(){
+ if(signingOut)return;
+ signingOut=true;
+ try{
+  const {error}=await sb.auth.signOut();
+  if(error)throw error;
+  returnToLogin();
+ }catch{signingOut=false;toast('Não foi possível sair. Verifique sua conexão e tente novamente.')}
+}
+window.addEventListener('pageshow',e=>{if(e.persisted&&user){$('app').classList.add('hidden');location.reload()}});
 async function openPushSettingsPanel(){
  if(!user){toast('Entre na sua conta para ativar as notificações.');return}
  if(!('Notification' in window)){toast('Este navegador não oferece suporte a notificações push.');return}
@@ -969,7 +1034,7 @@ $('authform').addEventListener('submit',authSubmit);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeStoryViewer();closeModal();closeAuth()}if(e.target.id==='homesearch'&&e.key==='Enter'){searchText=e.target.value.trim();go('explore')}});
 window.addEventListener('online',()=>toast('Conexão restabelecida. Seus dados serão atualizados.'));
 window.addEventListener('offline',()=>toast('Você está offline. Clubs e histórico salvo continuam disponíveis para consulta.'));
-sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){window.__swapstayCleanupTripsRealtime?.();aiLoadedUser=null;aiConversation=null;if(notificationChannel){sb.removeChannel(notificationChannel);notificationChannel=null}if(messageChannel){sb.removeChannel(messageChannel);messageChannel=null}unreadNotificationCount=0;unreadMessageCount=0;user=null;profile=null;revealApp();$('auth').classList.add('hidden');$('accountbtn').classList.remove('hidden');$('signout').classList.add('hidden');loadBase().then(()=>go('home')).catch(err)}else if(event==='PASSWORD_RECOVERY'){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('recoverywrap').classList.remove('hidden');$('newpassword').focus();authMsg('Link validado. Defina sua nova senha abaixo.')}else if(event==='SIGNED_IN'&&session){boot().catch(err)}});
+sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){returnToLogin()}else if(event==='PASSWORD_RECOVERY'){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('recoverywrap').classList.remove('hidden');$('newpassword').focus();authMsg('Link validado. Defina sua nova senha abaixo.')}else if(event==='SIGNED_IN'&&session){boot().catch(err)}});
 wireLocationFields($('authform'));setAuthMode('login');
 const callbackParams=new URLSearchParams(location.hash.slice(1));
 const callbackQuery=new URLSearchParams(location.search);
