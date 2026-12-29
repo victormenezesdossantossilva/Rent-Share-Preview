@@ -1,0 +1,13 @@
+# Only ship the static client. Exclude source directories and build metadata.
+/*
+!/*.html
+!/*.css
+!/*.js
+!/*.svg
+!/apple-touch-icon.png
+!/manifest.webmanifest
+!/robots.txt
+!/llms.txt
+!/_headers
+!/.well-known/
+!/assets/
