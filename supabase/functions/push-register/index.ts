@@ -140,5 +140,23 @@ Deno.serve(async (req) => {
     return reply({ error: "device_state_update_failed" }, 503);
   }
 
-  return reply({ registered: true, subscription_id: data.id });
+  // A inscrição do navegador só deve ativar o envio após permissão explícita
+  // e assinatura Web Push validada e salva com sucesso.
+  const consentAt = new Date().toISOString();
+  const { error: preferenceError } = await admin.from("notification_preferences").upsert({
+    user_id: auth.user.id,
+    push_enabled: true,
+    push_consent_at: consentAt,
+    updated_at: consentAt,
+  }, { onConflict: "user_id" });
+  if (preferenceError) {
+    console.error("push_preference_enable_failed", {
+      user_id: auth.user.id,
+      code: preferenceError.code,
+      message: preferenceError.message?.slice(0, 160),
+    });
+    return reply({ error: "push_preference_update_failed" }, 503);
+  }
+
+  return reply({ registered: true, subscription_id: data.id, push_enabled: true });
 });
