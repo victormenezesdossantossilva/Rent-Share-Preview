@@ -1,6 +1,6 @@
 /* SwapStay service worker: offline app shell + push.
    Never cache authenticated Supabase/API responses or private user data. */
-const SHELL_CACHE = 'swapstay-shell-v69';
+const SHELL_CACHE = 'swapstay-shell-v70';
 const SHELL_ASSETS = ['/', '/index.html', '/app.js', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon.svg', '/brand-wordmark.svg', '/apple-touch-icon.svg', '/apple-touch-icon.png'];
 
 self.addEventListener('install', event => {
@@ -38,7 +38,7 @@ self.addEventListener('fetch', event => {
       const cache = await caches.open(SHELL_CACHE);
       try {
         const response = await fetch(request);
-        if (response.ok) await cache.put('/index.html', response.clone());
+        if (response.ok && ['/', '/index.html'].includes(url.pathname)) await cache.put('/index.html', response.clone());
         return response;
       } catch (_) {
         return (await cache.match('/index.html')) || (await cache.match('/')) || Response.error();

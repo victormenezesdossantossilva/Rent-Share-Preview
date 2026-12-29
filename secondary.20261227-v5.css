@@ -701,3 +701,93 @@
 @media(max-width:1080px){.ss-social-feed .social-columns{grid-template-columns:minmax(0,680px)!important}.ss-social-feed .social-aside{width:100%;max-width:680px;margin:0 auto}}
 @media(max-width:600px){.ss-social-feed .social-topline{gap:12px!important;align-items:flex-start!important;flex-direction:column}.ss-social-feed .social-topline h1{font-size:27px!important}.ss-social-feed .social-top-actions{width:100%;justify-content:flex-start}.ss-social-feed .ss-feed-create{margin-left:auto;min-height:44px}.ss-social-feed .post-card{padding:12px!important;border-radius:16px!important}.ss-social-feed .stories-panel,.ss-social-feed .composer{padding:13px!important}.ss-social-feed .post-actions{gap:3px!important}.ss-social-feed .post-actions button{font-size:11px!important;padding:6px!important}.ss-social-feed .social-columns{display:block!important}.ss-social-feed .social-aside{margin-top:22px}}
 @media(prefers-reduced-motion:reduce){.ss-social-feed *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Stories — controls, captions and replies each have room in the viewport. */
+body:has(#modalroot .story-viewer){overflow:hidden}
+#modalroot .story-viewer{height:min(860px,100dvh);outline:none;background:#081428}
+#modalroot .story-viewer-head{top:calc(18px + env(safe-area-inset-top));gap:7px;isolation:isolate}
+#modalroot .story-viewer-head::before{content:"";position:absolute;inset:-70px -20px -27px;z-index:-1;pointer-events:none;background:linear-gradient(#020b1ee0,transparent)}
+#modalroot .story-progress{top:calc(9px + env(safe-area-inset-top));z-index:5}
+#modalroot .story-viewer-user{min-width:0;flex:1}
+#modalroot .story-viewer-user>div{min-width:0}
+#modalroot .story-viewer-user b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+#modalroot .story-viewer-head button{flex-shrink:0;display:grid;place-items:center;padding:0!important;width:40px;height:40px;background:#07132680;border-radius:50%;color:#fff}
+#modalroot .story-viewer-head button[hidden]{display:none}
+#modalroot [data-play-story]{font-size:15px}
+#modalroot .story-view-stage{grid-template: minmax(0,1fr) / minmax(0,1fr);overflow:hidden;touch-action:pan-y pinch-zoom}
+#modalroot .story-view-media{min-height:0;object-fit:contain}
+#modalroot .story-view-stage:has(video) .story-hit{bottom:60px}
+#modalroot .story-view-caption{position:static;max-height:16dvh;flex-shrink:0;padding:10px 16px 12px;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+#modalroot .story-unavailable{color:#fff;padding:18px;text-align:center}
+#modalroot .story-viewer button:focus-visible{outline:2px solid white;outline-offset:-3px}
+@media(max-width:500px){#modalroot .story-viewer{border-radius:0;width:100%}}
+
+/* Feed — keep the image, author and actions together. */
+#main .ss-social-feed .social-topline{gap:12px!important;padding:6px 0 14px!important;margin-bottom:14px!important}
+#main .ss-social-feed .social-topline h1{font-size:clamp(23px,3vw,32px)!important;line-height:1.16;letter-spacing:-.035em}
+#main .ss-social-feed .social-topline .eyebrow{font-size:10px;letter-spacing:.13em}
+#main .ss-social-feed .stories-panel,#main .ss-social-feed .composer{padding:14px 16px!important;margin-bottom:14px!important;border-radius:18px!important}
+#main .ss-social-feed .guest-composer{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px;font-size:14px}
+#main .ss-social-feed .guest-composer .btn{width:auto!important;min-height:40px;padding:8px 12px!important}
+#main .ss-social-feed .stories-row{scroll-snap-type:x mandatory;overscroll-behavior-inline:contain}
+#main .ss-social-feed .story-bubble:not(.add-story)>span{border:0!important;background:conic-gradient(from 210deg,#00bca5,#1477e6,#754edd,#ff9561,#00bca5)!important;box-shadow:none!important}
+#main .ss-social-feed .story-bubble>span>*{border:2px solid white!important}
+#main #socialposts .post-card{padding:15px 0!important;border:1px solid #dce6ed!important;border-radius:20px!important;box-shadow:0 5px 20px #12325708!important;overflow:hidden;margin:0 0 20px!important}
+#main #socialposts .post-card>:is(.feedhead,.posttext,.muted,.comment-line,.feed-reason,.ss-post-open){margin-inline:16px!important}
+#main #socialposts .feedhead{margin-bottom:12px!important;gap:10px}
+#main #socialposts .feedhead .who{min-width:0}
+#main #socialposts .who :is(.ss-post-author,.muted){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#main #socialposts .post-carousel{grid-template-columns:minmax(0,1fr);width:100%;aspect-ratio:1;max-height:min(74svh,680px);grid-template-rows:minmax(0,1fr);border-radius:0!important;background:#081426!important;margin:0!important;touch-action:pan-y pinch-zoom}
+#main #socialposts .post-media{height:100%!important;width:100%!important;margin:0!important;max-height:min(74svh,680px)!important;object-fit:contain!important;border-radius:0!important;background:#081426!important}
+#main #socialposts .ss-no-media{display:grid;color:#fff;place-items:center;font-size:14px}
+#main #socialposts .post-actions{display:flex!important;flex-wrap:nowrap!important;border:0!important;gap:1px!important;padding:4px 8px!important;margin:0!important}
+#main #socialposts .post-actions button{display:inline-flex!important;align-items:center;justify-content:center;gap:5px;background:transparent!important;min-width:38px;min-height:44px;padding:5px 8px!important;font-size:13px!important;font-weight:650;color:#122b4b!important}
+#main #socialposts .post-actions .nav-icon{width:22px;height:22px;stroke-width:1.8}
+#main #socialposts .post-actions [data-liked=true]{color:#d52a58!important}
+#main #socialposts .post-actions [data-saved=true]{color:#007a84!important}
+#main #socialposts .post-actions :is([data-liked=true],[data-saved=true]) svg{fill:currentColor}
+#main #socialposts .post-actions [data-postsave]{order:2;margin-left:auto}
+#main #socialposts .post-actions [data-postmenu]{order:3;font-size:20px!important}
+#main #socialposts .posttext{margin-block:0 12px!important;line-height:1.52;font-size:15px}
+#main #socialposts .ss-post-open{display:block;background:none;border:0;padding:6px 0;color:#346484;font-size:13px;font-weight:600;min-height:36px;text-align:left}
+#main #socialposts .comment-line{overflow-wrap:anywhere}
+@media(max-width:600px){
+ #main .ss-social-feed .social-topline{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;flex-wrap:wrap}
+ #main .ss-social-feed .social-top-actions{width:auto!important;gap:5px!important}
+ #main .ss-social-feed .social-top-actions [data-page=chat],#main .ss-social-feed .social-top-actions [data-page=notifications]{display:none!important}
+ #main .ss-social-feed .stories-panel .row .muted{display:none}
+ #main .ss-social-feed .stories-panel:has(.stories-row>.muted:only-child){display:none}
+ #main .ss-social-feed .guest-composer{flex-direction:row!important;gap:6px;font-size:13px}
+ #main .ss-social-feed .guest-composer>div{flex:1;text-align:left}
+ #main .ss-social-feed .feed-toolbar{margin-block:8px!important}
+ #main #socialposts .post-actions button{padding:4px!important;min-width:34px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #main :is(.ss-social-feed button,.resort-card,.market-card,.ss-place){transition:box-shadow .2s,transform .18s,background-color .2s}
+ #main :is(.ss-social-feed button,.ss-place,.resort-open):active{transform:scale(.96)}
+ #main #socialposts .post-media,#modalroot :is(.story-view-media,.post-detail-card){animation:ss-reveal .22s ease-out}
+ #main #socialposts [data-liked=true] svg{animation:ss-favorite .3s ease-out}
+ @keyframes ss-reveal{from{opacity:.45;transform:translateY(4px)}}
+ @keyframes ss-favorite{50%{transform:scale(1.22)}}
+}
+
+#main .ss-experiences{min-width:0;max-width:100%;margin:24px 0 28px}
+.ss-experiences>div:first-child{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+#main .ss-experiences h2{margin:0 auto 0 0;color:#0b2444;font-size:clamp(18px,2.2vw,24px);letter-spacing:-.035em}
+.ss-experiences [data-step]{flex:0 0 40px;height:40px;background:white;border-radius:50%;border:1px solid #d8e3ec;font-size:24px;color:#113660}
+.ss-experiences [data-step]:disabled{opacity:.38}
+.ss-destinations{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding:3px 0 6px}
+.ss-destinations::-webkit-scrollbar{display:none}
+.ss-place{isolation:isolate;display:flex;position:relative;align-items:flex-end;scroll-snap-align:start;text-align:left;overflow:hidden;border-radius:18px;background:linear-gradient(145deg,#087582,#12345d);color:white;border:0;padding:15px;flex:0 0 clamp(154px,42vw,218px);aspect-ratio:4/5}
+.ss-place img,.ss-place::before{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;z-index:-2}
+.ss-place::before{content:"";background:linear-gradient(0deg,#04142ef7,transparent 78%);z-index:-1}
+.ss-place span,.ss-place b,.ss-place small{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:white}
+.ss-place b{font-size:18px;letter-spacing:-.025em}
+.ss-place small{font-size:12px;line-height:1.8}
+.ss-place:focus-visible{outline:3px solid #3adacc;outline-offset:-4px}
+.explore-resort-grid .resort-card{content-visibility:auto;contain-intrinsic-size:auto 330px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ #main :is(.explore-block .resort-card,.explore-block .market-card,.ss-place):hover{transform:translateY(-3px);box-shadow:0 8px 22px #0e26451a}
+ .ss-place img{transition:transform .45s}
+ .ss-place:hover img{transform:scale(1.045)}
+}
