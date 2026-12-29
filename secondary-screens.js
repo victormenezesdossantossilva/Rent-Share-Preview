@@ -1956,20 +1956,57 @@ function pushDeviceId(){
  catch(_){return crypto.randomUUID()}
 }
 
-async function registerPushDevice(payload){
- const sessionResult=await sb.auth.getSession();
- const accessToken=sessionResult?.data?.session?.access_token;
- if(sessionResult?.error||!accessToken)throw new Error('Sua sessão expirou. Entre novamente e tente ativar as notificações.');
- const response=await fetch(SUPA_URL+'/functions/v1/push-register',{
-  method:'POST',mode:'cors',cache:'no-store',
-  headers:{apikey:SUPA_KEY,Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},
-  body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)
- });
- const data=await response.json().catch(()=>({error:'Resposta inválida do servidor'}));
- if(!response.ok||!data.registered&&payload.permission_state==='granted'){
-  throw new Error((data.error||'Falha no registro do dispositivo')+(data.code?' ('+data.code+')':'')+' — HTTP '+response.status);
+async function registerPushDevice(payload,owner=user?.id,retry={used:false}){
+ const login=()=>new Error('Sua sessão expirou. Entre novamente para ativar as notificações.');
+ for(let refresh=false;;refresh=true){
+  if(!owner||user?.id!==owner)throw login();
+  let sessionResult;
+  try{
+   sessionResult=await withPushTimeout(refresh?sb.auth.refreshSession():sb.auth.getSession(),12000,'Sessão indisponível');
+  }catch{throw login()}
+  const session=sessionResult?.data?.session;
+  if(sessionResult?.error||!session?.access_token||session.user?.id!==owner||user?.id!==owner)throw login();
+  const response=await fetch(SUPA_URL+'/functions/v1/push-register',{
+   method:'POST',mode:'cors',cache:'no-store',redirect:'error',
+   headers:{apikey:SUPA_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
+   body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)
+  });
+  if(user?.id!==owner)throw login();
+  if(response.status===401){
+   if(retry.used)throw login();
+   retry.used=true;continue;
+  }
+  const data=await response.json().catch(()=>null);
+  if(!response.ok||!data||(!data.registered&&payload.permission_state==='granted')){
+   const error=new Error('Falha no registro do dispositivo (HTTP '+response.status+'). Tente novamente.');
+   error.replaceSubscription=[400,410].includes(response.status)&&['invalid_subscription','invalid_endpoint','endpoint_gone'].includes(data?.error);
+   throw error;
+  }
+  return {data,error:null};
  }
- return {data,error:null};
+}
+
+async function syncPushSubscription(manager,key,owner,deviceId){
+ let sub=await withPushTimeout(manager.getSubscription(),8000,'Não foi possível consultar a inscrição.');
+ const retry={used:false};
+ for(let round=0;round<2;round++){
+  if(user?.id!==owner)throw new Error('A conta mudou. Entre novamente.');
+  const reused=!!sub;
+  if(!sub)sub=await withPushTimeout(manager.subscribe({userVisibleOnly:true,applicationServerKey:key}),12000,'Não foi possível criar a inscrição.');
+  const old=sub.options?.applicationServerKey;
+  let raw;
+  try{raw=sub.toJSON()}catch{}
+  const invalid=!raw?.endpoint||!raw.keys?.auth||!raw.keys?.p256dh||
+   (sub.expirationTime!=null&&sub.expirationTime<=Date.now())||
+   (old&&(old.byteLength!==key.length||key.some((byte,i)=>byte!==new Uint8Array(old)[i])));
+  if(!invalid){
+   try{
+    return await registerPushDevice({provider:'webpush',platform:'web',device_id:deviceId,subscription:raw,reused,permission_state:'granted',user_agent:navigator.userAgent},owner,retry);
+   }catch(error){if(!error.replaceSubscription||round===1)throw error}
+  }
+  if(user?.id!==owner||round===1||!await withPushTimeout(sub.unsubscribe(),8000,'Inscrição indisponível.'))throw new Error('Não foi possível renovar a inscrição. Tente novamente.');
+  sub=null;
+ }
 }
 
 let pushRegistrationTask=null;
@@ -1985,7 +2022,7 @@ async function activatePush(){
  const deviceId=pushDeviceId();
  let permission=await requestNotificationPermissionSafely();
  if(permission!=='granted'){
-  await registerPushDevice({provider:'webpush',platform:'web',device_id:deviceId,permission_state:permission==='denied'?'denied':'default',user_agent:navigator.userAgent}).catch(error=>console.warn('push permission state could not be saved',error));
+  await registerPushDevice({provider:'webpush',platform:'web',device_id:deviceId,permission_state:permission==='denied'?'denied':'default',user_agent:navigator.userAgent},owner).catch(()=>console.warn('push permission state could not be saved'));
   if(permission==='denied')throw new Error('O navegador bloqueou as notificações. Abra as informações do site pelo ícone ao lado do endereço, entre em Permissões e altere Notificações para Permitir. Depois volte e tente novamente.');
   throw new Error('A solicitação de permissão não foi concluída. O painel continua disponível; verifique a permissão do site e tente novamente.');
  }
@@ -1996,18 +2033,8 @@ async function activatePush(){
  const keyResponse=await fetch(SUPA_URL+'/functions/v1/push-dispatch?action=public-key',{method:'GET',headers:{apikey:SUPA_KEY},cache:'no-store',signal:AbortSignal.timeout(10000)});
  if(!keyResponse.ok){let detail='';try{detail=(await keyResponse.json()).error||''}catch(_){}throw new Error(detail||'O servidor de notificações não respondeu (HTTP '+keyResponse.status+').')}
  const keyData=await keyResponse.json();if(!keyData.publicKey)throw new Error('O servidor não disponibilizou a chave pública de notificações.');
- let sub=await withPushTimeout(reg.pushManager.getSubscription(),8000,'A consulta da inscrição push demorou demais. Tente novamente.');
- const key=pushKeyBytes(keyData.publicKey),old=sub?.options?.applicationServerKey;
- if(old&&(old.byteLength!==key.length||key.some((byte,i)=>byte!==new Uint8Array(old)[i]))){
-  if(!await sub.unsubscribe())throw new Error('Não foi possível atualizar a inscrição. Tente novamente.');
-  sub=null;
- }
- if(!sub)sub=await withPushTimeout(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKeyBytes(keyData.publicKey)}),12000,'A criação da inscrição push demorou demais. Confira a permissão do navegador e tente novamente.');
- const raw=sub.toJSON(),keys=raw.keys||{};
- if(!raw.endpoint||!keys.p256dh||!keys.auth)throw new Error('O navegador criou uma assinatura incompleta. Tente novamente.');
- if(user?.id!==owner)throw new Error('A conta mudou. Tente ativar novamente.');
- const saved=await withPushTimeout(registerPushDevice({provider:'webpush',platform:'web',device_id:deviceId,subscription:raw,permission_state:'granted',user_agent:navigator.userAgent}),14000,'O servidor demorou para registrar este dispositivo. Tente novamente.');
- if(saved.error||!saved.data?.registered)throw new Error('A permissão foi concedida, mas o dispositivo não foi registrado: '+(saved.data?.error||saved.error?.message||'erro desconhecido'));
+ await syncPushSubscription(reg.pushManager,pushKeyBytes(keyData.publicKey),owner,deviceId);
+ if(user?.id!==owner)throw new Error('A conta mudou. Entre novamente.');
  toast('Notificações push ativadas neste dispositivo!');if(page==='notifications')await renderNotifications();
 }
 
@@ -2146,31 +2173,36 @@ $('trustStart')?.addEventListener('click',()=>{
   if(button?.disabled)return;
   cpfSaving.add(authenticatedUser.id);field.readOnly=true;form.setAttribute('aria-busy','true');
   if(button){button.disabled=true;button.textContent='Cadastrando…';}
+  class RegistrationError extends Error{}
   try{
    const cpf=digits();
    const session=await sb.auth.getSession();
-   if(session.error||session.data?.session?.user?.id!==authenticatedUser.id)throw new Error('Sessão inválida. Entre novamente antes de cadastrar o CPF.');
+   if(session.error||session.data?.session?.user?.id!==authenticatedUser.id)throw new RegistrationError('Sessão inválida. Entre novamente antes de cadastrar o CPF.');
    const result=await sb.rpc('register_my_cpf_with_consent',{
     p_cpf:cpf,p_consent:form.elements.cpfConsent.checked,p_consent_version:'swapstay-cpf-v1'
    });
    const reason=result.error?.message||'';
    if(reason.includes('cpf_rate_limit')){
     const mins=Math.ceil(Number(result.error.details)/60);
-    throw new Error('Limite de tentativas atingido. '+(mins>0?'Tente de novo em '+mins+' min.':'Tente mais tarde.'));
+    throw new RegistrationError('Limite de tentativas atingido. '+(mins>0?'Tente de novo em '+mins+' min.':'Tente mais tarde.'));
    }
-   if(reason.includes('profile_not_ready'))throw new Error('Seu perfil ainda está sendo criado. Aguarde alguns segundos e tente novamente.');
-   if(result.error&&!reason.includes('cpf_already_linked')){
+   if(reason.includes('profile_not_ready'))throw new RegistrationError('Seu perfil ainda está sendo criado. Aguarde alguns segundos e tente novamente.');
+   if(result.error){
     if(result.status===0||/fetch|network|timeout|offline/i.test(reason))throw new TypeError();
-    throw new Error(result.error.code==='28000'?'Entre novamente e tente cadastrar o CPF.':'O servidor não confirmou o cadastro. Tente novamente.');
+    if(result.error.code==='22023')throw new RegistrationError('Confira os dígitos do CPF e tente novamente.');
+    if(reason.includes('cpf_already_linked'))throw new RegistrationError('O cadastro anterior foi preservado. Reabra as configurações ou procure o suporte.');
+    throw new RegistrationError(result.error.code==='28000'||result.status===401?'Entre novamente e tente cadastrar o CPF.':'O servidor não confirmou o cadastro. Tente novamente.');
    }
-   if(result.data!==true&&!reason.includes('cpf_already_linked'))throw new Error('Não foi possível vincular o CPF. Confira o número ou procure a Luma.');
+   if(result.data===false)throw new RegistrationError('Não foi possível vincular o CPF. Confira os dados. Se já usou o SwapStay, recupere seu acesso ou procure o suporte pela Luma.');
+   if(result.data!==true)throw new RegistrationError('O servidor não confirmou o cadastro. Tente novamente.');
    if(user?.id!==authenticatedUser.id)return;
    profile={...(profile||{}),cpf_registered:true};
    if(form.isConnected)closeModal();
    if($('trustStart'))$('trustStart').textContent='CPF cadastrado';
-   toast(reason.includes('cpf_already_linked')?'Esta conta já tem CPF cadastrado. O número anterior foi mantido.':'CPF cadastrado com segurança.');
+   toast('CPF cadastrado com segurança.');
   }catch(error){
-   status.textContent=error instanceof TypeError||!navigator.onLine?'Falha de conexão. Não foi possível confirmar o cadastro. Reconecte-se e tente novamente.':error.message;
+   if(user?.id!==authenticatedUser.id)return;
+   status.textContent=error instanceof TypeError||!navigator.onLine?'Falha de conexão. Não foi possível confirmar o cadastro. Reconecte-se e tente novamente.':error instanceof RegistrationError?error.message:'Não foi possível confirmar o cadastro. Tente novamente.';
    toast(status.textContent);
   }finally{
    cpfSaving.delete(authenticatedUser.id);form.removeAttribute('aria-busy');field.readOnly=false;

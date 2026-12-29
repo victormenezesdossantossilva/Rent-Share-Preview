@@ -1,0 +1,38 @@
+from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
+import threading,os,subprocess
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+versions=[subprocess.check_output(['git','show','56ed724:sw.js']),Path('sw.js').read_bytes()]
+index=0
+class Handler(BaseHTTPRequestHandler):
+ def log_message(self,*args):pass
+ def do_GET(self):
+  self.send_response(200)
+  self.send_header('Cache-Control','no-store')
+  self.send_header('Content-Type','application/javascript' if self.path.endswith('.js') else 'text/html')
+  self.end_headers()
+  self.wfile.write(versions[index] if self.path=='/sw.js' else b'<title>test</title>')
+server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.environ.get('CHROME'),args=['--no-sandbox'])
+ ctx=b.new_context()
+ t=ctx.new_page()
+ base='http://127.0.0.1:'+str(server.server_port)
+ t.goto(base)
+ t.evaluate("""async()=>{await caches.open('other');await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});await navigator.serviceWorker.ready}""")
+ t.wait_for_function("navigator.serviceWorker.controller!==null")
+ assert 'swapstay-shell-v68' in t.evaluate('caches.keys()')
+ index=1
+ t.evaluate("""async()=>{window.changed=false;navigator.serviceWorker.addEventListener('controllerchange',()=>window.changed=true);await (await navigator.serviceWorker.ready).update()}""")
+ t.wait_for_function('changed',timeout=10000)
+ t.wait_for_function("navigator.serviceWorker.controller.state==='activated'",timeout=5000)
+ assert sorted(t.evaluate('caches.keys()'))==['other','swapstay-shell-v69']
+ for route in ['auth','functions','rest','storage','realtime']:
+  assert t.evaluate("async r=>{await fetch('/'+r+'/private.js');return !(await caches.match('/'+r+'/private.js'))}",route)
+ ctx.set_offline(True)
+ t.goto(base+'/fallback')
+ assert t.title()=='test'
+ b.close()
+server.shutdown()
+print('SW upgrade, cache isolation and offline navigation OK')

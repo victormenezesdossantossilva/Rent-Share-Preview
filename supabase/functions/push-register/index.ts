@@ -58,6 +58,16 @@ Deno.serve(async (req) => {
     return reply({ error: "invalid_permission_state" }, 400);
   }
 
+  if (permission === "granted" && body.reused === true) {
+    const { data: prior, error } = await admin.from("push_device_states")
+      .select("registration_state,last_error_code")
+      .eq("user_id", auth.user.id).eq("device_id", deviceId).maybeSingle();
+    if (error) return reply({ error: "device_lookup_failed" }, 503);
+    if (prior?.registration_state === "unregistered" && prior.last_error_code === "endpoint_gone") {
+      return reply({ error: "endpoint_gone" }, 410);
+    }
+  }
+
   const deviceState = {
     user_id: auth.user.id,
     device_id: deviceId,
@@ -118,7 +128,6 @@ Deno.serve(async (req) => {
     console.error("push_register_failed", {
       user_id: auth.user.id,
       code: error.code,
-      message: error.message?.slice(0, 180),
     });
     return reply({ error: "registration_failed", code: error.code }, 503);
   }
@@ -140,5 +149,22 @@ Deno.serve(async (req) => {
     return reply({ error: "device_state_update_failed" }, 503);
   }
 
-  return reply({ registered: true, subscription_id: data.id });
+  // A inscrição do navegador só deve ativar o envio após permissão explícita
+  // e assinatura Web Push validada e salva com sucesso.
+  const consentAt = new Date().toISOString();
+  const { error: preferenceError } = await admin.from("notification_preferences").upsert({
+    user_id: auth.user.id,
+    push_enabled: true,
+    push_consent_at: consentAt,
+    updated_at: consentAt,
+  }, { onConflict: "user_id" });
+  if (preferenceError) {
+    console.error("push_preference_enable_failed", {
+      user_id: auth.user.id,
+      code: preferenceError.code,
+    });
+    return reply({ error: "push_preference_update_failed" }, 503);
+  }
+
+  return reply({ registered: true, subscription_id: data.id, push_enabled: true });
 });

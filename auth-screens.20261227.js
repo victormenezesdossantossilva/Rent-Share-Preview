@@ -17,12 +17,7 @@ export async function onboardingPage(){
  const form=$('onboardingForm'),role=$('onboardRole'),host=$('onboardHostFields');
  role.addEventListener('change',()=>host.classList.toggle('hidden',role.value==='traveler'));
 
- const locate=$('onboardUseLocation');
- locate?.addEventListener('click',()=>{
-  if(!navigator.geolocation){toast('Seu navegador não oferece geolocalização.');return;}
-  locate.disabled=true;locate.textContent='Obtendo localização…';
-  navigator.geolocation.getCurrentPosition(pos=>{$('onboardLat').value=pos.coords.latitude.toFixed(6);$('onboardLng').value=pos.coords.longitude.toFixed(6);locate.disabled=false;locate.textContent='Localização preenchida';},error=>{toast(error.code===1?'Permita o acesso à localização no navegador.':'Não foi possível obter sua localização.');locate.disabled=false;locate.textContent='Usar localização deste dispositivo';},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
- });
+ wireDeviceLocation();
  const submitOnboarding=async e=>{
   e?.preventDefault?.();
   const b=$('onboardSubmit'),errorBox=$('onboardError');
@@ -36,6 +31,7 @@ export async function onboardingPage(){
   const shouldCreateProperty=propertyReady&&files.length>0;
   const lat=$('onboardLat')?.value.trim(),lng=$('onboardLng')?.value.trim();
   if(wantsHost&&((lat&&!lng)||(!lat&&lng))){fail('Informe latitude e longitude juntas.');return;}
+  if(wantsHost&&lat&&(!Number.isFinite(+lat)||!Number.isFinite(+lng)||Math.abs(+lat)>90||Math.abs(+lng)>180)){fail('Confira a latitude e a longitude.');return;}
   b.dataset.busy='1';b.disabled=true;b.textContent='Concluindo…';status('Validando sua sessão…');
   const timeout=ms=>new Promise((_,reject)=>setTimeout(()=>reject(new Error('A operação demorou mais que o esperado. Verifique sua conexão e tente novamente.')),ms));
   try{
@@ -83,4 +79,29 @@ export async function onboardingPage(){
  wireLocationFields(form);
  form.addEventListener('submit',submitOnboarding);
  $('onboardSubmit').addEventListener('click',e=>{e.preventDefault();submitOnboarding(e);});
+}
+
+function wireDeviceLocation(){
+ const locate=$('onboardUseLocation');
+ locate?.addEventListener('click',()=>{
+  const lat=$('onboardLat'),lng=$('onboardLng'),city=$('onboardCity');
+  const reset=()=>{locate.disabled=false;locate.textContent='Usar localização deste dispositivo'};
+  const manual=error=>{
+   reset();
+   const reason=({1:'Permissão de localização negada.',2:'Localização indisponível.',3:'Tempo de localização esgotado.'})[error?.code]||'Localização indisponível.';
+   toast(reason+' Informe cidade, estado e país manualmente. As coordenadas são opcionais.');
+   city?.focus();
+  };
+  try{
+   if(!navigator.geolocation)return manual();
+   locate.disabled=true;locate.textContent='Obtendo localização…';
+   const previous=[lat.value,lng.value];
+   navigator.geolocation.getCurrentPosition(({coords})=>{
+    reset();
+    if(!locate.isConnected||lat.value!==previous[0]||lng.value!==previous[1])return;
+    lat.value=coords.latitude.toFixed(6);lng.value=coords.longitude.toFixed(6);
+    locate.textContent='Coordenadas preenchidas';
+   },manual,{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+  }catch{manual()}
+ });
 }
