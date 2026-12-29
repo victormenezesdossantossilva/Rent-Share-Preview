@@ -334,6 +334,19 @@ function attachEmojiPicker(input){
  });
  return emojiPickerModulePromise.then(module=>module?.attachEmojiPicker(input));
 }
+async function locationFetch(url,{signal}={}){
+ const c=new AbortController(),abort=()=>c.abort();
+ if(signal?.aborted)abort();
+ signal?.addEventListener('abort',abort,{once:true});
+ const timer=setTimeout(abort,5000);
+ try{
+  const response=await fetch(url,{signal:c.signal});
+  if(!response.ok)throw Error('Serviço de localização indisponível.');
+  const data=await response.json();
+  return {ok:true,json:async()=>data};
+ }catch(error){if(c.signal.aborted&&!signal?.aborted)throw Error('Consulta demorou demais. Preencha manualmente.');throw error}
+ finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
+}
 function attachPhotonAutocomplete(input,opts={}){
  if(!input||input.dataset.locationAutocomplete)return;input.dataset.locationAutocomplete='1';input.removeAttribute('list');
  const wrap=document.createElement('div');wrap.className='photon-wrap';input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);
@@ -346,10 +359,10 @@ function attachPhotonAutocomplete(input,opts={}){
  input.addEventListener('input',()=>{close();const q=input.value.trim();if(q.length<2){close();return}timer=setTimeout(async()=>{const id=++seq;controller=new AbortController();show('Buscando opções…');try{let items=[];
   if(opts.kind==='state'&&(!opts.countryInput?.value||['br','brasil','brazil'].includes(norm(opts.countryInput.value))))items=brStates.filter(x=>norm(x[0]).includes(norm(q))||norm(x[1]).includes(norm(q))).slice(0,12).map(x=>({value:x[0],detail:x[1]}));
   else if(opts.kind==='country'){const dn=new Intl.DisplayNames([appLanguage==='en'?'en':appLanguage==='es'?'es':'pt-BR'],{type:'region'});items=isoCountries.map(c=>dn.of(c)).filter(x=>norm(x).includes(norm(q))).slice(0,12).map(value=>({value}))}
-  else if(opts.kind==='city'&&(!opts.countryInput?.value||['br','brasil','brazil'].includes(norm(opts.countryInput.value)))){const rawState=(opts.stateInput?.value||'').trim();const stateMatch=brStates.find(x=>norm(x[0])===norm(rawState)||norm(x[1])===norm(rawState));const uf=stateMatch?.[0]||(rawState.length===2?rawState.toUpperCase():'');let rows;try{if(uf){const res=await fetch('https://servicodados.ibge.gov.br/api/v1/localidades/estados/'+encodeURIComponent(uf)+'/municipios',{signal:controller.signal});if(!res.ok)throw Error('IBGE');rows=await res.json()}else{if(!window.__swapstayMunicipalitiesPromise)window.__swapstayMunicipalitiesPromise=fetch('https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome').then(r=>{if(!r.ok)throw Error('IBGE');return r.json()}).catch(e=>{window.__swapstayMunicipalitiesPromise=null;throw e});rows=await window.__swapstayMunicipalitiesPromise;}}
+  else if(opts.kind==='city'&&(!opts.countryInput?.value||['br','brasil','brazil'].includes(norm(opts.countryInput.value)))){const rawState=(opts.stateInput?.value||'').trim();const stateMatch=brStates.find(x=>norm(x[0])===norm(rawState)||norm(x[1])===norm(rawState));const uf=stateMatch?.[0]||(rawState.length===2?rawState.toUpperCase():'');let rows;try{if(uf){const res=await locationFetch('https://servicodados.ibge.gov.br/api/v1/localidades/estados/'+encodeURIComponent(uf)+'/municipios',{signal:controller.signal});if(!res.ok)throw Error('IBGE');rows=await res.json();if(!Array.isArray(rows)||!rows.length)throw Error('IBGE')}else{if(!window.__swapstayMunicipalitiesPromise)window.__swapstayMunicipalitiesPromise=locationFetch('https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome').then(async r=>{const rows=await r.json();if(!Array.isArray(rows)||!rows.length)throw Error('IBGE');return rows}).catch(e=>{window.__swapstayMunicipalitiesPromise=null;throw e});rows=await window.__swapstayMunicipalitiesPromise;}}
  catch(error){
   if(id!==seq)return;
-  const fallback=await fetch('https://geocoding-api.open-meteo.com/v1/search?language=pt&countryCode=BR&count=25&name='+encodeURIComponent(q),{signal:controller.signal});
+  const fallback=await locationFetch('https://geocoding-api.open-meteo.com/v1/search?language=pt&countryCode=BR&count=25&name='+encodeURIComponent(q),{signal:controller.signal});
   if(!fallback.ok)throw error;
   rows=(await fallback.json()).results?.flatMap(x=>{
    const state=brStates.find(([_,name])=>norm(name)===norm(x.admin1));
@@ -377,8 +390,8 @@ function attachPhotonAutocomplete(input,opts={}){
    const signal=controller.signal;
    let features=[];
    try{
-    const res=await fetch('https://photon.komoot.io/api/?q='+encodeURIComponent(query)+'&limit=25',{signal:AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(4500)]):signal});
-    if(res.ok)features=(await res.json()).features||[];
+    const res=await locationFetch('https://photon.komoot.io/api/?q='+encodeURIComponent(query)+'&limit=25',{signal:signal});
+    features=(await res.json()).features||[];
    }catch{if(signal.aborted)return}
    if(signal.aborted||id!==seq)return;
    for(const f of features){
@@ -400,7 +413,7 @@ function attachPhotonAutocomplete(input,opts={}){
    if(items.length<5&&(!opts.kind||!items.length)){
     if(items.length&&id===seq)render(items);
     try{
-     const cityResponse=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=8&language=pt&format=json',{signal});
+     const cityResponse=await locationFetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=8&language=pt&format=json',{signal});
      for(const place of (await cityResponse.json()).results||[]){
       if(code&&place.country_code!==code)continue;
       if(opts.kind==='city')add(place.name,[place.admin1,place.country].filter(Boolean).join(' · '),()=>{if(opts.stateInput)opts.stateInput.value=place.admin1||'';if(opts.countryInput)opts.countryInput.value=place.country||region});
@@ -420,15 +433,19 @@ function attachPhotonAutocomplete(input,opts={}){
 async function lookupCep(cep){
  const digits=String(cep||'').replace(/\D/g,'');if(digits.length!==8)throw Error('Digite os 8 números do CEP.');
  const lookups=[
-  async()=>{const r=await fetch('https://viacep.com.br/ws/'+digits+'/json/');if(!r.ok)throw Error('ViaCEP indisponível');const d=await r.json();if(d.erro)throw Error('CEP não encontrado');return {street:d.logradouro||'',city:d.localidade||'',state:d.uf||'',country:'Brasil'}},
-  async()=>{const r=await fetch('https://brasilapi.com.br/api/cep/v2/'+digits);if(!r.ok)throw Error('BrasilAPI indisponível');const d=await r.json();return {street:d.street||'',city:d.city||'',state:d.state||'',country:'Brasil'}}
- ];let err;for(const fn of lookups){try{const d=await fn();if(d.city&&d.state)return d}catch(e){err=e}}throw err||Error('CEP não encontrado.');
+  async()=>{const r=await locationFetch('https://viacep.com.br/ws/'+digits+'/json/');if(!r.ok)throw Error('ViaCEP indisponível');const d=await r.json();if(d.erro||!d.localidade||!brStates.some(([uf])=>uf===d.uf))throw Error('CEP não encontrado');return {street:d.logradouro||'',city:d.localidade||'',state:d.uf||'',country:'Brasil'}},
+  async()=>{const r=await locationFetch('https://brasilapi.com.br/api/cep/v2/'+digits);if(!r.ok)throw Error('BrasilAPI indisponível');const d=await r.json();return {street:d.street||'',city:d.city||'',state:d.state||'',country:'Brasil'}}
+ ];let err;for(const fn of lookups){try{const d=await fn();if(d.city&&brStates.some(([uf])=>uf===d.state))return d}catch(e){err=e}}throw err||Error('CEP não encontrado.');
 }
 function wireCepField(form,city,state,country,address){
  if(!form)return;let cep=form.querySelector('[name="cep"],[name="postal_code"],[name="zip"],#onboardCep');
  if(!cep&&(address||city)){const anchor=address||city;const label=document.createElement('label');label.className='label';label.textContent='CEP';cep=document.createElement('input');cep.className='input';cep.id='swapAutoCep';cep.inputMode='numeric';cep.autocomplete='postal-code';cep.maxLength=9;cep.placeholder='00000-000';anchor.parentNode.insertBefore(label,anchor);label.after(cep)}
- if(!cep||cep.dataset.cepReady)return;cep.dataset.cepReady='1';cep.inputMode='numeric';cep.autocomplete='postal-code';cep.maxLength=9;let busy=false;
- cep.addEventListener('input',()=>{const d=cep.value.replace(/\D/g,'').slice(0,8);cep.value=d.length>5?d.slice(0,5)+'-'+d.slice(5):d;if(d.length!==8||busy)return;busy=true;cep.setAttribute('aria-busy','true');lookupCep(d).then(x=>{if(address&&x.street)address.value=x.street;if(city)city.value=x.city;if(state)state.value=x.state;if(country)country.value=x.country;[address,city,state,country].filter(Boolean).forEach(el=>el.dispatchEvent(new Event('change',{bubbles:true}))) }).catch(e=>toast(e.message||'Não foi possível consultar o CEP.')).finally(()=>{busy=false;cep.removeAttribute('aria-busy')})});
+ if(!cep||cep.dataset.cepReady)return;cep.dataset.cepReady='1';cep.inputMode='numeric';cep.autocomplete='postal-code';cep.maxLength=9;let revision=0;
+ cep.addEventListener('input',()=>{const d=cep.value.replace(/\D/g,'').slice(0,8);cep.value=d.length>5?d.slice(0,5)+'-'+d.slice(5):d;const current=++revision;
+ if(d.length!==8){cep.removeAttribute('aria-busy');return}
+ const fields=[address,city,state,country],before=fields.map(el=>el?.value);
+ if(before[3]&&!/^(br|brasil|brazil)$/i.test(before[3].trim())){toast('O CEP é brasileiro. Preencha o endereço internacional manualmente.');return}
+ cep.setAttribute('aria-busy','true');lookupCep(d).then(x=>{if(current!==revision||fields.some((el,i)=>el?.value!==before[i]))return;if(address&&x.street)address.value=x.street;if(city)city.value=x.city;if(state)state.value=x.state;if(country)country.value=x.country;[address,city,state,country].filter(Boolean).forEach(el=>el.dispatchEvent(new Event('change',{bubbles:true}))) }).catch(()=>{if(current===revision)toast('CEP indisponível. Preencha o endereço manualmente.')}).finally(()=>{if(current===revision)cep.removeAttribute('aria-busy')})});
 }
 function wireLocationFields(form){
  if(!form)return;const city=form.querySelector('[name="city"],#onboardCity'),state=form.querySelector('[name="state"],#onboardState'),country=form.querySelector('[name="country"],#onboardCountry'),address=form.querySelector('[name="address"],#onboardAddress');
@@ -440,6 +457,27 @@ function wireLocationFields(form){
   let oldCountry=country.value,oldState=state?.value;
   country.addEventListener('change',()=>{if(oldCountry!==country.value&&country===document.activeElement){if(state)state.value='';if(city)city.value=''}oldCountry=country.value});
   state?.addEventListener('change',()=>{if(oldState!==state.value&&state===document.activeElement&&city)city.value='';oldState=state.value});
+ }
+ if(country&&state&&!form.dataset.regionValidation){
+  form.dataset.regionValidation='1';
+  const validate=event=>{
+   if(state.disabled||!state.getClientRects().length)return;
+   const norm=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+   const region=norm(country.value);
+   const br=['br','brasil','brazil'].includes(region);
+   const match=brStates.find(pair=>pair.some(v=>norm(v)===norm(state.value)));
+   const invalid=(field,msg)=>{
+    event.preventDefault();event.stopImmediatePropagation();
+    field.setCustomValidity(msg);field.reportValidity();field.setCustomValidity('');
+   };
+   if(region&&!/\p{L}/u.test(region))return invalid(country,'Informe o nome do país.');
+   if(br&&state.value.trim()&&!match)return invalid(state,'Informe uma UF brasileira válida ou altere o país.');
+   if(city?.value.trim()&&!/\p{L}/u.test(city.value))return invalid(city,'Informe o nome da cidade.');
+   if(br&&match)state.value=match[0];
+  };
+  // Avoid the global async submit guard locking out the actual save listener.
+  nativeAddEventListener.call(form,'submit',validate,true);
+  form.querySelector('#onboardSubmit')?.addEventListener('click',validate,true);
  }
  wireCepField(form,city,state,country,address);
 }
