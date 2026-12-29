@@ -390,17 +390,17 @@ function storyActions(story,video){
  const area=document.createElement('div');area.className='ss-replies';
  area.innerHTML=own?'<button type="button" data-read>Ver respostas</button><div hidden></div>':'<button type="button" data-heart aria-label="Curtir story" aria-pressed="false">♡</button><input maxlength="400" placeholder="Comentar em privado" aria-label="Comentário privado"><button type="button" data-send>Enviar</button>';
  host.append(area);
- function pause(){clearTimeout(storyTimer);video?.pause?.()}
+ function pause(){storySession?.setPaused(true)}
  if(own){
   area.firstElementChild.onclick=async()=>{
-   pause();const box=area.lastElementChild;box.hidden=!box.hidden;if(box.hidden)return;
+   pause();const box=area.lastElementChild;box.hidden=!box.hidden;if(box.hidden){storySession?.setPaused(false);return}
    box.textContent='Carregando…';
    const r=await sb.from('story_interactions').select('kind,body,profiles!story_interactions_actor_id_fkey(username)').eq('story_id',story.id).order('created_at',{ascending:false});
    box.innerHTML=r.error?'Tente novamente.':(r.data||[]).map(x=>'<p><b>@'+esc(x.profiles?.username||'viajante')+'</b> '+esc(x.kind==='like'?'♥':x.body)+'</p>').join('')||'Nenhuma resposta ainda.';
   };return;
  }
  const heart=area.querySelector('[data-heart]'),input=area.querySelector('input'),send=area.lastElementChild;
- input.onfocus=pause;
+ input.onfocus=pause;input.onblur=()=>{if(!input.value.trim())storySession?.setPaused(false)};
  const liked=()=>{heart.textContent='♥';heart.disabled=true;heart.setAttribute('aria-pressed','true')};
  sb.from('story_interactions').select('id').eq('story_id',story.id).eq('kind','like').eq('actor_id',user.id).maybeSingle().then(r=>{if(r.data)liked()});
  async function save(kind,button){
