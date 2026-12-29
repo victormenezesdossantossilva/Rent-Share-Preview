@@ -1011,3 +1011,55 @@ test('new traveler without CPF can follow back from Notifications', async ({page
   }]);
   await expect(page.locator('#cpfRegistrationForm')).toHaveCount(0);
 });
+
+test('CPF duplicate protection, group owner access and public Places results',async({page})=>{
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await enterPublicApp(page);
+  await expect(page.locator('#homeSearchInput')).toBeVisible();
+  await page.evaluate(async()=>{
+    await window.__swapstayEnsureSecondaryScreens();window.user={id:'a'};window.profile={id:'a',username:'tester',full_name:'QA'};const users=[window.profile];
+    const sb=window.sb;sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
+    window.tables={profiles:users,swapstay_custom_groups:[],swapstay_custom_group_members:[],posts:[{id:'p',content:'Vista',location:'Praia do Futuro',visibility:'public'},{id:'q',location:'Praia do Futuro',visibility:'private'}],story_interactions:[]};
+    window.saves=0;const tables=window.tables;
+    sb.rpc=async(name,args)=>{
+     if(name==='register_my_cpf_with_consent'){saves++;await new Promise(r=>setTimeout(r,250));return saves===1?{error:{message:'Failed to fetch'},status:0}:{data:true}}
+     if(name==='create_swapstay_custom_group'){tables.swapstay_custom_groups.push({id:'g',name:args.p_name,creator_id:'a',visibility:'private'});tables.swapstay_custom_group_members.push({group_id:'g',user_id:'a',role:'owner',status:'active'});return {data:'g'}}
+     if(name==='search_public_places')return {data:[{id:'p'},{id:'q'}]};
+     return {data:[]};
+    };
+    sb.from=table=>{
+     let rows=tables[table]||[],one=false;
+     const chain=new Proxy({},{get(_,k){if(k==='then')return done=>done({data:one?rows[0]:rows,count:rows.length,error:null});return (key,v)=>{
+     if(k==='eq')rows=rows.filter(r=>r[key]===v);if(k==='in')rows=rows.filter(r=>v.includes(r[key]));if(k==='insert')rows.push(key);
+     if(k==='maybeSingle'||k==='single')one=true;return chain}}});return chain
+    };
+
+    await window.go('clubs');
+  });
+  await page.locator('[data-create-custom-group]').first().click();
+  await page.locator('#ssGroupName').fill('Praia QA');
+  await page.locator('#ssCreateGroupSubmit').click();
+  await expect(page.locator('#ssGroupPostForm')).toBeVisible();
+  await page.locator('[data-close]').first().click();
+  await page.evaluate(()=>window.go('clubs'));
+  await expect(page.locator('#ssMyGroups button')).toHaveCount(1);
+  await page.locator('#ssMyGroups button').click();
+  await expect(page.locator('#ssGroupPostForm')).toBeVisible();
+  await page.locator('[data-close]').first().click();
+  await page.evaluate(()=>window.go('socialsearch'));
+  await page.locator('#socialSearchInput').fill('Praia');
+  await page.locator('#ssPlaceTab').click();
+  await expect(page.locator('#ssPlaces [data-profilepost="p"]')).toBeVisible();
+  await expect(page.locator('#ssPlaces [data-profilepost="q"]')).toHaveCount(0);
+
+  await page.evaluate(()=>window.go('settings'));
+  await page.locator('#trustStart').click();
+  await page.locator('#cpfNumber').fill('52998224725');
+  await page.locator('[name=cpfConsent]').check();
+  await page.locator('#cpfRegistrationForm').evaluate(form=>{for(let n=0;n<3;n++)form.requestSubmit()});
+  await expect(page.locator('#cpfStatus')).toContainText('conexão');
+  expect(await page.evaluate(()=>window.saves)).toBe(1);
+  await page.locator('#cpfRegistrationForm button').click();
+  await expect(page.locator('#cpfRegistrationForm')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.saves)).toBe(2);
+});

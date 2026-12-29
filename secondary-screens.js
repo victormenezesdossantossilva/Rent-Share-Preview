@@ -293,14 +293,151 @@ async function customerDashboard(){
  try{localStorage.setItem(offlineBookingKey,JSON.stringify({savedAt:Date.now(),items:recentBookings.map(b=>({id:b.id,status:b.status,status_label:({pending:'Aguardando confirmação',confirmed:'Confirmada',completed:'Concluída',rejected:'Recusada',cancelled:'Cancelada'})[b.status]||b.status,created_at:b.created_at,start_date:b.start_date,end_date:b.end_date,title:listingMap[b.listing_id]?.title||'Hospedagem SwapStay'}))}))}catch(cacheError){}
 }
 
-async function socialSearch(){
+const cpfSaving=new Set();
+let groupRequest=0;
+async function refreshMyGroups(){
+ const root=$('ssMyGroups'),uid=user?.id;
+ if(!root||!uid)return;
+ const request=++groupRequest;
+ const current=()=>root.isConnected&&request===groupRequest&&uid===user?.id;
+ const all=async build=>{
+  const rows=[];
+  for(let offset=0;current();offset+=200){
+   const r=await build().range(offset,offset+199);if(r.error)throw r.error;
+   rows.push(...(r.data||[]));if(r.data?.length!==200)break;
+  }
+  return rows;
+ };
+ try{
+  const fields='id,name,creator_id,emoji,visibility,created_at';
+  const [owned,links,standard]=await Promise.all([
+   all(()=>sb.from('swapstay_custom_groups').select(fields).eq('creator_id',uid).order('id')),
+   all(()=>sb.from('swapstay_custom_group_members').select('group_id,role').eq('user_id',uid).eq('status','active').order('group_id')),
+   all(()=>sb.from('swapstay_club_members').select('club_id').eq('user_id',uid).order('club_id'))
+  ]);
+  const map=new Map(owned.map(g=>[g.id,g]));
+  const ids=links.map(x=>x.group_id).filter(id=>!map.has(id));
+  const rows=[];
+  for(let i=0;i<ids.length;i+=50){
+   const r=await sb.from('swapstay_custom_groups').select(fields).in('id',ids.slice(i,i+50));
+   if(r.error)throw r.error;
+   for(const g of r.data||[])map.set(g.id,g);
+  }
+  for(const g of [...map.values()].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))))rows.push(g);
+  for(let i=0;i<standard.length;i+=50){
+   const r=await sb.from('swapstay_clubs').select('id,name,emoji,description').eq('is_active',true).in('id',standard.slice(i,i+50).map(x=>x.club_id));
+   if(r.error)throw r.error;
+   for(const club of r.data||[])rows.push({...club,standard:true});
+  }
+  if(!current())return;
+  root.innerHTML=rows.map((g,i)=>'<button type="button" data-mine="'+i+'"><span>'+esc(g.emoji||'✈️')+'</span><span><b>'+esc(g.name)+'</b><small>'+(g.creator_id===uid?'Criado por você':g.standard?'Club · Membro':'Membro')+(g.visibility==='private'?' · Privado':'')+'</small></span>›</button>').join('')||'<p class="muted">Os grupos que você criar ou entrar aparecerão aqui.</p>';
+  root.querySelectorAll('[data-mine]').forEach(button=>button.onclick=async()=>{
+   if(button.disabled||user?.id!==uid)return;
+   button.disabled=true;
+   const g=rows[Number(button.dataset.mine)];
+   try{if(g.standard)await openClubRoom(g.id,'feed',{...g,isMember:true});else await openCustomGroupRoom(g.id)}
+   catch(error){err(error)}finally{button.disabled=false}
+  });
+ }catch{
+  if(!current())return;
+  root.innerHTML='<button type="button">Recarregar meus grupos</button>';
+  root.firstElementChild.onclick=refreshMyGroups;
+ }
+}
+async function locationResults(term,offset=0){
+ const box=$('ssPlaces');
+ if(!box)return;
+ const token=String(Number(box.dataset.run||0)+1);box.dataset.run=token;
+ const current=()=>box.isConnected&&box.dataset.run===token;
+ if(!offset)box.innerHTML='<h2></h2><div class="ss-place-grid"></div><p role="status"></p><button type="button" class="btn light block" hidden>Ver mais</button>';
+ const grid=box.querySelector('.ss-place-grid'),status=box.querySelector('p'),more=box.lastElementChild;
+ box.querySelector('h2').textContent=term?'Publicações em '+term:'Pesquisar por localização';
+ more.hidden=true;
+ if(term.length<2){status.textContent='Digite uma cidade, bairro ou estabelecimento na busca acima.';return}
+ status.textContent='Buscando publicações públicas…';
+ try{
+  const r=await sb.rpc('search_public_places',{p_term:term,p_offset:offset});
+  if(r.error)throw r.error;
+  const ids=(r.data||[]).map(p=>p.id);
+  if(ids.length){
+   const [posts,media]=await Promise.all([
+    sb.from('posts').select('id,media_url,location,content').eq('visibility','public').in('id',ids),
+    sb.from('post_media').select('post_id,media_url,media_type,position').in('post_id',ids).order('position')
+   ]);
+   if(posts.error||media.error)throw posts.error||media.error;
+   if(!current())return;
+   for(const id of ids){
+    const post=posts.data.find(p=>p.id===id);
+    if(!post||grid.querySelector('[data-profilepost="'+id+'"]'))continue;
+    const first=media.data?.find(m=>m.post_id===id),url=first?.media_url||post.media_url;
+    const card=document.createElement('button');card.type='button';card.dataset.profilepost=id;
+    card.innerHTML=(url&&/^https:\/\//i.test(url)?first?.media_type==='video'||/\.(mp4|webm|mov)(\?|$)/i.test(url)?'<video muted playsinline preload="metadata" src="'+esc(url)+'"></video><i>▶</i>':'<img loading="lazy" alt="" src="'+esc(url)+'">':'<span>'+esc((post.content||'').slice(0,110))+'</span>')+'<small>⌖ '+esc(post.location)+'</small>';
+    grid.append(card);
+   }
+  }
+  if(!current())return;
+  status.textContent=grid.childElementCount?grid.childElementCount+' publicações exibidas':'Ainda não há publicações públicas marcadas nesse local.';
+  more.hidden=ids.length<24;more.textContent='Ver mais';more.onclick=()=>locationResults(term,offset+24);
+ }catch{
+  if(!current())return;
+  status.textContent='Não foi possível consultar as publicações.';more.hidden=false;more.textContent='Tentar novamente';more.onclick=()=>locationResults(term,offset);
+ }
+}
+function storyActions(story,video){
+ const host=document.querySelector('.story-viewer');
+ if(!host||!user)return;
+ const own=user.id===story.author_id;
+ const area=document.createElement('div');area.className='ss-replies';
+ area.innerHTML=own?'<button type="button" data-read>Ver respostas</button><div hidden></div>':'<button type="button" data-heart aria-label="Curtir story" aria-pressed="false">♡</button><input maxlength="400" placeholder="Comentar em privado" aria-label="Comentário privado"><button type="button" data-send>Enviar</button>';
+ host.append(area);
+ function pause(){clearTimeout(storyTimer);video?.pause?.()}
+ if(own){
+  area.firstElementChild.onclick=async()=>{
+   pause();const box=area.lastElementChild;box.hidden=!box.hidden;if(box.hidden)return;
+   box.textContent='Carregando…';
+   const r=await sb.from('story_interactions').select('kind,body,profiles!story_interactions_actor_id_fkey(username)').eq('story_id',story.id).order('created_at',{ascending:false});
+   box.innerHTML=r.error?'Tente novamente.':(r.data||[]).map(x=>'<p><b>@'+esc(x.profiles?.username||'viajante')+'</b> '+esc(x.kind==='like'?'♥':x.body)+'</p>').join('')||'Nenhuma resposta ainda.';
+  };return;
+ }
+ const heart=area.querySelector('[data-heart]'),input=area.querySelector('input'),send=area.lastElementChild;
+ input.onfocus=pause;
+ const liked=()=>{heart.textContent='♥';heart.disabled=true;heart.setAttribute('aria-pressed','true')};
+ sb.from('story_interactions').select('id').eq('story_id',story.id).eq('kind','like').eq('actor_id',user.id).maybeSingle().then(r=>{if(r.data)liked()});
+ async function save(kind,button){
+  const body=kind==='comment'?input.value.trim():null;
+  if(button.disabled||body==='')return;
+  button.disabled=true;
+  try{
+   const r=await sb.from('story_interactions').insert({story_id:story.id,kind,body});
+   if(r.error&&!(kind==='like'&&r.error.code==='23505'))throw r.error;
+   if(kind==='like')liked();else{input.value='';toast('Comentário enviado ao autor.')}
+  }catch{toast('Não foi possível enviar a resposta. Tente novamente.')}
+  finally{if(button.getAttribute('aria-pressed')!=='true')button.disabled=false}
+ }
+ heart.onclick=()=>save('like',heart);send.onclick=()=>save('comment',send);
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)send.click()};
+}
+
+async function socialSearch(byPlace=false){
  const q=String(searchText||'').trim(),term=q.replace(/^@/,'').trim();
- $('main').innerHTML='<section class="social-search-page"><div class="social-search-heading"><span class="home-overline">SWAPSTAY · COMUNIDADE</span><h1>Pesquisar</h1><p>Encontre pessoas, publicações, vídeos, fotos e lugares.</p></div><form id="socialSearchForm" class="social-search-box"><span>⌕</span><input id="socialSearchInput" class="input" value="'+esc(q)+'" placeholder="Buscar pessoas, @, hashtags, lugares..." autocomplete="off"><button class="btn blue" type="submit">Buscar</button></form><div class="social-search-categories"><span>Explore a comunidade</span><span>Perfis · Grupos · Publicações · Vídeos · Fotos · Lugares</span></div><section class="ss-custom-groups-search"><div class="ss-custom-groups-head"><div><span class="home-overline">COMUNIDADES DE VIAJANTES</span><h2>Grupos para viver viagens juntos</h2><p>Descubra grupos públicos ou crie um espaço só seu.</p></div><button type="button" class="btn blue ss-soft-action" id="ssCreateGroup">＋ Criar grupo</button></div><div id="ssCustomGroupResults" class="ss-custom-group-grid"><div class="empty-feed">Carregando grupos…</div></div></section><div id="socialSearchResults">'+(q?'<div class="empty-feed">Pesquisando…</div>':'<div class="empty-feed"><div class="empty-icon">⌕</div><h3>O que você quer descobrir?</h3><p>Digite um nome, @usuário, assunto, hashtag, cidade ou destino para encontrar conteúdo na comunidade.</p></div>')+'</div></section>';
- const form=$('socialSearchForm'),input=$('socialSearchInput');form.addEventListener('submit',e=>{e.preventDefault();searchText=input.value.trim();socialSearch()});
+ $('main').innerHTML='<section class="social-search-page"><div class="social-search-heading"><span class="home-overline">SWAPSTAY · COMUNIDADE</span><h1>Pesquisar</h1><p>Encontre pessoas, publicações, vídeos, fotos e lugares.</p></div><form id="socialSearchForm" class="social-search-box"><span>⌕</span><input id="socialSearchInput" class="input" value="'+esc(q)+'" placeholder="Buscar pessoas, @, hashtags, lugares..." autocomplete="off"><button class="btn blue" type="submit">Buscar</button></form><div class="social-search-categories"><span>Explore a comunidade</span><span>Perfis · Grupos · Publicações · Vídeos · Fotos · Lugares</span></div><div class="ss-switch"><button class="btn sm" id="ssAllTab">Tudo</button><button class="btn sm" id="ssPlaceTab">⌖ Localizações</button></div><section id="ssPlaces" class="card" hidden></section><section class="ss-custom-groups-search"><div class="ss-custom-groups-head"><div><span class="home-overline">COMUNIDADES DE VIAJANTES</span><h2>Grupos para viver viagens juntos</h2><p>Descubra grupos públicos ou crie um espaço só seu.</p></div><button type="button" class="btn blue ss-soft-action" id="ssCreateGroup">＋ Criar grupo</button></div><div id="ssCustomGroupResults" class="ss-custom-group-grid"><div class="empty-feed">Carregando grupos…</div></div></section><div id="socialSearchResults">'+(q?'<div class="empty-feed">Pesquisando…</div>':'<div class="empty-feed"><div class="empty-icon">⌕</div><h3>O que você quer descobrir?</h3><p>Digite um nome, @usuário, assunto, hashtag, cidade ou destino para encontrar conteúdo na comunidade.</p></div>')+'</div></section>';
+ const form=$('socialSearchForm'),input=$('socialSearchInput');form.addEventListener('submit',e=>{e.preventDefault();searchText=input.value.trim();socialSearch(byPlace)});
+ const switchSearch=mode=>{searchText=input.value.trim();socialSearch(mode)};
+ $('ssAllTab').onclick=()=>switchSearch(false);$('ssPlaceTab').onclick=()=>switchSearch(true);
+ $(byPlace?'ssPlaceTab':'ssAllTab').classList.add('blue');
+ $(byPlace?'ssAllTab':'ssPlaceTab').classList.add('light');
+ if(byPlace){
+  document.querySelector('.ss-custom-groups-search').remove();$('socialSearchResults').remove();
+  $('ssPlaces').hidden=false;input.placeholder='Cidade, bairro, praia ou estabelecimento';
+  if(!term)input.focus();
+  return locationResults(term);
+ }
+ const searchBox=$('socialSearchResults');
+ searchBox.onclick=e=>{const button=e.target.closest('[data-search-place]');if(button){input.value=button.dataset.searchPlace;switchSearch(true)}};
  $('ssCreateGroup')?.addEventListener('click',createCustomGroupModal);
  loadCustomGroupSearch(term).catch(error=>{console.warn('Busca de grupos indisponível:',error);const box=$('ssCustomGroupResults');if(box)box.innerHTML='<p class="muted small">Não foi possível carregar os grupos agora.</p>'});
  if(!term)return;
- const pattern='%'+term.replace(/[%_]/g,'')+'%';
+ const pattern='%'+term.replace(/[%_*,()"\\]/g,' ').trim()+'%';
  try{
   const [pr,po,st,re]=await Promise.all([
    sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified').or('full_name.ilike.'+pattern+',username.ilike.'+pattern+',city.ilike.'+pattern+',state.ilike.'+pattern+',country.ilike.'+pattern).limit(20),
@@ -316,8 +453,8 @@ async function socialSearch(){
   const storiesHtml=storiesFound.map(x=>'<button class="social-result-person" data-story="'+x.id+'"><span class="social-result-avatar">'+(x.profiles?.avatar_url?'<img src="'+esc(x.profiles.avatar_url)+'" alt="">':'◉')+'</span><span class="social-result-copy"><b>'+esc(x.profiles?.full_name||'Viajante')+'</b><small>@'+esc(x.profiles?.username||'viajante')+' · Story</small><em>'+esc(x.caption||'')+'</em></span><span class="social-result-kind">Story →</span></button>').join('');
   const placesHtml=places.map(p=>'<button class="social-result-place" data-resort="'+p.id+'">'+(p.cover_url?'<img src="'+esc(p.cover_url)+'" alt="">':'<span class="social-place-icon">⌖</span>')+'<span><b>'+esc(p.name)+'</b><small>'+esc([p.city,p.state].filter(Boolean).join(', '))+'</small></span><i>Ver lugar →</i></button>').join('');
   const locs=[...new Set([...people.map(p=>[p.city,p.state,p.country].filter(Boolean).join(', ')),...postsFound.map(p=>p.location).filter(Boolean),...places.map(p=>[p.city,p.state].filter(Boolean).join(', '))])].filter(Boolean);
-  $('socialSearchResults').innerHTML='<section class="social-result-section"><h2>Perfis <small>'+people.length+'</small></h2>'+(peopleHtml||'<p class="muted small">Nenhum perfil encontrado.</p>')+'</section><section class="social-result-section"><h2>Publicações, fotos e vídeos <small>'+postsFound.length+'</small></h2>'+(postsHtml||'<p class="muted small">Nenhuma publicação encontrada.</p>')+'</section><section class="social-result-section"><h2>Stories <small>'+storiesFound.length+'</small></h2>'+(storiesHtml||'<p class="muted small">Nenhum story encontrado com esse texto.</p>')+'</section><section class="social-result-section"><h2>Lugares e destinos <small>'+places.length+'</small></h2>'+(placesHtml||'<p class="muted small">Nenhum destino cadastrado encontrado.</p>')+(locs.length?'<div class="social-location-tags">'+locs.map(x=>'<span>⌖ '+esc(x)+'</span>').join('')+'</div>':'')+'</section>';
- }catch(e){console.error('social search',e);$('socialSearchResults').innerHTML='<div class="card"><b>Não foi possível concluir a pesquisa.</b><p class="muted">'+esc(e.message||'Tente novamente.')+'</p><button class="btn light" data-reload>Recarregar</button></div>'}
+  searchBox.innerHTML='<section class="social-result-section"><h2>Perfis <small>'+people.length+'</small></h2>'+(peopleHtml||'<p class="muted small">Nenhum perfil encontrado.</p>')+'</section><section class="social-result-section"><h2>Publicações, fotos e vídeos <small>'+postsFound.length+'</small></h2>'+(postsHtml||'<p class="muted small">Nenhuma publicação encontrada.</p>')+'</section><section class="social-result-section"><h2>Stories <small>'+storiesFound.length+'</small></h2>'+(storiesHtml||'<p class="muted small">Nenhum story encontrado com esse texto.</p>')+'</section><section class="social-result-section"><h2>Lugares e destinos <small>'+places.length+'</small></h2>'+(placesHtml||'<p class="muted small">Nenhum destino cadastrado encontrado.</p>')+(locs.length?'<div class="social-location-tags">'+locs.map(x=>'<button class="chip" data-search-place="'+esc(x)+'">⌖ '+esc(x)+'</button>').join('')+'</div>':'')+'</section>';
+ }catch(e){console.error('social search',e);searchBox.innerHTML='<div class="card"><b>Não foi possível concluir a pesquisa.</b><p class="muted">'+esc(e.message||'Tente novamente.')+'</p><button class="btn light" data-reload>Recarregar</button></div>'}
 }
 
 async function loadCustomGroupSearch(term=''){
@@ -407,12 +544,13 @@ function createCustomGroupModal(){
    }
    const createdId=typeof created.data==='string'?created.data:created.data?.id;
    if(!createdId)throw new Error('O banco não retornou o identificador do grupo. Nenhum grupo foi confirmado.');
+   void refreshMyGroups();
    const verify=await sb.from('swapstay_custom_groups').select('id,creator_id').eq('id',createdId).maybeSingle();
-   if(verify.error)throw new Error('O grupo foi enviado, mas não consegui confirmar sua gravação: '+(verify.error.message||'falha de leitura'));
+   if(verify.error){closeModal();toast('Grupo criado. Consulte Meus Grupos no Club para abrir.');return}
    if(!verify.data||verify.data.creator_id!==session.user.id)throw new Error('O banco não confirmou o grupo na sua conta. Atualize a lista antes de tentar novamente.');
    closeModal();
    toast('Grupo criado com sucesso! Abrindo sua comunidade…');
-   await loadCustomGroupSearch(String(searchText||'').trim()).catch(error=>console.warn('[SwapStay] refresh groups failed',error));
+   void loadCustomGroupSearch('').catch(()=>{});
    try{await openCustomGroupRoom(createdId)}catch(roomError){console.error('[SwapStay] group created but room failed to open',roomError);toast('Seu grupo foi criado e salvo. Ele já está na lista; tente abri-lo novamente.')}
   }catch(error){
    console.error('[SwapStay] group creation flow failed',error);
@@ -484,7 +622,7 @@ async function openCustomGroupRoom(groupId){
    const deleted=await sb.from('swapstay_custom_groups').delete().eq('id',groupId).eq('creator_id',user.id).select('id').maybeSingle();
    if(deleted.error)throw deleted.error;
    if(!deleted.data)throw new Error('Não foi possível confirmar que este grupo pertence à sua conta.');
-   closeModal();toast('Grupo excluído.');await loadCustomGroupSearch(String(searchText||'').trim());
+   closeModal();void refreshMyGroups();toast('Grupo excluído.');await loadCustomGroupSearch(String(searchText||'').trim());
   }catch(error){button.disabled=false;button.textContent='Excluir meu grupo';delete button.dataset.busy;err(error)}
  });
  root.querySelector('#ssGroupPostForm')?.addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type=submit]'),content=String(new FormData(form).get('content')||'').trim();if(!content)return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_posts').insert({group_id:groupId,author_id:user.id,content});if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}});
@@ -494,8 +632,8 @@ async function openCustomGroupRoom(groupId){
  root.querySelectorAll('[data-group-approve]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{const result=await sb.from('swapstay_custom_group_members').update({status:'active'}).eq('group_id',groupId).eq('user_id',button.dataset.groupApprove);if(result.error)throw result.error;toast('Entrada aprovada.');await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
  root.querySelectorAll('[data-group-remove]').forEach(button=>button.addEventListener('click',async()=>{if(!confirm('Remover esta pessoa do grupo?'))return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_members').delete().eq('group_id',groupId).eq('user_id',button.dataset.groupRemove);if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
  root.querySelector('#ssGroupJoin')?.addEventListener('click',async event=>{const el=event.currentTarget;if(el.dataset.busy==='true')return;el.dataset.busy='true';el.disabled=true;const original=el.textContent;el.textContent='Entrando…';try{const status=await joinCustomGroup(groupId);el.textContent=status==='active'?'✓ Você participa':'Solicitação enviada';el.classList.remove('blue');el.classList.add('light');el.removeAttribute('id');el.setAttribute('aria-pressed',status==='active'?'true':'false');delete el.dataset.busy}catch(error){el.disabled=false;el.textContent=original;delete el.dataset.busy;err(error)}});
- root.querySelector('#ssGroupLeave')?.addEventListener('click',async()=>{if(!confirm('Deseja sair deste grupo?'))return;const result=await sb.from('swapstay_custom_group_members').delete().eq('group_id',groupId).eq('user_id',user.id);if(result.error){err(result.error);return}closeModal();toast('Você saiu do grupo.')});
- root.querySelector('#ssGroupDelete')?.addEventListener('click',async()=>{if(!confirm('Excluir este grupo e todo o conteúdo dele? Esta ação não pode ser desfeita.'))return;const result=await sb.from('swapstay_custom_groups').delete().eq('id',groupId);if(result.error){err(result.error);return}closeModal();toast('Grupo excluído.');loadCustomGroupSearch(String(searchText||''))});
+ root.querySelector('#ssGroupLeave')?.addEventListener('click',async()=>{if(!confirm('Deseja sair deste grupo?'))return;const result=await sb.from('swapstay_custom_group_members').delete().eq('group_id',groupId).eq('user_id',user.id);if(result.error){err(result.error);return}closeModal();void refreshMyGroups();toast('Você saiu do grupo.')});
+
 }
 
 async function hostPropertyDetails(id){
@@ -944,7 +1082,7 @@ async function joinClubFromButton(button,memberIds){
  try{
   const result=await sb.from('swapstay_club_members').insert({club_id:clubId,user_id:user.id});
   if(result.error&&result.error.code!=='23505')throw result.error;
-  if(memberIds)memberIds.add(clubId);
+  if(memberIds)memberIds.add(clubId);void refreshMyGroups();
   button.textContent='✓ Você participa';button.classList.add('is-joined');button.dataset.clubMember='true';button.removeAttribute('data-club-join');delete button.dataset.busy;
   // Only this button changes state; no navigation, reload, counter or other UI action.
  }catch(error){button.disabled=false;button.textContent=oldText;delete button.dataset.busy;err(error)}
@@ -972,6 +1110,11 @@ async function clubsDirectoryPage(){
   return '<article class="clubs-directory-card swap-club-card" data-club-card data-search="'+esc(searchText)+'" data-categories="'+esc(tags.map(t=>t.slug).join('|'))+'" style="--club-accent:'+esc(club.accent||'#315f9d')+'"><div class="clubs-directory-card-top"><span class="clubs-directory-icon" role="img" aria-label="'+esc(primary&&primary.name||club.name)+'">'+esc(icon)+'</span><span class="clubs-directory-members" data-club-member-count>'+String(counts.get(club.id)||0)+' viajantes</span></div><small class="clubs-directory-category">'+esc(primary&&primary.name||'Comunidade de viagem')+'</small><h3>'+esc(club.name)+'</h3><p>'+esc(club.description||'Um espaço para trocar dicas e experiências de viagem.')+'</p><div class="clubs-card-tags">'+tags.slice(0,3).map(t=>'<span class="clubs-card-tag">'+esc(t.icon||'✦')+' '+esc(t.name)+'</span>').join('')+'</div><div class="clubs-directory-actions"><button type="button" class="btn '+(joined?'light':'blue')+' sm" '+(joined?'disabled':'data-club-join="'+club.id+'"')+'>'+(joined?'✓ Você participa':'Entrar grátis')+'</button><button type="button" class="clubs-open-room" data-club-discuss="'+club.id+'" data-club-name="'+esc(club.name)+'" data-club-description="'+esc(club.description||'')+'" data-club-emoji="'+esc(icon)+'" data-club-member="'+joined+'">Conhecer espaço ↗</button></div></article>';
  }).join('');
  main.innerHTML='<div class="clubs-directory-page"><header class="clubs-directory-hero"><span>SWAPSTAY CLUBS</span><h1>Encontre sua turma de viagem.</h1><p>Comunidades gratuitas para trocar experiências, tirar dúvidas, descobrir destinos e conhecer pessoas que viajam como você.</p><div class="clubs-hero-actions"><button type="button" class="btn light ss-soft-action" data-social-search>Buscar viajantes e grupos</button><button type="button" class="btn blue ss-soft-action" data-create-custom-group>＋ Criar meu grupo</button></div><div class="clubs-how-it-works"><div><b>1</b><strong>Escolha um Club</strong><small>Encontre um assunto que combina com você.</small></div><div><b>2</b><strong>Entre gratuitamente</strong><small>Sem mensalidade ou compromisso.</small></div><div><b>3</b><strong>Participe</strong><small>Converse, publique dicas e ajude viajantes.</small></div></div></header><section class="clubs-discovery-section"><h2>Qual é a sua próxima conversa?</h2><p>Pesquise pelo nome ou escolha um interesse.</p><label class="clubs-directory-search"><span>⌕</span><input id="clubCategorySearch" type="search" placeholder="Buscar praia, família, multipropriedade..." autocomplete="off"><button type="button" id="clubCategoryClear" aria-label="Limpar busca">×</button></label><div class="clubs-directory-filters">'+chips+'</div><div id="clubDirectoryStatus" class="clubs-directory-status">'+clubs.length+' Clubs disponíveis</div><div class="clubs-directory-grid" id="clubsDirectoryGrid">'+cards+'</div><div id="clubsDirectoryEmpty" class="clubs-directory-empty" hidden>Nenhum Club encontrado. Tente outro termo ou interesse.</div></section><section class="clubs-network-section" id="clubsNetworkDirectory"><h2>Clubes de férias e redes de intercâmbio</h2><p>Conheça programas e redes que podem ampliar suas possibilidades de hospedagem.</p><div class="clubs-network-loading">Carregando programas e resorts associados…</div></section></div>';
+ if(user){
+  const hero=main.querySelector('.clubs-directory-hero');
+  hero.insertAdjacentHTML('afterend','<section class="card ss-mine"><h2>Meus Grupos</h2><div id="ssMyGroups" aria-live="polite">Carregando grupos…</div></section>');
+  void refreshMyGroups();
+ }
  if(clubsUnavailable){const empty=main.querySelector('#clubsDirectoryEmpty');if(empty){empty.hidden=false;empty.textContent='Não foi possível carregar os grupos agora. O catálogo de férias continua disponível abaixo.'}}
  const applyFilters=()=>{const q=(main.querySelector('#clubCategorySearch').value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase(),active=main.querySelector('[data-club-filter].active'),filter=active&&active.dataset.clubFilter||'all';let visible=0;main.querySelectorAll('[data-club-card]').forEach(card=>{const okText=!q||card.dataset.search.includes(q),okCategory=filter==='all'||card.dataset.categories.split('|').includes(filter);card.hidden=!(okText&&okCategory);if(!card.hidden)visible++});main.querySelector('#clubDirectoryStatus').textContent=visible+' de '+clubs.length+' Clubs';main.querySelector('#clubsDirectoryEmpty').hidden=visible>0};
  main.querySelector('#clubCategorySearch').addEventListener('input',applyFilters);
@@ -1177,7 +1320,7 @@ function closeStoryViewer(){if(storyTimer)clearTimeout(storyTimer);storyTimer=nu
 
 function storyAdvance(step){if(storyTimer)clearTimeout(storyTimer);storyTimer=null;const next=storyIndex+step;if(next<0){storyIndex=0;renderStoryViewer();return}if(next>=storyQueue.length){closeStoryViewer();return}storyIndex=next;renderStoryViewer()}
 
-function renderStoryViewer(){const story=storyQueue[storyIndex];if(!story){closeStoryViewer();return}if(user&&story.author_id!==user.id)sb.from('story_views').insert({story_id:story.id,viewer_id:user.id}).then(r=>{if(r.error&&r.error.code!=='23505')console.warn('story view',r.error)});const isVideo=story.media_type==='video';const media=isVideo?'<video class="story-view-media" src="'+esc(story.media_url)+'" autoplay controls playsinline></video>':'<img class="story-view-media" src="'+esc(story.media_url)+'" alt="Story">';const bars=storyQueue.map((x,i)=>'<span class="story-progress-track"><i class="'+(i<storyIndex?'done':i===storyIndex?'current':'')+'"></i></span>').join('');$('modalroot').innerHTML='<div class="story-viewer-backdrop"><section class="story-viewer" role="dialog" aria-modal="true"><div class="story-progress">'+bars+'</div><header class="story-viewer-head"><div class="story-viewer-user">'+(story.profiles?.avatar_url?'<img src="'+esc(story.profiles.avatar_url)+'" alt="'+esc(story.profiles.full_name||'Foto do viajante')+'">':'<span>'+esc((story.profiles?.full_name||'V')[0])+'</span>')+'<div><b>'+esc(story.profiles?.full_name||'Viajante')+'</b><small>'+new Date(story.created_at).toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>'+(user&&story.author_id===user.id?'<button data-storymenu="'+story.id+'" aria-label="Opções do story" title="Opções do story">⋯</button>':'')+'<button data-storyclose aria-label="Fechar story">×</button></header><div class="story-view-stage">'+media+'<button class="story-hit left" data-storyprev aria-label="Story anterior"></button><button class="story-hit right" data-storynext aria-label="Próximo story"></button></div>'+(story.caption?'<div class="story-view-caption">'+esc(story.caption)+'</div>':'')+'</section></div>';const storyVideo=document.querySelector('.story-view-media');if(isVideo&&storyVideo)storyVideo.addEventListener('ended',()=>storyAdvance(1));if(!isVideo)storyTimer=setTimeout(()=>storyAdvance(1),5500)}
+function renderStoryViewer(){const story=storyQueue[storyIndex];if(!story){closeStoryViewer();return}if(user&&story.author_id!==user.id)sb.from('story_views').insert({story_id:story.id,viewer_id:user.id}).then(r=>{if(r.error&&r.error.code!=='23505')console.warn('story view',r.error)});const isVideo=story.media_type==='video';const media=isVideo?'<video class="story-view-media" src="'+esc(story.media_url)+'" autoplay controls playsinline></video>':'<img class="story-view-media" src="'+esc(story.media_url)+'" alt="Story">';const bars=storyQueue.map((x,i)=>'<span class="story-progress-track"><i class="'+(i<storyIndex?'done':i===storyIndex?'current':'')+'"></i></span>').join('');$('modalroot').innerHTML='<div class="story-viewer-backdrop"><section class="story-viewer" role="dialog" aria-modal="true"><div class="story-progress">'+bars+'</div><header class="story-viewer-head"><div class="story-viewer-user">'+(story.profiles?.avatar_url?'<img src="'+esc(story.profiles.avatar_url)+'" alt="'+esc(story.profiles.full_name||'Foto do viajante')+'">':'<span>'+esc((story.profiles?.full_name||'V')[0])+'</span>')+'<div><b>'+esc(story.profiles?.full_name||'Viajante')+'</b><small>'+new Date(story.created_at).toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>'+(user&&story.author_id===user.id?'<button data-storymenu="'+story.id+'" aria-label="Opções do story" title="Opções do story">⋯</button>':'')+'<button data-storyclose aria-label="Fechar story">×</button></header><div class="story-view-stage">'+media+'<button class="story-hit left" data-storyprev aria-label="Story anterior"></button><button class="story-hit right" data-storynext aria-label="Próximo story"></button></div>'+(story.caption?'<div class="story-view-caption">'+esc(story.caption)+'</div>':'')+'</section></div>';const storyVideo=document.querySelector('.story-view-media');storyActions(story,isVideo?storyVideo:null);if(isVideo&&storyVideo)storyVideo.addEventListener('ended',()=>storyAdvance(1));if(!isVideo)storyTimer=setTimeout(()=>storyAdvance(1),5500)}
 
 async function openStory(id){if(!id||id==='undefined'||id==='null'){toast('Este story não está disponível. Atualize a comunidade e tente novamente.');return}const first=await sb.from('stories').select('id,author_id,media_url,media_type,caption,created_at,expires_at,profiles!stories_author_id_fkey(full_name,username,avatar_url)').eq('id',id).gt('expires_at',new Date().toISOString()).single();if(first.error)throw new Error('Este story não está mais disponível: '+first.error.message);const all=await sb.from('stories').select('id,author_id,media_url,media_type,caption,created_at,expires_at,profiles!stories_author_id_fkey(full_name,username,avatar_url)').eq('author_id',first.data.author_id).gt('expires_at',new Date().toISOString()).order('created_at');if(all.error)throw all.error;storyQueue=all.data||[first.data];storyIndex=0;renderStoryViewer()}
 
@@ -1875,7 +2018,7 @@ async function disablePushNotifications(){
 async function refreshUnreadMessageCount(){if(!user){unreadMessageCount=0;drawNav();return}const r=await sb.from('messages').select('id',{count:'exact',head:true}).neq('sender_id',user.id).is('read_at',null);if(r.error)throw r.error;unreadMessageCount=r.count||0;drawNav()}
 
 function notificationTypeLabel(type){
- const labels={message:'Nova mensagem',like:'Curtida',comment:'Comentário',follow:'Novo seguidor',booking:'Reserva',rental_request:'Pedido de aluguel',rental_status:'Atualização de aluguel',exchange_request:'Pedido de troca',exchange_request_sent:'Solicitação enviada',exchange_status:'Atualização de troca',review:'Nova avaliação',review_prompt:'Conte como foi sua experiência',club_post:'Nova conversa no seu Club',listing_match:'Nova oferta para sua busca',review_reply:'Resposta à avaliação',verification:'Verificação',verification_status:'Status da verificação',new_post:'Nova publicação',group_invite:'Convite para grupo',group_join_request:'Pedido para entrar em grupo',group_join_approved:'Entrada no grupo aprovada',group_removed:'Atualização de grupo',luma_invite:'Convite da Luma'};
+ const labels={story_like:'Curtida no story',story_comment:'Comentário no story',message:'Nova mensagem',like:'Curtida',comment:'Comentário',follow:'Novo seguidor',booking:'Reserva',rental_request:'Pedido de aluguel',rental_status:'Atualização de aluguel',exchange_request:'Pedido de troca',exchange_request_sent:'Solicitação enviada',exchange_status:'Atualização de troca',review:'Nova avaliação',review_prompt:'Conte como foi sua experiência',club_post:'Nova conversa no seu Club',listing_match:'Nova oferta para sua busca',review_reply:'Resposta à avaliação',verification:'Verificação',verification_status:'Status da verificação',new_post:'Nova publicação',group_invite:'Convite para grupo',group_join_request:'Pedido para entrar em grupo',group_join_approved:'Entrada no grupo aprovada',group_removed:'Atualização de grupo',luma_invite:'Convite da Luma'};
  return labels[type]||'Atualização do SwapStay';
 }
 
@@ -1918,7 +2061,7 @@ async function renderNotifications(){
  }
  const pushPermission=('Notification' in window)?Notification.permission:'unsupported';
  const unread=notifications.filter(n=>!n.read_at).length;
- const activityText={follow:'começou a te seguir.',message:'te enviou uma mensagem.',like:'curtiu sua publicação.',comment:'comentou na sua publicação.',new_post:'publicou uma nova postagem.'};
+ const activityText={story_like:'curtiu seu story.',story_comment:'comentou no seu story.',follow:'começou a te seguir.',message:'te enviou uma mensagem.',like:'curtiu sua publicação.',comment:'comentou na sua publicação.',new_post:'publicou uma nova postagem.'};
  const actorMarkup=(n)=>{
   const actor=actorMap[n.actor_id];
   if(!actor)return esc(n.message||'Você tem uma nova atualização no SwapStay.');
@@ -1993,9 +2136,11 @@ $('trustStart')?.addEventListener('click',()=>{
   const form=ev.currentTarget;
   if(!validCPF(digits())){status.textContent='Informe um CPF válido com 11 dígitos.';field.focus();return}
   if(!form.elements.cpfConsent.checked){status.textContent='Confirme o consentimento para cadastrar o CPF.';form.elements.cpfConsent.focus();return}
+  if(cpfSaving.has(authenticatedUser.id))return;
   status.textContent='Validando o cadastro…';
   const button=form.querySelector('button[type="submit"]');
   if(button?.disabled)return;
+  cpfSaving.add(authenticatedUser.id);field.readOnly=true;form.setAttribute('aria-busy','true');
   if(button){button.disabled=true;button.textContent='Cadastrando…';}
   try{
    const cpf=digits();
@@ -2004,21 +2149,27 @@ $('trustStart')?.addEventListener('click',()=>{
    const result=await sb.rpc('register_my_cpf_with_consent',{
     p_cpf:cpf,p_consent:form.elements.cpfConsent.checked,p_consent_version:'swapstay-cpf-v1'
    });
-   if(result.error)throw new Error(result.error.code==='28000'?'Entre novamente e tente cadastrar o CPF.':'O cadastro não foi confirmado pelo servidor. Tente novamente.');
-   if(result.data!==true){
-    const check=await sb.rpc('has_registered_cpf');
-    if(!check.error&&check.data===true)throw new Error('Esta conta já tem CPF vinculado. Consulte a Luma se precisar de ajuda.');
+   const reason=result.error?.message||'';
+   if(reason.includes('cpf_rate_limit')){
+    const mins=Math.ceil(Number(result.error.details)/60);
+    throw new Error('Limite de tentativas atingido. '+(mins>0?'Tente de novo em '+mins+' min.':'Tente mais tarde.'));
    }
-   if(result.data!==true)throw new Error('Não foi possível vincular o CPF. Confira os dados. Após várias tentativas, aguarde uma hora.');
+   if(reason.includes('profile_not_ready'))throw new Error('Seu perfil ainda está sendo criado. Aguarde alguns segundos e tente novamente.');
+   if(result.error&&!reason.includes('cpf_already_linked')){
+    if(result.status===0||/fetch|network|timeout|offline/i.test(reason))throw new TypeError();
+    throw new Error(result.error.code==='28000'?'Entre novamente e tente cadastrar o CPF.':'O servidor não confirmou o cadastro. Tente novamente.');
+   }
+   if(result.data!==true&&!reason.includes('cpf_already_linked'))throw new Error('Não foi possível vincular o CPF. Confira o número ou procure a Luma.');
    if(user?.id!==authenticatedUser.id)return;
    profile={...(profile||{}),cpf_registered:true};
    if(form.isConnected)closeModal();
    if($('trustStart'))$('trustStart').textContent='CPF cadastrado';
-   toast('CPF cadastrado com segurança. Você já pode prosseguir com trocas e aluguéis.');
+   toast(reason.includes('cpf_already_linked')?'Esta conta já tem CPF cadastrado. O número anterior foi mantido.':'CPF cadastrado com segurança.');
   }catch(error){
-   status.textContent=error?.message||'Falha ao cadastrar. Tente novamente.';
-   toast(error?.message||'Não foi possível cadastrar o CPF.');
+   status.textContent=error instanceof TypeError||!navigator.onLine?'Falha de conexão. Não foi possível confirmar o cadastro. Reconecte-se e tente novamente.':error.message;
+   toast(status.textContent);
   }finally{
+   cpfSaving.delete(authenticatedUser.id);form.removeAttribute('aria-busy');field.readOnly=false;
    if(button&&button.isConnected){button.disabled=false;button.textContent='Cadastrar CPF';}
   }
  });

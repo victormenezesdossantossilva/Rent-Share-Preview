@@ -638,5 +638,16 @@ small,.small,.muted{line-height:1.45}
 .ss-person button:first-child{flex:1}.ss-person small{display:block;color:#66718a}.ss-face{flex:none;border-radius:50%;width:38px;height:38px;object-fit:cover;display:inline-grid;place-items:center;background:#eef0ff;color:#4254ac}
 .ss-shared{font-size:13px;margin:12px 0}.ss-shared .ss-face{width:28px;height:28px;border:2px solid white;margin-right:-15px}.ss-shared span:last-child{margin-left:14px}
 [data-owner] [role=button]:focus-visible{outline:2px solid #5965d8;border-radius:8px}
+</style><style>
+#modalroot .story-viewer-backdrop{z-index:1500;padding:0}#modalroot .story-viewer{max-height:100dvh}#modalroot .story-view-caption{max-height:22dvh;overflow:auto}
+.ss-switch{display:flex;gap:8px;margin:10px 0 16px}.ss-mine{margin:16px 0}.ss-mine h2{margin:0 0 12px}
+#ssMyGroups,.ss-place-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#ssMyGroups button{background:#f5f7fc;color:#182541;display:flex;align-items:center;gap:10px;border:0;padding:14px;border-radius:14px;text-align:left}
+#ssMyGroups button:hover{background:#edf0ff}#ssMyGroups button span:first-child{font-size:22px}#ssMyGroups button span+span{flex:1;overflow-wrap:anywhere}#ssMyGroups small{display:block;color:#55647b}
+.ss-place-grid button{position:relative;aspect-ratio:1;background:#e9edfa;border:0;border-radius:12px;overflow:hidden;padding:0;color:#203352}
+.ss-place-grid img,.ss-place-grid video{width:100%;height:100%;object-fit:cover;display:block}.ss-place-grid small,.ss-place-grid i{position:absolute;bottom:0;left:0;right:0;color:white;text-align:left;padding:22px 8px 7px;background:linear-gradient(transparent,#071935ef);overflow-wrap:anywhere}.ss-place-grid i{top:0;bottom:auto;text-align:right}.ss-place-grid span{display:block;padding:8px;overflow-wrap:anywhere}
+.ss-replies{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px max(12px,env(safe-area-inset-bottom));background:#0b1020;color:white;position:relative;z-index:5}
+.ss-replies button,.ss-replies input{background:#23314e;border:0;color:white;min-height:42px;border-radius:20px;padding:8px 12px}.ss-replies input{min-width:0;flex:1;font-size:16px}.ss-replies input::placeholder{color:#cdd4e6}.ss-replies [data-heart]{font-size:21px}.ss-replies [aria-pressed=true]{color:#ff8194}.ss-replies div{width:100%;max-height:22dvh;overflow:auto;overflow-wrap:anywhere}
+@media(max-width:680px){#ssMyGroups{grid-template-columns:1fr}.ss-place-grid{gap:4px}.ss-place-grid small{font-size:10px;max-height:70%;overflow:hidden;padding:12px 4px 4px}}
 </style></body></html>
 <!-- Cloudflare Pages deploy trigger: rebuild the static root page -->
