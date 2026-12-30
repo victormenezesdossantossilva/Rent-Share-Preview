@@ -1162,3 +1162,35 @@ test('catalog defers later cards, labels illustrations and handles unavailable p
  await expect(cards).toHaveCount(50);
  await expect(page.locator('.ss-more-stays')).toHaveCount(0);
 });
+
+test('account erasure requires typed confirmation and matching fresh credentials',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'a'};window.profile={id:'a',username:'tester',full_name:'QA'};
+  window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
+  window.sb.auth.getUser=async()=>({data:{user:{id:'a',email:'qa@example.test'}}});
+  window.sb.from=()=>{const q=new Proxy({},{get:(_,key)=>key==='then'?done=>done({data:[],count:0}):()=>q});return q};
+  await window.go('settings');
+  window.supabase.createClient=()=>({auth:{
+   signInWithPassword:async({password})=>({data:{session:{user:{id:password==='test-a'?'a':'b'},access_token:'fresh-test'}}}),
+   signOut:async()=>({})
+  }});
+ });
+ const requests=[];
+ await page.route('**/functions/v1/erase-account',async r=>{
+  if(r.request().method()==='POST')requests.push(r.request().postDataJSON());
+  await r.fulfill({status:r.request().method()==='POST'?409:200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,apikey'},json:{code:'groups'}});
+ });
+ await page.locator('#eraseAccount').click();
+ const form=page.locator('#eraseForm'),submit=form.locator('[type=submit]');
+ await expect(submit).toBeDisabled();await form.locator('[type=password]').fill('test-b');
+ await expect(submit).toBeDisabled();await form.locator('#eraseWord').fill('EXCLUIR');
+ await submit.click();await expect(form.locator('[role=alert]')).toContainText('senha');
+ expect(requests).toHaveLength(0);await form.locator('[type=password]').fill('test-a');
+ await form.evaluate(f=>{f.requestSubmit();f.requestSubmit()});
+ await expect(form.locator('[role=alert]')).toContainText('grupos');
+ expect(requests).toEqual([{confirm:'EXCLUIR'}]);
+ await expect(form.locator('[type=password]')).toHaveValue('');
+ await form.locator('[data-close]').click();await expect(form).toHaveCount(0);
+});

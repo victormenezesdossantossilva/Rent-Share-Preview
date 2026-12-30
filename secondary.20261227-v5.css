@@ -850,3 +850,14 @@ body:has(#modalroot .story-viewer){overflow:hidden}
 .resort-detail-card>.ss-landscape{height:clamp(180px,32vw,340px)}
 .ss-more-stays{display:block;margin:16px auto}.ss-photo-credit{display:block;padding:8px 18px;text-align:right;font-size:13px;color:#254b75}
 @media(prefers-reduced-motion:reduce){.modal,.modalback,.ss-soft-action,.profile-edit-form,.ss-custom-group-card{animation:none!important;transition:none!important}}
+
+#eraseAccount{margin:24px 0 42px;color:#a22433;background:#fff;border:1px solid #eab9c1}
+#eraseForm{display:grid;gap:16px;font-size:15px;line-height:1.5}
+#eraseForm p{margin:0;color:#3c5065}
+#eraseForm label{display:grid;gap:6px;font-weight:600}
+#eraseForm input{width:100%;font-size:16px}
+#eraseForm .row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+#eraseForm button{min-height:44px}
+#eraseForm [type=submit]{background:#a32136;color:white}
+#eraseForm [type=submit]:disabled{color:#566679;background:#edf1f5}
+#eraseMessage{color:#861c2e}
