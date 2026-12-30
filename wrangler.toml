@@ -3,3 +3,6 @@ compatibility_date = "2026-12-17"
 
 [assets]
 directory = "."
+
+# Branch builds use "wrangler preview". Static assets stay at the top level.
+[previews]
