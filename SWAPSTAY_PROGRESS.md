@@ -1,0 +1,23 @@
+# SwapStay • Global Edition • 30/12/2026
+
+## Continuidade
+- Base GitHub main: 332c39df41fb721f3364dec819a9d0c2ca20a2f8 (PR 83, primeiro carregamento de Explorar). Backup de código: backup/global-20261230-332c39d. Trabalho: feature/global-20261230. Não sobrescrever main.
+- Não havia SWAPSTAY_PROGRESS.md na base. Site estático, sem build React/Vite, módulos JS, CSS versionado, SW v73, Supabase Postgres/Auth/Storage/Edge. A cópia local tem checkout parcial, conferir blobs editados contra o GitHub. Backup de dados e restauração ainda sem confirmação.
+- Retomar pela ponta da branch e pelo histórico Git. Fazer commits pequenos com testes. Não registrar segredos, dados pessoais ou detalhes operacionais de segurança no repositório público. Sem cobranças, testes destrutivos ou mudanças em produção sem validação.
+- Base: node scripts/validate-inline-js.mjs e node scripts/validate-social-entry.mjs passaram. O último deploy de produção ainda não foi verificado. Nenhuma migração aplicada nesta missão.
+
+## Matriz das 31 seções
+1–5. Missão e negócio internacional, arquitetura, checkpoints/economia e prevenção de regressões: em curso. Conferir versão publicada e recuperação.
+6–9. Design premium, marca original, recursos sociais e edição de perfil: revisar editor, foto, @ e textos PT/EN/ES. Validar feed, stories, moderação, chat e notificações.
+10–12. Marketplace: categorias, espaço e modalidade, prazos por produto, titularidade, calendário, gestão e filtros por destino/intenção. Separar ofertas do catálogo.
+13–14. Catálogo mundial: linha de base 611 registros, 603 marcados como catálogo, 558 sem capa. Verificar duplicidades, fotos/licenças e links. Expandir com fontes verificáveis. Sem simular preços ou disponibilidade.
+15. Clubs: integrar grupos públicos à listagem, preservar privacidade e Meus Grupos, validar com duas contas.
+16–17. Luma/CRM e Central do viajante: privacidade, uso móvel, parceiros, acessibilidade, preferências.
+18–20. Segurança, exclusão definitiva, consentimento, LGPD/GDPR: análise inicial de políticas e permissões. Pendentes testes de isolamento, retenção e revisão jurídica.
+21–22. Internacionalização (idiomas, moeda, localização, documentos), reputação, prevenção de fraudes e confiança: pendentes.
+23–24. Desempenho, PWA, push, SEO e descoberta: medir e validar.
+25–26. Autonomia e custos: preservar regras comerciais e planos atuais.
+27–31. Testes, ordem de execução, aceite, entrega e visão global: pendentes. Bloquear produção enquanto houver risco alto ou fluxo essencial não validado. Documentar testes reais, pendências e link somente após confirmação.
+
+## Próxima ação
+Validar permissões mínimas e corrigir a listagem de grupos no diretório principal. Seguir com perfil, catálogo e marketplace. Registrar evidências no próximo checkpoint.
