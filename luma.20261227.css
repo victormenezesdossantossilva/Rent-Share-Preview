@@ -454,3 +454,11 @@
  #swapAiPanel #swapAiSend{display:inline-flex!important;visibility:visible!important;opacity:1!important;min-width:46px!important;min-height:44px!important}
 }
 @media screen and (max-height:520px) and (orientation:landscape){#swapAiPanel{top:5px!important;bottom:5px!important}#swapAiPanel #swapAiStage{display:none!important}}
+
+#swapAiPanel.open{border:1px solid #fff9!important;box-shadow:0 18px 70px #0f29452b,0 1px 6px #0b2e491a!important}
+#swapAiPanel #swapAiHeader{background:#f8fbfef5!important;backdrop-filter:blur(16px)}
+#swapAiPanel #swapAiHeader .copy small,#swapAiPanel #swapAiTools .small{color:#495d76!important}
+#swapAiPanel :is(button,input,textarea):focus-visible{outline:3px solid #14618b!important;outline-offset:-3px}
+@media(prefers-reduced-motion:reduce){
+ #swapAiPanel,#swapAiPanel *,#swapAiPanel *::before,#swapAiPanel *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}

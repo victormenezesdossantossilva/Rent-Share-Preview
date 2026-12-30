@@ -8,7 +8,7 @@ class Handler(BaseHTTPRequestHandler):
  def log_message(self,*args):pass
  def do_GET(self):
   self.send_response(200)
-  self.send_header('Cache-Control','no-store')
+  self.send_header('Cache-Control','no-store' if self.path in ('/sw.js','/personal.js') else 'private' if self.path=='/personal.css' else 'no-cache')
   self.send_header('Content-Type','application/javascript' if self.path.endswith('.js') else 'text/html')
   self.end_headers()
   self.wfile.write(versions[index] if self.path=='/sw.js' else b'<title>test</title>')
@@ -30,6 +30,9 @@ with sync_playwright() as p:
  assert sorted(t.evaluate('caches.keys()'))==['other','swapstay-shell-v74']
  for route in ['auth','functions','rest','storage','realtime']:
   assert t.evaluate("async r=>{await fetch('/'+r+'/private.js');return !(await caches.match('/'+r+'/private.js'))}",route)
+ for route in ['/personal.js','/personal.css','/private.js?access_token=synthetic','/luma-crm.js','/admin-crm/settings.js','/app.js?name=qa']:
+  assert t.evaluate("async r=>{await fetch(r);return !(await caches.match(r))}",route)
+ assert t.evaluate("async()=>{await fetch('/secret.js',{headers:{Authorization:'Bearer simulation'}});return !(await caches.match('/secret.js'))}")
  ctx.set_offline(True)
  t.goto(base+'/fallback')
  assert t.title()=='test'

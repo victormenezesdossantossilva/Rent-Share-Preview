@@ -166,7 +166,7 @@ Deno.serve(async (req: Request) => {
             }
           }
         } catch (error) {
-          providerStatus = error instanceof Error ? error.message.slice(0, 100) : "provider_error";
+          providerStatus = "provider_error";
         }
       }
       if (!answers.length) {
@@ -265,7 +265,7 @@ EVIDÊNCIAS_AGREGADAS: ${JSON.stringify(evidence)}`;
     }
     return json({ error: "Unsupported action" }, 400);
   } catch (error) {
-    console.error("luma-intelligence:", error instanceof Error ? error.message : "unknown");
-    return json({ error: error instanceof Error ? error.message : "Unexpected error" }, 500);
+    console.error("luma-intelligence:", "unknown");
+    return json({ error: "Unexpected error" }, 500);
   }
 });

@@ -2,9 +2,9 @@
 
 ## Continuidade
 - Base GitHub main: 332c39df41fb721f3364dec819a9d0c2ca20a2f8 (PR 83, primeiro carregamento de Explorar). Backup de código: backup/global-20261230-332c39d. Trabalho: feature/global-20261230. Não sobrescrever main.
-- Não havia SWAPSTAY_PROGRESS.md na base. Site estático, sem build React/Vite, módulos JS, CSS versionado, SW v73, Supabase Postgres/Auth/Storage/Edge. A cópia local tem checkout parcial, conferir blobs editados contra o GitHub. Backup de dados e restauração ainda sem confirmação.
+- Não havia SWAPSTAY_PROGRESS.md na base. Site estático, sem build React/Vite, módulos JS, CSS versionado, SW v73, Supabase Postgres/Auth/Storage/Edge. O checkout foi completado e conferido pela árvore Git. Backup de dados e restauração ainda sem confirmação.
 - Retomar pela ponta da branch e pelo histórico Git. Fazer commits pequenos com testes. Não registrar segredos, dados pessoais ou detalhes operacionais de segurança no repositório público. Sem cobranças, testes destrutivos ou mudanças em produção sem validação.
-- Base: node scripts/validate-inline-js.mjs e node scripts/validate-social-entry.mjs passaram. O último deploy de produção ainda não foi verificado. Nenhuma migração aplicada nesta missão.
+- Base: node scripts/validate-inline-js.mjs e node scripts/validate-social-entry.mjs passaram. O HTML público conferiu com o arquivo da base. Nenhuma migração aplicada nesta missão.
 
 ## Matriz das 31 seções
 1–5. Missão e negócio internacional, arquitetura, checkpoints/economia e prevenção de regressões: em curso. Conferir versão publicada e recuperação.
@@ -19,8 +19,8 @@
 25–26. Autonomia e custos: preservar regras comerciais e planos atuais.
 27–31. Testes, ordem de execução, aceite, entrega e visão global: pendentes. Bloquear produção enquanto houver risco alto ou fluxo essencial não validado. Documentar testes reais, pendências e link somente após confirmação.
 
-## Próxima ação
-Validar permissões mínimas e corrigir a listagem de grupos no diretório principal. Seguir com perfil, catálogo e marketplace. Registrar evidências no próximo checkpoint.
+## Retomada
+Ler a última seção deste arquivo e consultar o histórico da branch. As contagens e as tarefas iniciais acima são a linha de base.
 
 ## Checkpoint 2 — grupos, perfil e inicialização
 - Anterior 58069c5. Recuperados todos os 296 arquivos da base, conferidos por hash Git. HTML público idêntico à base no início da execução. Esse backup cobre código, não dados.
@@ -47,3 +47,16 @@ Validar permissões mínimas e corrigir a listagem de grupos no diretório princ
 - A migração altera chaves estrangeiras, mantém a conversa compartilhada, exige perfil ativo para upload e registra a fila de arquivos na mesma transação de remoção. A API só trabalha com o titular autenticado. Remoção posterior pelo Storage valida proprietário, pasta e bucket. Respostas parciais não indicam remoção concluída.
 - tests/global/erasure.mjs passou em tabelas sintéticas no PGlite e com serviços simulados, incluindo revogação, tentativa de escolher outro alvo, retenção, falha de transação, conversa, isolamento de arquivos e upload depois da remoção. Dois testes Chromium de configurações passaram com dados fictícios.
 - Próximo: ensaiar restauração e migrações em homologação descartável. Testar duas contas descartáveis de ponta a ponta, fluxos de moderação e retenção, objetos antigos, reprocessamento da fila, expiração de credenciais, cookies e caches. Não liberar antes de validar com o schema e os gatilhos completos. Avaliar procedimento de suporte, revisão jurídica e canais alternativos para casos bloqueados.
+
+## Checkpoint 6 — privacidade, navegação e PWA
+- Anterior cb0a1f2. Ajustes na Luma e CRM para reduzir os dados gravados em erros. Nenhuma preferência ou consentimento de visitante é transferido ao entrar. Métricas do navegador são opcionais e desligadas por padrão. A Central não envia destino, datas ou hóspedes no evento de clique. Adiado o script de parceiros até interação. Revisar isolamento de terceiros e política de consentimento antes da liberação.
+- Minuta de privacidade alinhada ao comportamento proposto. Bloqueio de lançamento pelos dados legais ainda ausentes nos dois documentos. Validar políticas de retenção, empresas, encarregado e canais de contato. Sem inventar dados ou atestar conformidade.
+- Atualizações de teclado, foco, movimento reduzido e contraste na Luma. A reputação indica a amostra recente de até 12 avaliações, separadas por papel. Sitemap, canonical, prévia social, cabeçalhos de áreas administrativas e restrições de cache do PWA. Teste de atualização cobre URLs com parâmetros, autenticação e respostas privadas.
+- 37 cenários Chromium com serviços simulados passaram em 30,4 s. Corrigida a asserção do caminho do CSS versionado e incluída a navegação por teclado. Passaram 16 scripts locais (5 scripts JS da etapa C, 5 globais, 1 do worker, 2 validadores e 3 Python). Ambiente com Node 24, PGlite 0.3.14, Playwright 1.56.1 e Chromium de teste. Não confundir com auditoria hospedada ou testes completos de produção. Nenhum dispositivo físico ou push externo validado.
+- Próximo passo: completar a proteção de leitura em publicações e objetos relacionados. O projeto conectado não tem branch de banco de homologação. Não criar recursos com cobrança nem alterar a base ativa. Validar o ciclo real de exclusão somente em cópia isolada.
+
+### Retomada do checkpoint 6 em 30/12
+- A árvore local do checkpoint 5 confere com os 321 arquivos versionados em cb0a1f2. A etapa 6 foi recuperada da cópia de trabalho. Base main e backup de código conferidos em 332c39d. A matriz acima resume os requisitos disponíveis. O texto integral das 31 seções não foi recuperado.
+- Nova verificação local com Chromium 133, Playwright 1.56.1, Node 24 e PGlite. Os 37 cenários e os 16 scripts da etapa recuperada passaram. As conexões externas em tempo real e o proxy de fotos continuam sem validação por essa suíte.
+- A preferência de métricas agora vale por conta e navegador. Só se cria o identificador de métricas após autorização e sessão correspondente. O servidor exige autenticação e ignora credenciais inválidas. Teste novo cobre troca de contas, revogação durante a consulta de sessão e sinal de privacidade. Passaram os quatro testes direcionados de navegador e o script de privacidade.
+- Sem alteração da base ativa. O único projeto conectado é de produção, sem ramificação de homologação. Verificar tratamento de arquivos no Storage antes de excluir o titular, além dos critérios do checkpoint 5.

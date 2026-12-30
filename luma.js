@@ -426,8 +426,22 @@ async function aiSendMessage(){if(aiBusy)return;const message=aiInput.value.trim
   retryRow.appendChild(retryButton);aiMsgs.appendChild(retryRow);
  }
  aiMsgs.scrollTop=aiMsgs.scrollHeight;}finally{clearTimeout(lumaWaitTimer);aiPanel.classList.remove('thinking','waiting-long');aiBusySet(false);aiInput.focus();lumaResetIdle()}}
-async function launch(){user=getUser();appLanguage=getLanguage();aiPanel.classList.add('open');lumaSetPose('wave',2600);lumaResetIdle();aiUpdate();if(!user){aiWelcome();return}await aiLoad();await aiEnsurePersonalizationConsent();aiInput.focus()}
-function aiDepartAndClose(){if(!aiPanel.classList.contains('open')||aiPanel.classList.contains('departing')){aiPanel.classList.remove('open');return}aiPanel.classList.add('departing');$('swapAiEnd').disabled=true;setTimeout(()=>{aiPanel.classList.remove('open','departing','speaking','idle','yawning','waiting-long');lumaClearMoodTimers();lumaStopSpeaking();lumaSetPose('neutral');$('swapAiEnd').disabled=false;if('speechSynthesis'in window)window.speechSynthesis.cancel()},900)}
+aiPanel.setAttribute('role','dialog');
+aiPanel.setAttribute('aria-label','Luma • SwapStay');
+aiMsgs.setAttribute('role','log');
+aiMsgs.setAttribute('aria-live','polite');
+aiMsgs.setAttribute('aria-relevant','additions');
+aiPanel.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){e.stopPropagation();aiDepartAndClose()}
+});
+function lumaVisible(visible){
+ const button=$('swapAiLauncher');
+ button?.setAttribute('aria-expanded',String(visible));
+ button?.setAttribute('aria-controls','swapAiPanel');
+ if(!visible)button?.focus({preventScroll:true});
+}
+async function launch(){user=getUser();appLanguage=getLanguage();aiPanel.classList.add('open');lumaVisible(true);$('swapAiClose').focus({preventScroll:true});lumaSetPose('wave',2600);lumaResetIdle();aiUpdate();if(!user){aiWelcome();return}await aiLoad();await aiEnsurePersonalizationConsent();if(aiPanel.classList.contains('open')&&aiPanel.contains(document.activeElement))aiInput.focus()}
+function aiDepartAndClose(){if(!aiPanel.classList.contains('open')||aiPanel.classList.contains('departing'))return;aiPanel.classList.add('departing');$('swapAiEnd').disabled=true;setTimeout(()=>{aiPanel.classList.remove('open','departing','speaking','idle','yawning','waiting-long');lumaClearMoodTimers();lumaStopSpeaking();lumaSetPose('neutral');$('swapAiEnd').disabled=false;lumaVisible(false);if('speechSynthesis'in window)window.speechSynthesis.cancel()},matchMedia('(prefers-reduced-motion: reduce)').matches?0:900)}
 $('swapAiClose').addEventListener('click',aiDepartAndClose);
 $('swapAiEnd').addEventListener('click',aiDepartAndClose);
 $('swapAiNew').addEventListener('click',()=>{aiConversation=null;aiVisitorHistory=[];try{sessionStorage.removeItem('swapstay_luma_visitor_history')}catch(_){}aiLoadedUser=user?.id||null;aiWelcome();aiInput.focus()});

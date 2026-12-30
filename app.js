@@ -290,7 +290,9 @@ function boot(){
  if(bootPromise)return bootPromise;
  startLoading('Conectando ao SwapStay…','Verificando sua sessão e carregando seus dados');
  bootPromise=(async()=>{
-  let ss=null;try{ss=await sb.auth.getSession();if(ss.error)throw ss.error;sessionLookupFailed=false}catch(sessionError){sessionLookupFailed=true;throw sessionError}user=ss.data.session&&ss.data.session.user;
+  let ss=null;try{ss=await sb.auth.getSession();if(ss.error)throw ss.error;sessionLookupFailed=false}catch(sessionError){sessionLookupFailed=true;throw sessionError}const previous=user?.id;
+  user=ss.data.session&&ss.data.session.user;
+  if(previous!==user?.id)window.dispatchEvent(new Event('ss-account-change'));
   isLumaAdmin=false;
   if(!user){
    profile={full_name:'viajante',id:null};
@@ -1056,10 +1058,12 @@ try{
 function returnToLogin(){
  if(window.__ssSignedOut)return;
  window.__ssSignedOut=true;
+ window.dispatchEvent(new Event('ss-account-change'));
  user=null;profile=null;isLumaAdmin=false;
  try{
   sessionStorage.removeItem('swapstay:resume-snapshot:v1');
   sessionStorage.removeItem('swapstay-current-page');
+  for(const k of ['ss_luma_sid','swapstay_luma_visitor_history','swapstay_luma_visitor_session','swapstay-public-profile'])sessionStorage.removeItem(k);
   for(const key of Object.keys(localStorage))if(key.startsWith('swapstay:bookings:v1:'))localStorage.removeItem(key);
  }catch{}
  $('main').replaceChildren();$('modalroot').replaceChildren();
@@ -1185,7 +1189,16 @@ $('authform').addEventListener('submit',authSubmit);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeStoryViewer();closeModal();closeAuth()}if(e.target.id==='homesearch'&&e.key==='Enter'){searchText=e.target.value.trim();go('explore')}});
 window.addEventListener('online',()=>toast('Conexão restabelecida. Seus dados serão atualizados.'));
 window.addEventListener('offline',()=>toast('Você está offline. Clubs e histórico salvo continuam disponíveis para consulta.'));
-sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){returnToLogin()}else if(event==='PASSWORD_RECOVERY'){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('recoverywrap').classList.remove('hidden');$('newpassword').focus();authMsg('Link validado. Defina sua nova senha abaixo.')}else if(event==='SIGNED_IN'&&session){boot().catch(err)}});
+sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){returnToLogin()}else if(event==='PASSWORD_RECOVERY'){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('recoverywrap').classList.remove('hidden');$('newpassword').focus();authMsg('Link validado. Defina sua nova senha abaixo.')}else if(event==='SIGNED_IN'&&session){
+ const changed=session.user?.id!==user?.id;
+ if(changed&&user?.id){
+  // Never keep the other account's DOM, cached state or conversations on screen.
+  window.dispatchEvent(new Event('ss-account-change'));
+  $('app').classList.add('hidden');$('modalroot').replaceChildren();
+  location.replace(location.pathname);return;
+ }
+ boot().then(()=>{if(changed&&session.user?.id===user?.id)window.dispatchEvent(new Event('ss-login'))}).catch(err)
+}});
 wireLocationFields($('authform'));setAuthMode('login');
 const callbackParams=new URLSearchParams(location.hash.slice(1));
 const callbackQuery=new URLSearchParams(location.search);
@@ -1203,6 +1216,7 @@ const lumaImageSrc=(location.hostname==='localhost'||location.hostname==='127.0.
 aiLaunch.innerHTML='<img src="'+esc(lumaImageSrc)+'" data-fallback-src="'+lumaImageFallback+'" onerror="if(this.dataset.fallbackSrc){this.onerror=null;this.src=this.dataset.fallbackSrc}" width="88" height="150" loading="eager" decoding="async" fetchpriority="low" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
 aiLaunch.setAttribute('aria-label','Abrir conversa com a Luma');
 aiLaunch.setAttribute('title','Conversar com a Luma');
+aiLaunch.setAttribute('aria-expanded','false');aiLaunch.setAttribute('aria-haspopup','dialog');
 
 /* LUMA COMPACT LAUNCHER — rosto circular com mensagem contextual no hover */
 const lumaCompactLauncherCss=document.createElement('style');
@@ -1291,7 +1305,7 @@ document.head.appendChild(lumaCompactLauncherCss);
 let lumaModulePromise=null,lumaStylesPromise=null,lumaOpening=false;
 function ensureLumaStyles(){
  if(!lumaStylesPromise)lumaStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/luma.20261227.css';link.dataset.swapstayLumaStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/luma.20261227.css?v=20261230';link.dataset.swapstayLumaStyles='true';
   link.onload=()=>resolve();link.onerror=()=>{lumaStylesPromise=null;link.remove();console.warn('Estilos da Luma indisponíveis; usando estilos internos.');resolve()};
   document.head.appendChild(link);
  });

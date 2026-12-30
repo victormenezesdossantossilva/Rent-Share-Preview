@@ -105,7 +105,7 @@ Deno.serve(async (req: Request) => {
           );
           if (!completeTestSet) parsed = null;
         } catch (error) {
-          providerStatus = error instanceof Error ? error.message.slice(0,120) : "provider_error";
+          providerStatus = "provider_error";
           parsed = null;
         }
       } else {
@@ -184,11 +184,11 @@ Deno.serve(async (req: Request) => {
       return Response.json({ ok: true, ...summary });
     } catch (error) {
       if (learningIds.length) await db.from("luma_learning_events").update({ status: "queued" }).in("id", learningIds);
-      await db.from("luma_scheduler_runs").update({ status: "failed", error: error instanceof Error ? error.message : "unknown", finished_at: new Date().toISOString() }).eq("id", runId);
+      await db.from("luma_scheduler_runs").update({ status: "failed", error: "unknown", finished_at: new Date().toISOString() }).eq("id", runId);
       throw error;
     }
   } catch (error) {
-    console.error("luma-intelligence-scheduler:", error instanceof Error ? error.message : "unknown");
+    console.error("luma-intelligence-scheduler:", "unknown");
     return Response.json({ error: "Continuous Luma evolution temporarily unavailable" }, { status: 500 });
   }
 });

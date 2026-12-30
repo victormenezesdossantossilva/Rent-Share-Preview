@@ -35,7 +35,7 @@ async function callOpenAIFallback(systemText: string, history: any[], maxTokens 
     const payload = await response.json();
     return String(payload?.choices?.[0]?.message?.content ?? "").trim();
   } catch (error) {
-    console.warn("Luma OpenAI fallback failed", error instanceof Error ? error.message : "unknown");
+    console.warn("Luma OpenAI fallback failed", "unknown");
     return "";
   }
 }
@@ -633,7 +633,7 @@ Deno.serve(async (req: Request) => {
       const candidates = [MODEL, ...MODEL_FALLBACKS];
       let gemini: Response | null = null;
       for (let i=0;i<candidates.length;i++) {
-        try { gemini=await callGemini(candidates[i], i===0 ? 7_500 : 5_500); } catch (error) { console.warn("Luma model attempt timed out", candidates[i], error instanceof Error ? error.message : "unknown"); gemini=null; }
+        try { gemini=await callGemini(candidates[i], i===0 ? 7_500 : 5_500); } catch (error) { console.warn("Luma model attempt timed out", candidates[i], "unknown"); gemini=null; }
         if(gemini?.ok) break;
         if(gemini && ![404,429,500,502,503,504].includes(gemini.status)) break;
         if(gemini) await gemini.body?.cancel().catch(()=>{});
@@ -704,7 +704,7 @@ Deno.serve(async (req: Request) => {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ user_id: user.id, stage: previousCrm.stage || "cliente", lead_score: score, priority: relationshipIntent.priority === "urgent" ? "urgent" : relationshipIntent.priority === "high" ? "high" : (previousCrm.priority || "normal"), last_contact_at: new Date().toISOString(), contact_status: "replied", next_best_action: relationshipIntent.role === "sac" ? "Acompanhar resolução do atendimento" : relationshipIntent.role === "pos_venda" ? "Acompanhar satisfação pós-estadia" : relationshipIntent.role === "closer" ? "Ajudar com adesão à comunidade sem pressão" : relationshipIntent.role === "sdr" ? "Qualificar objetivo de hospedagem ou oferta" : "Continuar Personal Travel", updated_at: new Date().toISOString() }),
-      }).catch((error) => console.warn("Luma CRM update skipped", error instanceof Error ? error.message : "unknown"));
+      }).catch((error) => console.warn("Luma CRM update skipped", "unknown"));
       await adminRequest("luma_crm_activities", {
         method: "POST",
         body: JSON.stringify({ user_id: user.id, activity_type: "luma_" + relationshipIntent.category, channel: "in_app", direction: "inbound", subject: "Interação Luma · " + relationshipIntent.role, body: "Categoria de intenção registrada sem transcrição da conversa.", outcome: relationshipIntent.category, created_by: "luma_ai", metadata: { conversation_id: conversationId, role: relationshipIntent.role, intent: relationshipIntent.category } }),
@@ -726,12 +726,12 @@ Deno.serve(async (req: Request) => {
           method: "POST",
           headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
           body: JSON.stringify({ user_id: user.id, preferences: nextPreferences, updated_at: new Date().toISOString() }),
-        }).catch((error) => console.warn("Could not save Luma travel preferences", error instanceof Error ? error.message : "unknown")),
+        }).catch((error) => console.warn("Could not save Luma travel preferences", "unknown")),
         adminRequest("luma_travel_profiles?on_conflict=user_id", {
           method: "POST",
           headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
           body: JSON.stringify({ user_id: user.id, travel_preferences: nextPreferences, consent_at: new Date().toISOString(), source: "member_luma", updated_at: new Date().toISOString() }),
-        }).catch((error) => console.warn("Could not save CRM travel profile", error instanceof Error ? error.message : "unknown")),
+        }).catch((error) => console.warn("Could not save CRM travel profile", "unknown")),
       );
     }
     await Promise.all(writes);
@@ -745,7 +745,7 @@ Deno.serve(async (req: Request) => {
       personalization: { consented: personalizationConsent && !revokeMemory, saved: personalizationConsent && !revokeMemory, revoked: revokeMemory },
     }, 200, origin);
   } catch (error) {
-    console.error("swapstay-ai error", error instanceof Error ? error.message : "unknown");
+    console.error("swapstay-ai error", "unknown");
     return json({ error: "Ocorreu um erro ao falar com a SwapStay AI. Tente novamente." }, 500, origin);
   }
 });

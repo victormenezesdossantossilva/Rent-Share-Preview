@@ -510,18 +510,24 @@ test('loads translation dictionaries only when the visitor selects another langu
 test('loads Luma panel styles only when the assistant is opened', async ({ page }) => {
   const styleRequests = [];
   page.on('request', request => {
-    if (request.url().endsWith('/luma.20261227.css')) styleRequests.push(request.url());
+    if (new URL(request.url()).pathname.endsWith('/luma.20261227.css')) styleRequests.push(request.url());
   });
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
   await expect(page.locator('#swapAiLauncher')).toBeVisible({ timeout: 20000 });
   expect(styleRequests).toHaveLength(0);
-  const stylesheetResponse = page.waitForResponse(response => response.url().endsWith('/luma.20261227.css') && response.status() === 200);
+  const stylesheetResponse = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/luma.20261227.css') && response.status() === 200);
   await page.locator('#swapAiLauncher').click();
   await stylesheetResponse;
   await expect(page.locator('#swapAiPanel')).toBeVisible({ timeout: 20000 });
   expect(styleRequests).toHaveLength(1);
   expect(await page.locator('link[data-swapstay-luma-styles]').count()).toBe(1);
+  await expect(page.locator('#swapAiLauncher')).toHaveAttribute('aria-expanded','true');
+  await expect(page.locator('#swapAiMessages')).toHaveAttribute('role','log');
+  await page.locator('#swapAiInput').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#swapAiLauncher')).toBeFocused();
+  await expect(page.locator('#swapAiLauncher')).toHaveAttribute('aria-expanded','false');
 });
 
 
@@ -1193,4 +1199,40 @@ test('account erasure requires typed confirmation and matching fresh credentials
  expect(requests).toEqual([{confirm:'EXCLUIR'}]);
  await expect(form.locator('[type=password]')).toHaveValue('');
  await form.locator('[data-close]').click();await expect(form).toHaveCount(0);
+});
+
+test('usage metrics require account consent and a matching session, even during changes',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const result=await page.evaluate(async()=>{
+  const sent=[],fetchOriginal=window.fetch;
+  window.fetch=(url,init)=>{
+   if(String(url).endsWith('/functions/v1/luma-analytics')){
+    sent.push(JSON.parse(init.body));return Promise.resolve(new Response('{}'));
+   }
+   return fetchOriginal(url,init);
+  };
+  localStorage.setItem('swapstay:metrics','yes'); // obsolete shared preference
+  const click=()=>window.ssTravelMetric('br-booking-search','Booking.com');
+  let owner='a';
+  const session=()=>({data:{session:{user:{id:owner},access_token:'synthetic'}}});
+  window.sb.auth.getSession=async()=>session();
+  window.user={id:'a'};await click();
+  const before=sent.length;
+  window.ssSetMetrics('a',true);await click();
+  window.user={id:'b'};owner='b';await click();
+  const switched=sent.length;
+  window.ssSetMetrics('b',true);await click();
+  owner='a';await click();
+  let resume;
+  window.sb.auth.getSession=()=>new Promise(resolve=>{resume=resolve});
+  const request=click();window.ssSetMetrics('b',false);
+  owner='b';resume(session());await request;
+  Object.defineProperty(navigator,'globalPrivacyControl',{value:true,configurable:true});
+  window.sb.auth.getSession=async()=>session();window.ssSetMetrics('b',true);await click();
+  return {before,switched,sent,allowed:window.ssMetricsAllowed()};
+ });
+ expect(result.before).toBe(0);expect(result.switched).toBe(1);
+ expect(result.sent).toHaveLength(2);expect(result.allowed).toBe(false);
+ expect(result.sent[0].session_id).not.toEqual(result.sent[1].session_id);
+ for(const event of result.sent)expect(event.metadata).toEqual({service:'br-booking-search',brand:'Booking.com'});
 });

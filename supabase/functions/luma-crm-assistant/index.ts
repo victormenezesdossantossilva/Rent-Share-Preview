@@ -8,7 +8,7 @@ const cors = {
   "Vary": "Origin",
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-  status, headers: { ...cors, "Content-Type": "application/json" },
+  status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control":"no-store" },
 });
 function parseModelJson(raw: string): any {
   const text = String(raw || "").replace(/^\uFEFF/, "").replace(/^\s*\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}\s*$/i, "").trim();
@@ -256,7 +256,7 @@ DADOS_DOS_VIAJANTES: ${JSON.stringify(leads)}`;
     await db.from("luma_crm_activities").insert({ user_id: authData.user.id, activity_type: "ai_crm_analysis", direction: "internal", subject: "Análise de carteira executada pela Luma", body: `Perfis analisados: ${leads.length}. Tarefas sugeridas: ${tasksCreated}. Insights: ${insightsCreated}. Mensagens externas aguardam aprovação humana; tarefas internas sem contato são criadas automaticamente.`, created_by: "luma_ai" });
     return json({ ok: true, analyzed: leads.length, tasks_created: tasksCreated, insights_created: insightsCreated, message: "Análise concluída. Mensagens ficaram como rascunhos e exigem aprovação humana." });
   } catch (e) {
-    console.error("luma-crm-assistant:", e);
-    return json({ error: e instanceof Error ? e.message : "Unexpected error" }, 500);
+    console.error("luma-crm-assistant:");
+    return json({ error: "Unexpected error" }, 500);
   }
 });

@@ -10,7 +10,7 @@ function cors(origin: string | null) {
   return {"Access-Control-Allow-Origin":allow,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 }
 function reply(data: unknown, status=200, origin: string|null=null) {
-  return new Response(JSON.stringify(data),{status,headers:{...cors(origin),"Content-Type":"application/json","Cache-Control":"no-store"}});
+  return new Response(JSON.stringify(data),{status,headers:{...cors(origin),"Content-Type":"application/json", "Cache-Control": "no-store"}});
 }
 async function db(path: string) {
   const r=await fetch(SUPABASE_URL+"/rest/v1/"+path,{headers:{apikey:SERVICE_KEY,Authorization:"Bearer "+SERVICE_KEY}});
@@ -53,5 +53,5 @@ Deno.serve(async(req:Request)=>{
    return {...p,phone:canContact?p.phone:null,travel_preferences:t?.travel_preferences??{},personalization_consent:allowed,marketing_opt_in:canContact,travel_profile_updated_at:t?.updated_at??null,conversation_count:counts.get(p.id)??0,last_conversation_at:lastById.get(p.id)??null};
   });
   return reply({customers:rows,generated_at:new Date().toISOString()},200,origin);
- }catch(e){console.error("swapstay-crm",e instanceof Error?e.message:"unknown");return reply({error:"Não foi possível carregar o CRM agora."},500,origin)}
+ }catch(e){console.error("swapstay-crm","unknown");return reply({error:"Não foi possível carregar o CRM agora."},500,origin)}
 });

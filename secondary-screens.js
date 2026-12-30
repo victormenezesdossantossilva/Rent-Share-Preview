@@ -203,11 +203,11 @@ async function staysPage(){
   if(!destination){toast('Informe a cidade ou destino.');return}
   if(!checkin||!checkout||checkout<=checkin){toast('Confira as datas: o check-out precisa ser depois do check-in.');return}
   const params=new URLSearchParams({ss:destination,checkin,checkout,group_adults:String(guests),no_rooms:'1',group_children:'0',lang:'pt-br'});
-  try{fetch('https://zefkspyjhpdcsqtyobck.supabase.co/functions/v1/luma-analytics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event_name:'travel_service_outbound_click',session_id:(()=>{try{return sessionStorage.getItem('ss_luma_sid')||''}catch(e){return''}})(),page_path:'/stays',metadata:{service:'br-booking-search',brand:'Booking.com',destination,checkin,checkout,guests,affiliate_tracking:'organic_referral_no_affiliate_link'}}),keepalive:true}).catch(()=>{})}catch(e){}
+  window.ssTravelMetric?.('br-booking-search','Booking.com');
   window.location.assign('https://www.booking.com/searchresults.html?'+params.toString());
  });
  $('main').querySelectorAll('[data-affiliate-service]').forEach(link=>link.addEventListener('click',()=>{
-  try{const payload={event_name:'travel_service_outbound_click',session_id:(()=>{try{return sessionStorage.getItem('ss_luma_sid')||''}catch(e){return''}})(),page_path:'/stays',metadata:{service:link.dataset.affiliateService,brand:link.dataset.affiliateBrand,affiliate_tracking:link.dataset.affiliateService.startsWith('br-')?'organic_referral_no_affiliate_link':'travelpayouts_drive_if_enabled'}};fetch('https://zefkspyjhpdcsqtyobck.supabase.co/functions/v1/luma-analytics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),keepalive:true}).catch(()=>{})}catch(e){}
+  window.ssTravelMetric?.(link.dataset.affiliateService,link.dataset.affiliateBrand);
  }));
 }
 
@@ -836,7 +836,8 @@ async function publicProfileModal(id){
   const joined=p.created_at?new Date(p.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{month:'long',year:'numeric'}):'';
   const location=[p.city,p.state,p.country].filter(Boolean).join(' · ');
   const avatar=p.avatar_url?'<img class="public-profile-avatar" src="'+esc(p.avatar_url)+'" alt="Foto de '+esc(p.full_name||'viajante')+'">':'<div class="public-profile-avatar public-profile-initial">'+esc((p.full_name||'V')[0].toUpperCase())+'</div>';
-  const reviewSummary='<strong>★ '+avgHost+' anfitrião · ★ '+avgTraveler+' viajante</strong><span>'+reviews.length+' avaliação(ões) verificadas</span>';
+  const kinds=({pt:['anfitrião','viajante','Avaliações recentes','Até 12 avaliações públicas mais recentes, por tipo de experiência.'],en:['host','traveler','Recent reviews','Up to 12 recent public reviews, grouped by experience.'],es:['anfitrión','viajero','Reseñas recientes','Hasta 12 reseñas públicas recientes, por experiencia.']})[appLanguage];
+  const reviewSummary='<strong>★ '+avgHost+' '+kinds[0]+' · ★ '+avgTraveler+' '+kinds[1]+'</strong><span>'+kinds[2]+' ('+reviews.length+')</span>';
   $('main').innerHTML=
    '<div class="public-profile-back"><button class="btn light" data-page="explore">← Voltar às oportunidades</button></div>'+
    '<section class="public-profile-hero">'+
@@ -853,8 +854,8 @@ async function publicProfileModal(id){
     (joined?'<div class="public-profile-member">✦ Membro SwapStay desde '+esc(joined)+'</div>':'')+
    '</section>'+
    
-   '<section class="public-profile-reviews"><div class="public-profile-section-head"><div><span class="home-overline">CONFIANÇA E REPUTAÇÃO</span><h2>Avaliações da comunidade</h2><p>Notas e comentários separados por experiência.</p></div></div>'+
-    '<div class="review-kind-tabs"><button type="button" class="active" data-review-tab="host">Como anfitrião ('+hostReviews.length+')</button><button type="button" data-review-tab="traveler">Como viajante ('+travelerReviews.length+')</button></div>'+
+   '<section class="public-profile-reviews"><div class="public-profile-section-head"><div><span class="home-overline">CONFIANÇA E REPUTAÇÃO</span><h2>Avaliações da comunidade</h2><p>'+kinds[3]+'</p></div></div>'+
+    '<div class="review-kind-tabs" role="group"><button type="button" aria-pressed="true" aria-controls="reviewHostPanel" class="active" data-review-tab="host">Como anfitrião ('+hostReviews.length+')</button><button type="button" aria-pressed="false" aria-controls="reviewTravelerPanel" data-review-tab="traveler">Como viajante ('+travelerReviews.length+')</button></div>'+
     '<div id="reviewHostPanel">'+(hostReviews.map(rv=>{const a=authors[rv.reviewer_id]||{};return '<article class="public-profile-review"><div class="public-profile-review-top">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" alt="">':'<span>'+esc((a.full_name||'V')[0].toUpperCase())+'</span>')+'<div><b>'+esc(a.full_name||'Viajante')+(a.is_verified?' ✓':'')+'</b><small>@'+esc(a.username||'viajante')+' · '+new Date(rv.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small></div><strong>★ '+Number(rv.rating||0)+'/5</strong></div>'+(rv.title?'<h3>'+esc(rv.title)+'</h3>':'')+'<p>'+esc(rv.review||'')+'</p></article>'}).join('')||'<div class="public-profile-empty"><b>Sem avaliações como anfitrião.</b></div>')+'</div>'+
     '<div id="reviewTravelerPanel" class="hidden">'+(travelerReviews.map(rv=>{const a=authors[rv.reviewer_id]||{};return '<article class="public-profile-review"><div class="public-profile-review-top">'+(a.avatar_url?'<img src="'+esc(a.avatar_url)+'" alt="">':'<span>'+esc((a.full_name||'V')[0].toUpperCase())+'</span>')+'<div><b>'+esc(a.full_name||'Viajante')+(a.is_verified?' ✓':'')+'</b><small>@'+esc(a.username||'viajante')+' · '+new Date(rv.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small></div><strong>★ '+Number(rv.rating||0)+'/5</strong></div>'+(rv.title?'<h3>'+esc(rv.title)+'</h3>':'')+'<p>'+esc(rv.review||'')+'</p></article>'}).join('')||'<div class="public-profile-empty"><b>Sem avaliações como viajante.</b></div>')+'</div>'+
    '</section>';
@@ -862,7 +863,7 @@ async function publicProfileModal(id){
   wireConnections(id,document.querySelector('.public-profile-stats'));
   document.querySelectorAll('[data-review-tab]').forEach(button=>button.addEventListener('click',()=>{
    const kind=button.dataset.reviewTab;
-   document.querySelectorAll('[data-review-tab]').forEach(b=>b.classList.toggle('active',b===button));
+   document.querySelectorAll('[data-review-tab]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button))});
    $('reviewHostPanel').classList.toggle('hidden',kind!=='host');
    $('reviewTravelerPanel').classList.toggle('hidden',kind!=='traveler');
   }));
@@ -2413,6 +2414,14 @@ async function profilePage(){
  wireConnections(authenticatedUser.id,document.querySelector('.my-profile-stats'));
 if(page==='settings'&&$('trustStart')&&profile?.cpf_registered)$('trustStart').textContent='CPF cadastrado';
 if(page==='settings'&&authenticatedUser?.id){
+ const label=document.createElement('label');
+ label.className='ss-metrics-pref';
+ const box=document.createElement('input');
+ box.type='checkbox';box.id='ssMetrics';box.checked=!!window.ssMetricsAllowed?.();
+ box.disabled=navigator.globalPrivacyControl===true||navigator.doNotTrack==='1';
+ label.append(box,({pt:'Compartilhar métricas de uso desta conta neste navegador',en:'Share usage metrics for this account on this browser',es:'Compartir métricas de esta cuenta en este navegador'})[appLanguage]);
+ box.onchange=()=>{box.checked=!!window.ssSetMetrics?.(authenticatedUser.id,box.checked)};
+ $('main').append(label);
  const remove=document.createElement('button');
  remove.id='eraseAccount';remove.type='button';remove.className='btn light';
  remove.textContent=({pt:'Excluir conta',en:'Delete account',es:'Eliminar cuenta'})[appLanguage]||'Excluir conta';

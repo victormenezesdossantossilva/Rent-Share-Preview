@@ -3,13 +3,18 @@
 const SHELL_CACHE = 'swapstay-shell-v74';
 const SHELL_ASSETS = ['/', '/index.html', '/app.js?v=20261230-global-v1', '/assets/vendor/supabase-2.121.0.js', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon.svg', '/brand-wordmark.svg', '/apple-touch-icon.svg', '/apple-touch-icon.png'];
 
+function canStore(response) {
+  return response.ok && !response.redirected &&
+    !/(?:no-store|private)/i.test(response.headers.get('cache-control') || '');
+}
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
     await Promise.all(SHELL_ASSETS.map(async path => {
       try {
         const response = await fetch(path, { cache: 'reload' });
-        if (response.ok) await cache.put(path, response);
+        if (canStore(response)) await cache.put(path, response);
       } catch (_) {}
     }));
     await self.skipWaiting();
@@ -28,7 +33,10 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || request.headers.has('authorization')) return;
+  if (/^\/(?:admin-crm|luma-crm|luma-intelligence)(?:[./]|$)/i.test(url.pathname)) return;
+  // Session return links and queries with personal parameters must never enter Cache Storage.
+  if (url.search && !/^\?v=[a-zA-Z0-9_.-]{1,64}$/.test(url.search)) return;
 
   // Never intercept or cache authentication, database, storage, realtime or Edge Function data.
   if (/^\/(functions|rest|auth|storage|realtime)\//.test(url.pathname)) return;
@@ -38,7 +46,7 @@ self.addEventListener('fetch', event => {
       const cache = await caches.open(SHELL_CACHE);
       try {
         const response = await fetch(request);
-        if (response.ok && ['/', '/index.html'].includes(url.pathname)) await cache.put('/index.html', response.clone());
+        if (canStore(response) && ['/', '/index.html'].includes(url.pathname)) await cache.put('/index.html', response.clone());
         return response;
       } catch (_) {
         return (await cache.match('/index.html')) || (await cache.match('/')) || Response.error();
@@ -53,7 +61,7 @@ self.addEventListener('fetch', event => {
       const cache = await caches.open(SHELL_CACHE);
       try {
         const response = await fetch(request, { cache: 'no-store' });
-        if (response.ok) await cache.put(request, response.clone());
+        if (canStore(response)) await cache.put(request, response.clone());
         return response;
       } catch (_) {
         return (await cache.match(request)) || Response.error();
@@ -64,15 +72,13 @@ self.addEventListener('fetch', event => {
 
   // Stale-while-revalidate for other same-origin static assets only.
   if (/\.(?:css|svg|png|webp|avif|woff2?|ico|webmanifest)$/i.test(url.pathname)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(SHELL_CACHE);
-      const cached = await cache.match(request);
-      const update = fetch(request).then(response => {
-        if (response.ok) cache.put(request, response.clone());
-        return response;
-      }).catch(() => cached);
-      return cached || update;
-    })());
+    const opened = caches.open(SHELL_CACHE);
+    const update = fetch(request).then(async response => {
+      if (canStore(response)) await (await opened).put(request, response.clone());
+      return response;
+    }).catch(() => Response.error());
+    event.waitUntil(update.then(() => undefined));
+    event.respondWith(opened.then(async cache => (await cache.match(request)) || update));
   }
 });
 

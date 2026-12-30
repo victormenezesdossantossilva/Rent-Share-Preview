@@ -841,10 +841,10 @@ body:has(#modalroot .story-viewer){overflow:hidden}
 #stay-error{color:#a5263b}
 #stay-editor .input,.stay-filter .input{font-size:16px;min-width:0}
 #community-stays{scroll-margin-top:90px}
-.ss-landscape{display:block;position:relative;overflow:hidden;min-height:175px;width:100%;border-radius:12px;background:radial-gradient(circle at 70% 26%,#ffeba8 0 6%,transparent 6.4%),linear-gradient(165deg,transparent 0 49%,#428080 49.2% 60%,transparent 60.2%),linear-gradient(205deg,transparent 0 46%,#87a9a4 46.3% 61%,transparent 61.3%),linear-gradient(#b7dadd,#fff0d6 58%,#80c7c5 58%,#2f858a)}
-.ss-landscape:before{content:"";position:absolute;inset:56% -40% -80% -35%;border-radius:50%;background:repeating-linear-gradient(175deg,transparent 0 11px,#fff3 12px 13px),linear-gradient(140deg,#62b6b9,#19425c)}
-.ss-landscape:after{content:"";position:absolute;left:-15%;width:70%;height:55%;bottom:-24%;transform:rotate(15deg);border-radius:50%;background:#214e53}
-.ss-landscape small{position:absolute;z-index:1;left:12px;bottom:12px;font-size:11px;line-height:1.5;background:#143446dc;color:white;padding:3px 9px;border-radius:12px}
+
+
+
+
 .resort-card:nth-child(3n+2) .ss-landscape{filter:hue-rotate(26deg)}
 .resort-card:nth-child(3n) .ss-landscape{filter:hue-rotate(-28deg)}
 .resort-detail-card>.ss-landscape{height:clamp(180px,32vw,340px)}
@@ -861,3 +861,5 @@ body:has(#modalroot .story-viewer){overflow:hidden}
 #eraseForm [type=submit]{background:#a32136;color:white}
 #eraseForm [type=submit]:disabled{color:#566679;background:#edf1f5}
 #eraseMessage{color:#861c2e}
+.ss-metrics-pref{margin:20px 0 0;display:flex;align-items:center;gap:12px;min-height:44px;font-size:14px;font-weight:500;line-height:1.45;color:#21374f}
+.ss-metrics-pref input{width:21px;height:21px;flex:none;accent-color:#18516c}

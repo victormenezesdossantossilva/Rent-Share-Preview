@@ -33,7 +33,7 @@ async function callOpenAIFallback(systemText: string, history: any[], maxTokens 
     const payload = await response.json();
     return String(payload?.choices?.[0]?.message?.content ?? "").trim();
   } catch (error) {
-    console.warn("Luma OpenAI fallback failed", error instanceof Error ? error.message : "unknown");
+    console.warn("Luma OpenAI fallback failed", "unknown");
     return "";
   }
 }
@@ -228,7 +228,7 @@ Deno.serve(async (req: Request) => {
     try {
       rateAllowed = await adminRequest("rpc/luma_consume_visitor_rate_limit", { method: "POST", body: JSON.stringify({ p_session_id: sessionId, p_limit: 12, p_window_seconds: 300 }) });
     } catch (error) {
-      console.error("Visitor Luma rate-limit service unavailable", error instanceof Error ? error.message : "unknown");
+      console.error("Visitor Luma rate-limit service unavailable", "unknown");
       return json({ error: "A proteção da conversa está temporariamente indisponível. Tente novamente em instantes." }, 503, origin);
     }
     if (rateAllowed !== true) return json({ error: "Vamos com calma 😊 Aguarde alguns minutos para continuar nossa conversa." }, 429, origin);
@@ -325,13 +325,13 @@ Responda agora de forma natural. Se a pessoa ainda estiver conhecendo a Luma, pr
         await response.body?.cancel().catch(() => {});
         response = null;
       } catch (error) {
-        console.warn("Visitor Gemini model attempt timed out", candidates[i], error instanceof Error ? error.message : "unknown");
+        console.warn("Visitor Gemini model attempt timed out", candidates[i], "unknown");
         response = null;
       }
       }
       if(response?.ok){const payload=await response.json();answer=payload?.candidates?.[0]?.content?.parts?.map((part:any)=>part.text||"").join("").trim()||"";}
       else console.warn("Visitor Luma continuity mode activated", "provider_unavailable");
-      }catch(error){console.warn("Visitor Gemini unavailable",error instanceof Error?error.message:"unknown");}
+      }catch(error){console.warn("Visitor Gemini unavailable","unknown");}
     }
     let providerUsed = "gemini";
     if(!answer){
@@ -395,7 +395,7 @@ Responda agora de forma natural. Se a pessoa ainda estiver conhecendo a Luma, pr
     }
     return json({ answer, visitor_mode: true, marketplace, catalog_resorts: marketplace.catalog_resorts || [], persistent_memory: preferenceSaved, preference_saved: preferenceSaved, availability: { mode: continuityMode ? "continuity" : "full", provider: continuityMode ? "local_fallback" : providerUsed } }, 200, origin);
   } catch (error) {
-    console.error("swapstay-luma-visitor:", error instanceof Error ? error.message : "unknown");
+    console.error("swapstay-luma-visitor:", "unknown");
     return json({ error: "Não consegui responder agora. Tente novamente em instantes." }, 500, origin);
   }
 });

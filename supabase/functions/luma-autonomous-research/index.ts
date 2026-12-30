@@ -195,7 +195,7 @@ Deno.serve(async (req: Request) => {
           articleHtml = fetchedArticle;
           break;
         } catch (error) {
-          lastSourceError = error instanceof Error ? error.message : "source_unavailable";
+          lastSourceError = "source_unavailable";
         }
       }
       if (!selectedSource || !candidate || !articleHtml) {
@@ -254,11 +254,11 @@ Deno.serve(async (req: Request) => {
       await db.from("luma_scheduler_runs").update({ status: "completed", result, finished_at: now.toISOString() }).eq("id", runId);
       return Response.json({ ok: true, ...result });
     } catch (error) {
-      await db.from("luma_scheduler_runs").update({ status: "failed", error: error instanceof Error ? error.message : "unknown", finished_at: new Date().toISOString() }).eq("id", runId);
+      await db.from("luma_scheduler_runs").update({ status: "failed", error: "unknown", finished_at: new Date().toISOString() }).eq("id", runId);
       throw error;
     }
   } catch (error) {
-    console.error("luma-autonomous-research:", error instanceof Error ? error.message : "unknown");
+    console.error("luma-autonomous-research:", "unknown");
     return Response.json({ error: "Autonomous public knowledge research temporarily unavailable" }, { status: 500 });
   }
 });

@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 const ORIGIN="https://rent-share-preview2.pages.dev";
 const cors={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
-const reply=(d:unknown,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{...cors,"Content-Type":"application/json"}});
+const reply=(d:unknown,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{...cors,"Content-Type":"application/json", "Cache-Control":"no-store"}});
 const isoDay=(d:Date)=>d.toISOString().slice(0,10);
 async function readAllRows(makeQuery:()=>any){
  const rows:any[]=[];
@@ -175,5 +175,5 @@ Deno.serve(async(req:Request)=>{
   const forecast=(base:number,recent:number)=>enough?{low:Math.round(Math.max(0,Math.min(base,recent*.7))*30),base:Math.round((base*.7+recent*.3)*30),high:Math.round(Math.max(base,recent)*30),method:"média ponderada entre ritmo de 30 dias e últimos 7 dias"}:null;
   const supportStatuses:Record<string,number>={},crmActivityTypes:Record<string,number>={};for(const x of supportCases.data||[])supportStatuses[x.status]=(supportStatuses[x.status]||0)+1;for(const x of activityBreakdown.data||[])crmActivityTypes[x.activity_type]=(crmActivityTypes[x.activity_type]||0)+1;const listingStatuses={active:activeCount.count||0,other:Math.max(0,(listingCount.count||0)-(activeCount.count||0))};
   return reply({ok:true,generated_at:now.toISOString(),period_days:30,metrics:{total_users:profilesCount.count||0,new_users_30d:reg30,new_users_previous_30d:regPrev,active_listings:activeCount.count||0,total_listings:listingCount.count||0,visits_30d:totalVisits,unique_visitors_30d:uniqueVisitors,leads:profilesCount.count||0,open_followups:tasks.count||0,open_support_cases:supportCases.count||0,crm_activities:activities.count||0,ai_conversations:conversations.count||0,ai_messages:messages.count||0,listing_views:countEvent("listing_view")+countEvent("resort_view")+(legacy.view_listing||0)+(legacy.view_resort||0),searches:countEvent("search"),completed_signups:reg30,exchange_completions:countEvent("exchange_request_complete")+(legacy.exchange_request||0)},series,stages:stagesMap,listing_statuses:listingStatuses,support_statuses:supportStatuses,crm_activity_types:crmActivityTypes,top_pages:Object.entries(pages).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([path,views])=>({path,views})),event_types:eventTypes,legacy_events:legacy,projections:{new_users_30d:forecast(dailyReg30,dailyReg7),visits_30d:forecast(dailyVisit30,dailyVisit7),confidence:enough?"baixa a moderada; baseada no histórico disponível":"insuficiente; aguarde coleta de pelo menos 7 dias e volume mínimo"},data_quality:{analytics_events:events.data?.length||0,profiles_sampled:profiles30.data?.length||0,visits_tracking_starts_after_deployment:true}});
- }catch(e){console.error("luma-crm-dashboard",e);return reply({error:e instanceof Error?e.message:"Unexpected error"},500)}
+ }catch(e){console.error("luma-crm-dashboard");return reply({error:"Unexpected error"},500)}
 });
