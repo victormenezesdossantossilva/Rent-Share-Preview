@@ -269,7 +269,7 @@ async function callApi(op,body){
 function authMsg(s){const el=$('authmsg');el.textContent=s||'';const success=/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=flows2').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=flows3').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 async function savePassword(){const module=await ensureAuthScreens();return module.savePassword()}
 async function forgot(){const module=await ensureAuthScreens();return module.forgot()}

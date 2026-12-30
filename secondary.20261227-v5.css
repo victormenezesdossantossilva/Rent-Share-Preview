@@ -832,3 +832,12 @@ body:has(#modalroot .story-viewer){overflow:hidden}
 #profileform .profile-edit-actions .btn.blue{background:#113d67;color:white;box-shadow:none;flex:1.5}
 #profileform :focus-visible,.ss-public-directory :focus-visible{outline:3px solid #4b87ce;outline-offset:2px}
 @media(max-width:520px){#profileform .ss-editor-body{padding:16px}#profileform .profile-edit-avatar{width:66px;height:66px}#profileform .profile-edit-actions{padding-inline:14px}#profileform .ss-portrait{gap:13px}}
+.stay-filter{padding:14px 16px;background:#f6f9fc;border-radius:16px;margin-bottom:12px;color:#193853}
+.stay-filter summary{font-weight:600;cursor:pointer}
+.stay-actions,.stay-facts{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-block:12px}
+.stay-facts span,.stay-facts label,.stay-facts b{color:#1b4661;background:#ecf5f6;font-size:13px;line-height:1.4;padding:5px 10px;border-radius:12px}
+.stay-row{border-bottom:1px solid #dce5ec;padding:12px 0}
+#stay-editor .stay-actions{position:sticky;bottom:0;background:#fff;padding:10px 0;margin:0}
+#stay-error{color:#a5263b}
+#stay-editor .input,.stay-filter .input{font-size:16px;min-width:0}
+#community-stays{scroll-margin-top:90px}

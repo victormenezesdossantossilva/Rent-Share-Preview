@@ -1119,3 +1119,28 @@ test('profile editor handles duplicate usernames, private fields and small viewp
     expect(await form.evaluate(f=>f.scrollWidth<=f.clientWidth+1)).toBeTruthy();
   }
 });
+test('host can prepare a one-night apartment for both modes and keep week-only flow separate',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.waitForFunction(()=>!!window.go);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'aa'};window.profile={id:'aa',account_roles:['host']};
+  window.sb.rpc=async()=>({data:[]});
+  window.sb.from=t=>{
+   const data=t==='stay_categories'?[{code:'apartment',pt:'Apartamento',minimum_nights:1},{code:'multiproperty',pt:'Multipropriedade',minimum_nights:7}]:[];
+   const q=new Proxy({},{get(o,k){if(k==='then')return done=>done({data,error:null});return (...args)=>{if(k==='insert')window.newStay=args[0];if(k==='single')return {data:{id:'save1'}};return q}}});return q;
+  };
+  window.sb.storage.from=()=>({upload:async()=>({error:null}),getPublicUrl:()=>({data:{publicUrl:'https://example.invalid/room.png'}})});
+  await window.go('explore');
+ });
+ await page.locator('#community-stays button').filter({hasText:'Anunciar hospedagem'}).click();
+ const form=page.locator('#stay-editor');
+ await form.locator('[name=title]').fill('Casa da Serra');
+ await form.locator('[name=city]').fill('Gramado');await form.locator('[name=country]').fill('Brasil');
+ await form.locator('[name=offer_mode]').selectOption('both');
+ await form.locator('[name=nightly_rate]').fill('99.90');
+ await form.locator('[name=available_from]').fill('2030-01-05');await form.locator('[name=available_to]').fill('2030-01-06');
+ await form.locator('[name=photo]').setInputFiles('apple-touch-icon.png');await form.locator('[name=rights]').check();
+ await form.locator('[type=submit]').click();
+ await expect.poll(()=>page.evaluate(()=>window.newStay)).toMatchObject({property_type:'apartment',offer_mode:'both',nightly_rate:99.9,min_nights:1,owner_id:'aa'});
+});

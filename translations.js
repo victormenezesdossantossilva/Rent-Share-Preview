@@ -924,3 +924,19 @@ for(const [pt,en,es] of [
  ['Nome de usuário disponível.','Username available.','Nombre de usuario disponible.'],
  ['Vamos verificar ao salvar.','We’ll check when you save.','Lo comprobaremos al guardar.']
 ]){translations.en[pt]=en;translations.es[pt]=es}
+for(const [pt,en,es] of [
+ ['Anunciar hospedagem','List a stay','Anunciar alojamiento'],['Espaço inteiro','Entire place','Alojamiento entero'],
+ ['Quarto privativo','Private room','Habitación privada'],['Quarto compartilhado','Shared room','Habitación compartida'],
+ ['Suíte','Suite','Suite'],['Dormitório','Dormitory','Dormitorio'],['Aluguel e troca','Rent or exchange','Alquiler e intercambio'],
+ ['Filtrar hospedagens da comunidade','Filter community stays','Filtrar alojamientos de la comunidad'],
+ ['Hóspedes','Guests','Huéspedes'],['Comodidade','Amenity','Comodidad'],['Diária máxima','Maximum nightly rate','Precio máximo por noche'],
+ ['Diária','Nightly rate','Precio por noche'],['Moeda','Currency','Moneda'],['Mínimo de noites','Minimum nights','Mínimo de noches'],
+ ['noites mín.','night minimum','noches mín.'],['Aplicar filtros','Apply filters','Aplicar filtros'],['Limpar filtros','Clear filters','Borrar filtros'],
+ ['Editar anúncio','Edit listing','Editar anuncio'],['Pausar anúncio','Pause listing','Pausar anuncio'],['Republicar','Publish again','Volver a publicar'],
+ ['Meus anúncios de hospedagem','My stays','Mis alojamientos'],['Salvar anúncio','Save listing','Guardar anuncio'],['Foto da hospedagem','Property photo','Foto del alojamiento'],
+ ['Tenho autorização para oferecer esta hospedagem e publicar a foto.','I have permission to offer this stay and publish the photo.','Tengo autorización para ofrecer este alojamiento y publicar la foto.'],
+ ['Apenas cidade e região são exibidas. Não inclua endereço ou telefone na descrição.','Only the city and region are shown. Keep your address and phone number out of the description.','Solo se muestran la ciudad y la región. No incluyas dirección ni teléfono en la descripción.'],
+ ['Anúncio salvo.','Listing saved.','Anuncio guardado.'],['A saída deve ser posterior à entrada.','Check-out must be after check-in.','La salida debe ser posterior a la entrada.'],
+ ['Aceita animais','Pet friendly','Admite mascotas'],['Acessível','Accessible','Accesible'],['Estacionamento','Parking','Aparcamiento'],
+ ['Ative o perfil de anfitrião em Configurações para publicar.','Enable hosting in Settings to publish.','Activa el perfil de anfitrión en Configuración para publicar.']
+]){translations.en[pt]=en;translations.es[pt]=es}
