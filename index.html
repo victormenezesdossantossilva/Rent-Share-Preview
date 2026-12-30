@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071735"><link rel="preconnect" href="https://zefkspyjhpdcsqtyobck.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="dns-prefetch" href="//images.unsplash.com"><link rel="dns-prefetch" href="//media.omnibees.com"><meta name="description" content="SwapStay — Compartilhe a liberdade. Sinta-se em casa. Alugue, troque e compartilhe semanas de hospedagem."><link rel="ard" href="/.well-known/ard.json" type="application/ard+json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SwapStay"><meta name="swapstay-release" content="2026.12.30-global-v1"><meta name="format-detection" content="telephone=no"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><link rel="icon" href="/icon-512.svg" type="image/svg+xml" sizes="512x512"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="canonical" href="https://rent-share-preview2.pages.dev/">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071735"><link rel="preconnect" href="https://zefkspyjhpdcsqtyobck.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="dns-prefetch" href="//images.unsplash.com"><link rel="dns-prefetch" href="//media.omnibees.com"><meta name="description" content="SwapStay — Compartilhe a liberdade. Sinta-se em casa. Alugue, troque e compartilhe semanas de hospedagem."><link rel="ard" href="/.well-known/ard.json" type="application/ard+json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SwapStay"><meta name="swapstay-release" content="2026.12.30-global-v2"><meta name="format-detection" content="telephone=no"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><link rel="icon" href="/icon-512.svg" type="image/svg+xml" sizes="512x512"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="canonical" href="https://rent-share-preview2.pages.dev/">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR">
 <meta property="og:title" content="SwapStay • Comunidade de viajantes">
 <meta property="og:description" content="Compartilhe suas viagens, conheça outros viajantes e descubra hospedagens para alugar ou trocar.">
@@ -175,7 +175,7 @@
  });
  window.__swapstaySupabaseReady.catch(()=>{});
 })();
-</script><script src="/app.js?v=20261230-global-v1" defer></script><script>
+</script><script src="/app.js?v=20261230-global-v2" defer></script><script>
 (function(){
  const intro=document.getElementById('brandIntro'),app=document.getElementById('app');
  if(!intro)return;
@@ -434,11 +434,12 @@
  const KEY='swapstay:resume-snapshot:v1';
  let saveTimer=0,restored=false;
  const safeField=el=>{
-  if(!el||!el.id&&!el.name)return false;
+  if(!el||!el.closest('#main')||!el.id&&!el.name)return false;
+  if(['chat','chatroom','settings','executive','profile','notifications'].includes(window.page))return false;
   if(el.disabled||el.readOnly||el.closest('#auth,#recoverywrap,.authwrap,[data-private-form],#swapAiPanel'))return false;
   const type=(el.type||'').toLowerCase();
   if(['password','hidden','file','submit','button','reset','image'].includes(type))return false;
-  if(/pass|senha|token|secret|cpf|payment|card|cvv|otp|code/i.test((el.id||'')+' '+(el.name||'')))return false;
+  if(/pass|senha|token|secret|cpf|payment|card|cvv|otp|code|email|phone|telefone|message|mensagem|consent|metrics/i.test((el.id||'')+' '+(el.name||'')))return false;
   return el.matches('input,textarea,select');
  };
  function collect(){
@@ -457,7 +458,7 @@
    const value=(type==='checkbox'||type==='radio')?!!el.checked:el.multiple?Array.from(el.selectedOptions).map(option=>option.value):el.value;
    fields.push({id:el.id||'',name,nameIndex,type,value});
   });
-  return {page:window.page||sessionStorage.getItem('swapstay-current-page')||'home',
+  return {owner:window.user?.id||'guest',page:window.page||sessionStorage.getItem('swapstay-current-page')||'home',
    scrollX:window.scrollX||0,scrollY:window.scrollY||0,fields,
    savedAt:Date.now()};
  }
@@ -467,10 +468,12 @@
   }catch(e){}
  }
  function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(save,180)}
+ window.addEventListener('ss-account-change',()=>{clearTimeout(saveTimer);restored=false});
  window.__swapstayRestoreSnapshot=()=>{
   if(restored||window.__ssSignedOut)return;restored=true;
   let data;try{data=JSON.parse(sessionStorage.getItem(KEY)||'null')}catch(e){}
-  if(!data||Date.now()-Number(data.savedAt||0)>12*60*60*1000)return;
+  if(!data||data.owner!==(window.user?.id||'guest')||data.page!==window.page||
+     !Number.isFinite(data.savedAt)||Date.now()-data.savedAt>12*60*60*1000||!Array.isArray(data.fields))return;
   (data.fields||[]).forEach(item=>{
    try{
     let el=item.id?document.getElementById(item.id):null;

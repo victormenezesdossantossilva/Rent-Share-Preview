@@ -1271,7 +1271,7 @@ async function community(){
   user?sb.from('notifications').select('id,read_at').is('read_at',null).limit(20):Promise.resolve({data:[],error:null}),
   sb.from('post_media').select('id,post_id,media_url,media_type,position').in('post_id',relatedPostIds).order('position'),
   user?sb.from('user_preferences').select('preferences').eq('user_id',user.id).maybeSingle():Promise.resolve({data:null,error:null}),
-  user?sb.from('user_events').select('event_type,destination,resort_id,metadata,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(80):Promise.resolve({data:[],error:null}),
+  user&&window.ssMetricsAllowed?.()?sb.from('user_events').select('event_type,destination,resort_id,metadata,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(80):Promise.resolve({data:[],error:null}),
   user?sb.from('saved_posts').select('post_id').eq('user_id',user.id):Promise.resolve({data:[],error:null}),
   sb.from('swapstay_clubs').select('id,slug,name,description,emoji,accent,sort_order').eq('is_active',true).order('sort_order'),
   user?sb.from('swapstay_club_members').select('club_id,user_id,notification_opt_in').eq('user_id',user.id):{data:[],error:null},
@@ -2425,7 +2425,7 @@ if(page==='settings'&&authenticatedUser?.id){
  const remove=document.createElement('button');
  remove.id='eraseAccount';remove.type='button';remove.className='btn light';
  remove.textContent=({pt:'Excluir conta',en:'Delete account',es:'Eliminar cuenta'})[appLanguage]||'Excluir conta';
- remove.onclick=()=>import('./account-erasure.js?v=1').then(m=>m.showErasure(authenticatedUser.id,appLanguage)).catch(()=>toast('SwapStay • '+({pt:'Tente novamente',en:'Try again',es:'Vuelve a intentarlo'})[appLanguage]));
+ remove.onclick=()=>import('./account-erasure.js?v=2').then(m=>m.showErasure(authenticatedUser.id,appLanguage)).catch(()=>toast('SwapStay • '+({pt:'Tente novamente',en:'Try again',es:'Vuelve a intentarlo'})[appLanguage]));
  $('main').append(remove);
 }
 $('trustStart')?.addEventListener('click',()=>{

@@ -1236,3 +1236,68 @@ test('usage metrics require account consent and a matching session, even during 
  expect(result.sent[0].session_id).not.toEqual(result.sent[1].session_id);
  for(const event of result.sent)expect(event.metadata).toEqual({service:'br-booking-search',brand:'Booking.com'});
 });
+
+test('tab resume restores only the current account and page and excludes private fields',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const result=await page.evaluate(()=>{
+  const key='swapstay:resume-snapshot:v1';
+  window.user={id:'a'};window.page='explore';
+  document.querySelector('#main').innerHTML='<input id="destination" value="Recife"><input id="phone" value="protected"><input id="pass" type="password" value="protected">';
+  window.dispatchEvent(new Event('pagehide'));
+  const snap=JSON.parse(sessionStorage.getItem(key));
+  const field=document.querySelector('#destination');field.value='';
+  function restore(id,page){
+   window.user={id};window.page=page;
+   window.dispatchEvent(new Event('ss-account-change'));
+   window.__swapstayRestoreSnapshot();return field.value;
+  }
+  const other=restore('b','explore'),otherPage=restore('a','home'),same=restore('a','explore');
+  window.page='chatroom';window.dispatchEvent(new Event('pagehide'));
+  return {saved:snap.fields.map(x=>x.id),other,otherPage,same,privateFields:JSON.parse(sessionStorage.getItem(key)).fields};
+ });
+ expect(result).toEqual({saved:['destination'],other:'',otherPage:'',same:'Recife',privateFields:[]});
+});
+
+test('activity tracking respects consent and never saves search or social location text',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const rows=await page.evaluate(async()=>{
+  const rows=[];window.user={id:'a'};
+  window.sb.from=table=>({insert:async row=>{rows.push([table,row])}});
+  await window.track('view_listing','not authorized');
+  window.ssSetMetrics('a',true);
+  await window.track('search','private text');
+  await window.track('post_like','private location');
+  window.user={id:'b'};await window.track('search','different account');
+  return rows;
+ });
+ expect(rows).toHaveLength(2);
+ for(const [table,row] of rows){
+  expect(table).toEqual('user_events');expect(row.user_id).toBe('a');expect(row.destination).toBeNull();
+ }
+});
+
+test('logout disconnects just this browser and clears private tab state',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const loggedOut=page.waitForURL(/login=1/,{waitUntil:'commit'});
+ await page.evaluate(()=>{
+  window.user={id:'a'};
+  const state=['swapstay-active-chat','swapstay-selected-listing','swapstay-selected-resort','swapstay-search-text','swapstay:resume-snapshot:v1','swapstay_luma_visitor_history'];
+  for(const key of state)sessionStorage.setItem(key,'sensitive');
+  localStorage.setItem('swapstay:bookings:v1:a','old');
+  localStorage.setItem('swapstay:bookings:v1:b','other');
+  const filters=[];
+  const sub={endpoint:'https://test.invalid/device',unsubscribe:async()=>{sessionStorage.setItem('qa.unsubscribed','yes');return true}};
+  Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{getRegistration:async()=>({pushManager:{getSubscription:async()=>sub}})}});
+  window.sb.from=table=>({delete(){return this},eq(k,v){filters.push([table,k,v]);return this}});
+  window.sb.auth.signOut=async()=>{sessionStorage.setItem('qa.filters',JSON.stringify(filters));return {}};
+  void window.signOut();
+ });
+ await loggedOut;
+ await page.waitForLoadState('domcontentloaded');
+ const after=await page.evaluate(()=>({
+   calls:JSON.parse(sessionStorage.getItem('qa.filters')),detached:sessionStorage.getItem('qa.unsubscribed'),
+   sensitive:Object.values(sessionStorage).includes('sensitive'),
+   a:localStorage.getItem('swapstay:bookings:v1:a'),b:localStorage.getItem('swapstay:bookings:v1:b')
+ }));
+ expect(after).toEqual({calls:[['push_subscriptions','user_id','a'],['push_subscriptions','endpoint','https://test.invalid/device']],detached:'yes',sensitive:false,a:null,b:'other'});
+});

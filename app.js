@@ -293,6 +293,7 @@ function boot(){
   let ss=null;try{ss=await sb.auth.getSession();if(ss.error)throw ss.error;sessionLookupFailed=false}catch(sessionError){sessionLookupFailed=true;throw sessionError}const previous=user?.id;
   user=ss.data.session&&ss.data.session.user;
   if(previous!==user?.id)window.dispatchEvent(new Event('ss-account-change'));
+  bindTabToAccount(user?.id);
   isLumaAdmin=false;
   if(!user){
    profile={full_name:'viajante',id:null};
@@ -529,7 +530,15 @@ async function loadBase(options={}){
  }).join('');
  $('main').innerHTML=head('Salvos','Suas ofertas e publicações favoritas ficam guardadas na sua conta.')+'<section class="saved-section"><h2>Ofertas salvas</h2><div class="grid">'+(list.map(listingCard).join('')||'<div class="card empty">Você ainda não salvou ofertas. Explore o catálogo e toque em ♡ Salvar.</div>')+'</div></section><section class="saved-section"><h2>Publicações salvas</h2><div class="saved-social-grid">'+(postCards||'<div class="card empty">Você ainda não salvou publicações. Toque em ☆ Salvar no feed para guardá-las aqui.</div>')+'</div></section>';
 }
-async function track(type,destination,resortId,metadata={}){if(!user)return;try{await sb.from('user_events').insert({user_id:user.id,event_type:type,destination:destination||null,resort_id:resortId||null,metadata:{source:'mobile_web',...metadata}})}catch(e){console.warn('Falha ao registrar atividade:',e)}}
+async function track(type,destination,resortId,metadata={}){
+ if(!user?.id||!window.ssMetricsAllowed?.())return;
+ // Never persist a search string or a free-form social location.
+ const city=['view_resort','view_listing'].includes(type)?destination:null;
+ try{
+  await sb.from('user_events').insert({user_id:user.id,event_type:type,destination:city||null,
+   resort_id:resortId||null,metadata:{source:'mobile_web',...metadata}});
+ }catch{console.warn('Falha ao registrar atividade.')}
+}
 async function saveFeedPreferences(){if(!user)return;const split=id=>($(id)?.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,30);const preferences={destinations:split('feedprefdest'),interests:split('feedprefinterest'),resorts:split('feedprefresort')};const r=await sb.from('user_preferences').upsert({user_id:user.id,preferences,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;await track('feed_preferences_updated');toast('Preferências salvas. Seu feed será recalculado.');await go('community')}
 
 
@@ -1040,13 +1049,13 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261230-global-v1';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261230-global-v2';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261230-global-v1&retry='+secondaryRetries):import('/secondary-screens.js?v=20261230-global-v1')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261230-global-v2&retry='+secondaryRetries):import('/secondary-screens.js?v=20261230-global-v2')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
@@ -1055,26 +1064,62 @@ try{
  const notice=sessionStorage.getItem('ss-erased');
  if(notice){sessionStorage.removeItem('ss-erased');setTimeout(()=>toast(notice),750)}
 }catch{}
-function returnToLogin(){
- if(window.__ssSignedOut)return;
+function clearTabState(){
+ try{
+  for(const k of ['swapstay:resume-snapshot:v1','swapstay-current-page','swapstay-public-profile',
+    'swapstay-selected-listing','swapstay-selected-resort','swapstay-active-chat','swapstay-search-text',
+    'ss_luma_sid','swapstay_luma_visitor_history','swapstay_luma_visitor_session','swapstay-tab-owner']){
+   sessionStorage.removeItem(k);
+  }
+ }catch{}
+}
+function bindTabToAccount(id){
+ try{
+  const owner=id||'guest';
+  if(sessionStorage.getItem('swapstay-tab-owner')!==owner)clearTabState();
+  sessionStorage.setItem('swapstay-tab-owner',owner);
+ }catch{}
+}
+function clearAccountUI(){
  window.__ssSignedOut=true;
  window.dispatchEvent(new Event('ss-account-change'));
+ clearTabState();
+ try{if(user?.id)localStorage.removeItem('swapstay:bookings:v1:'+user.id)}catch{}
  user=null;profile=null;isLumaAdmin=false;
- try{
-  sessionStorage.removeItem('swapstay:resume-snapshot:v1');
-  sessionStorage.removeItem('swapstay-current-page');
-  for(const k of ['ss_luma_sid','swapstay_luma_visitor_history','swapstay_luma_visitor_session','swapstay-public-profile'])sessionStorage.removeItem(k);
-  for(const key of Object.keys(localStorage))if(key.startsWith('swapstay:bookings:v1:'))localStorage.removeItem(key);
- }catch{}
+ $('swapAiPanel')?.classList.remove('open');
+ $('swapAiMessages')?.replaceChildren();
+ $('swapstayNoticePopover')?.remove();
  $('main').replaceChildren();$('modalroot').replaceChildren();
- $('app').classList.add('hidden');$('authpass').value='';
+ $('app').classList.add('hidden');
+}
+function returnToLogin(){
+ if(window.__ssSignedOut)return;
+ clearAccountUI();
+ $('authpass').value='';
  setAuthMode('login');openAuth();
  location.replace(location.pathname+'?login=1');
+}
+async function detachBrowserPush(owner){
+ if(!owner||!navigator.serviceWorker)return;
+ const reg=await navigator.serviceWorker.getRegistration('/');
+ const sub=await reg?.pushManager?.getSubscription();
+ if(!sub||owner!==user?.id||!signingOut)return;
+ const remove=sb.from('push_subscriptions').delete().eq('user_id',owner).eq('endpoint',sub.endpoint);
+ const results=await Promise.allSettled([remove,sub.unsubscribe()]);
+ if((results[0].status==='rejected'||results[0].value?.error)&&
+    (results[1].status==='rejected'||!results[1].value))throw new Error('push');
 }
 async function signOut(){
  if(signingOut)return;
  signingOut=true;
  try{
+  // A disconnected push provider must not prevent a user from signing out.
+  const owner=user?.id;
+  let timer;
+  try{
+   await Promise.race([detachBrowserPush(owner),new Promise(resolve=>{timer=setTimeout(resolve,2500)})]);
+  }catch{console.warn('Não foi possível confirmar a desativação do push.')}finally{clearTimeout(timer)}
+  if(user?.id!==owner||window.__ssSignedOut)return;
   const {error}=await sb.auth.signOut();
   if(error)throw error;
   returnToLogin();
@@ -1138,7 +1183,7 @@ if(b.id==='savepassword'){await savePassword();return}
 if(b.id==='sendotp'){await sendOtp();return}
 if(b.id==='verifyotp'){await verifyOtp();return}
 if(b.id==='signout'){await signOut();return}
-if(b.dataset.homesearch){searchText=$('homesearch').value.trim();filterType='Todos';await track('search',searchText);await go('explore');return}
+if(b.dataset.homesearch){searchText=$('homesearch').value.trim();filterType='Todos';await track('search');await go('explore');return}
 if(b.dataset.filter){filterType=b.dataset.filter;await go('explore');return}
 if(b.dataset.listing){selectedListing=b.dataset.listing;await go('details');return}if(b.dataset.publicprofile){await publicProfileModal(b.dataset.publicprofile);return}if(b.dataset.hostProperty){await hostPropertyDetails(b.dataset.hostProperty);return}if(b.dataset.resort){selectedResortId=b.dataset.resort;await go('resort');return}if(b.dataset.saveListing){await toggleSavedListing(b.dataset.saveListing);return}
 if(b.dataset.interestRent){await sendListingInterest(b.dataset.interestRent,'rent');return}if(b.dataset.interestExchange){await sendListingInterest(b.dataset.interestExchange,'exchange');return}if(b.dataset.rent){await rentListing(b.dataset.rent);return}
@@ -1193,8 +1238,7 @@ sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){returnToLog
  const changed=session.user?.id!==user?.id;
  if(changed&&user?.id){
   // Never keep the other account's DOM, cached state or conversations on screen.
-  window.dispatchEvent(new Event('ss-account-change'));
-  $('app').classList.add('hidden');$('modalroot').replaceChildren();
+  clearAccountUI();
   location.replace(location.pathname);return;
  }
  boot().then(()=>{if(changed&&session.user?.id===user?.id)window.dispatchEvent(new Event('ss-login'))}).catch(err)
