@@ -34,7 +34,7 @@ with sync_playwright() as p:
  t.evaluate("""async()=>{window.changed=false;navigator.serviceWorker.addEventListener('controllerchange',()=>window.changed=true);await (await navigator.serviceWorker.ready).update()}""")
  t.wait_for_function('changed',timeout=10000)
  t.wait_for_function("navigator.serviceWorker.controller.state==='activated'",timeout=5000)
- assert sorted(t.evaluate('caches.keys()'))==['other','swapstay-shell-v76']
+ assert sorted(t.evaluate('caches.keys()'))==['other','swapstay-shell-v77']
  for route in ['auth','functions','rest','storage','realtime']:
   assert t.evaluate("async r=>{await fetch('/'+r+'/private.js');return !(await caches.match('/'+r+'/private.js'))}",route)
  for route in ['/personal.js','/personal.css','/private.js?access_token=synthetic','/luma-crm.js','/admin-crm/settings.js','/app.js?name=qa']:

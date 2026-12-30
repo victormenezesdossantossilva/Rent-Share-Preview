@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261230-global-v3');
+const staysModule=()=>import('./stays.js?v=20261230-global-v4');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -797,13 +797,14 @@ async function explore(){
 }
 
 async function resortDetails(){
- const r=resortDirectory().find(x=>x.id===selectedResortId);if(!r){await go('explore');return}
+ const r=resortDirectory().find(x=>x.id===selectedResortId||x.directoryIds?.includes(selectedResortId));if(!r){await go('explore');return}
  if(user&&!r.guideOnly){await refreshMarket()}
- const offers=user&&!r.guideOnly?market.filter(l=>l.resort_id===r.id):[];
+ const linkedIds=r.directoryIds||[r.id];
+ const offers=user&&!r.guideOnly?market.filter(l=>linkedIds.includes(l.resort_id)):[];
  const photo=r.cover_url;
  const gallery=r.gallery_urls;
  const credits=[photo,...gallery].filter(url=>url.startsWith(location.origin+'/assets/stays/'));
- const attribution=credits.map(src=>'<a class="ss-photo-credit" href="/creditos.html#'+esc(new URL(src).pathname.split('/').pop().slice(0,-4))+'" target="_blank" rel="noopener noreferrer">Créditos da foto ↗</a>').join('');
+ const attribution=credits.map((src,i)=>'<a class="ss-photo-credit" href="/creditos.html#'+esc(new URL(src).pathname.split('/').pop().slice(0,-4))+'" target="_blank" rel="noopener noreferrer">Créditos da foto'+(credits.length>1?' '+(i+1):'')+' ↗</a>').join('');
  const amenities=Array.isArray(r.amenities)?r.amenities:[];
  const differentiators=Array.isArray(r.differentiators)?r.differentiators:[];
  const galleryIsProject=/obras|construção|desenvolvimento|maquetes|renderizaç/i.test(r.operational_status||'');const galleryIsKawana=/Kawana Residence/i.test(r.name);const galleryIsPipa=/Pipa Island/i.test(r.name);const galleryTitle=galleryIsKawana?'Kawana Park — estrutura de lazer associada':galleryIsProject?'Imagens do projeto — renderizações':galleryIsPipa?'Imagens institucionais e de divulgação':'Fotos do empreendimento';const galleryNote=galleryIsKawana?'Fotos oficiais do parque aquático Kawana Park. O residencial Kawana Residence é um empreendimento separado e está em construção.':galleryIsProject?'Imagens ilustrativas de projeto/maquete; não representam necessariamente instalações concluídas ou em operação.':galleryIsPipa?'Imagens institucionais; confirme com a GAV quais ambientes já estão liberados para hospedagem.':'Imagens de páginas oficiais e fontes editoriais identificadas.';const galleryHtml=gallery.length?'<section class="resort-info-section"><h2>'+galleryTitle+'</h2><div class="resort-gallery">'+gallery.map((url,i)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+esc(url)+'" alt="Imagem '+(i+1)+' de '+esc(r.name)+'"></a>').join('')+'</div><small class="muted">'+galleryNote+'</small></section>':'';
@@ -816,7 +817,7 @@ async function resortDetails(){
  const locationHtml='<section class="resort-info-section resort-location"><h2>Localização e como chegar</h2><div class="resort-map-frame"><iframe title="Mapa de '+esc(r.name)+'" src="https://www.google.com/maps?q='+encodeURIComponent(mapQuery)+'&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:12px"><a class="btn light" href="'+mapSearch+'" target="_blank" rel="noopener noreferrer">Abrir no Google Maps ↗</a><a class="btn blue" href="'+mapDirections+'" target="_blank" rel="noopener noreferrer">Como chegar ↗</a></div><small class="muted">A posição é pesquisada pelo nome e endereço disponíveis. Confira o ponto indicado no Google Maps antes de iniciar a viagem.</small></section>';
  const ratingHtml=r.rating?'<span class="pill">★ '+esc(r.rating)+(r.review_count?' · '+esc(r.review_count)+' avaliações':'')+'</span>':'<span class="pill">Avaliações ainda não verificadas</span>';
  $('main').innerHTML='<button class="btn light" data-page="explore">← Voltar ao catálogo</button><article class="card resort-detail-card" style="padding:0;overflow:hidden;margin-top:12px">' +stayPhoto(photo||gallery[0],r.name,'data-stay="'+esc(r.id)+'" style="width:100%;max-height:420px;object-fit:cover"')+attribution+'<div class="resort-detail-intro"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h1>'+esc(r.name)+'</h1><p class="muted">📍 '+esc([r.city,r.state,r.country].filter(Boolean).join(', '))+'</p>'+addressHtml+'<p>'+esc(r.description||'Informações detalhadas serão atualizadas.')+'</p><div class="row resort-meta" style="flex-wrap:wrap"><span class="pill">'+esc(r.operational_status||'Situação não verificada')+'</span>'+ratingHtml+(safeStayUrl(r.website_url)?'<a class="btn light sm" href="'+esc(r.website_url)+'" target="_blank" rel="noopener noreferrer">Site oficial ↗</a>':'')+(safeStayUrl(r.source_url)?'<a class="btn light sm" href="'+esc(r.source_url)+'" target="_blank" rel="noopener noreferrer">Mais informações ↗</a>':'')+'</div></div></article>'+locationHtml+galleryHtml+amenitiesHtml+differentiatorsHtml+(r.guideOnly?'':'<div class="section"><h2>Semanas para aluguel e troca</h2></div>'+(user?'<div class="muted small" style="margin-bottom:12px">'+offers.length+' oferta(s) ativa(s) publicada(s) neste empreendimento</div><div class="grid">'+(offers.map(listingCard).join('')||'<div class="card empty">Ainda não há semanas anunciadas para este empreendimento. Seja o primeiro proprietário a publicar uma oferta.</div>')+'</div><div class="notice">Somente semanas publicadas por proprietários aparecem aqui. A disponibilidade depende da confirmação do anunciante e das regras do empreendimento.</div>':'<div class="card empty"><p>Entre na sua conta para consultar semanas reais anunciadas para aluguel ou troca neste empreendimento.</p><button class="btn blue" data-authopen>Entrar para ver semanas</button></div>'));
- if(user)await track('view_resort',r.city,r.id)
+ if(user&&!r.guideOnly)await track('view_resort',r.city,selectedResortId)
 }
 
 async function publicProfileModal(id){

@@ -1421,3 +1421,62 @@ test('a catalog import takes over its guide without losing the local photo or cr
  await expect(page.locator('#main')).toContainText('Semanas para aluguel e troca');
  await expect(page.locator('.resort-gallery img')).toHaveCount(0);
 });
+
+test('reviewed catalog pairs keep both offer IDs, old links and the richer photo',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.resorts=[
+   {id:'old',name:'Salinas Exclusive Resort',city:'Salinopolis',country:'BR',is_catalog:true},
+   {id:'new',name:'Salinas Exclusive Resort',city:'Salinópolis',country:'Brasil',is_catalog:true,cover_url:'https://example.invalid/salinas.jpg'}
+  ];
+  window.searchText='Salinas Exclusive';
+  await window.go('explore');
+ });
+ const grid=page.locator('.explore-resort-grid');
+ await expect(grid.locator('.resort-card')).toHaveCount(1);
+ await expect(grid.locator('[data-resort="new"]')).toBeVisible();
+ const initial=await page.evaluate(()=>JSON.stringify(window.resorts));
+ await page.evaluate(async()=>{
+  window.user={id:'tester'};window.profile={id:'tester',full_name:'Teste'};
+  window.sb.rpc=async name=>({data:name==='marketplace_listings'?['old','new','other'].map((id,i)=>({
+   resort_id:id,listing_id:'offer-'+id,title:'Semana '+i,listing_type:'exchange',
+   owner_id:'host',start_date:'2030-06-01',end_date:'2030-06-08'
+  })):[]});
+  window.selectedResortId='old';
+  await window.go('resort');
+ });
+ await expect(page.locator('.resort-detail-card h1')).toHaveText('Salinas Exclusive Resort');
+ for(const id of ['old','new'])await expect(page.locator('[data-listing="offer-'+id+'"]').first()).toBeVisible();
+ await expect(page.locator('[data-listing="offer-other"]')).toHaveCount(0);
+ expect(await page.evaluate(()=>JSON.stringify(window.resorts))).toBe(initial);
+});
+
+test('new property photos stay on matching catalog rows and every local credit opens',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  const row={name:'Marriott’s Grande Vista',city:'Orlando',country:'USA',is_catalog:true};
+  window.resorts=[{...row,id:'match'}, {...row,id:'elsewhere',country:'BR'}];
+  window.searchText='Grande Vista';await window.go('explore');
+ });
+ const grid=page.locator('.explore-resort-grid'),card=grid.locator('[data-resort="match"]');
+ await expect(card.locator('img')).toHaveAttribute('src',/\/assets\/stays\/grande-vista\.jpg$/);
+ await expect(grid.locator('[data-resort="elsewhere"] .ss-landscape')).toBeVisible();
+ await card.click();
+ await expect(page.locator('.ss-photo-credit')).toHaveCount(2);
+ await expect(page.locator('.resort-gallery img')).toHaveCount(1);
+ await page.goto(new URL('/creditos.html',baseURL).href);
+ const articles=page.locator('article');
+ expect(await articles.count()).toBeGreaterThanOrEqual(27);
+ const missing=await articles.evaluateAll(async list=>{
+  const result=await Promise.all(list.map(async a=>{
+   const img=a.querySelector('img');img.loading='eager';
+   try{await img.decode()}catch{return a.id}
+   return img.naturalWidth>0&&img.src.endsWith('/'+a.id+'.jpg')&&a.querySelector('a[href^="https://commons.wikimedia.org/"]')?null:a.id;
+  }));
+  return result.filter(Boolean);
+ });
+ expect(missing).toEqual([]);
+});

@@ -572,7 +572,24 @@ const localStays=[
 ];
 // These are directory pages only. Never add display identifiers to inventory,
 // owner forms, the public data cache, or requests to the booking service.
-const localStayPaths=new Set(localStays.map(row=>row.cover_url));
+// Additional licensed photos only apply to existing directory records.
+const catalogPhotography=[
+ {"name":"Taua Grande Hotel Araxa","city":"Araxá","country":"BR","files":["araxa"]},
+ {"name":"Wish Hotel da Bahía by GJP","city":"Salvador","country":"BR","files":["wish-bahia","wish-bahia-2"]},
+ {"name":"Wish Hotel da Bahía by GJP LG","city":"Salvador","country":"BR","files":["wish-bahia","wish-bahia-2"]},
+ {"name":"Somerpointe Resort - Tahiti Village","city":"Las Vegas","country":"USA","files":["tahiti-village"]},
+ {"name":"The Grandview at Las Vegas","city":"Las Vegas","country":"USA","files":["grandview"]},
+ {"name":"Marriott's Grand Chateau","city":"Las Vegas","country":"USA","files":["grand-chateau","grand-chateau-2"]},
+ {"name":"Marriott's MountainSide","city":"Park City","country":"USA","files":["mountainside","mountainside-2"]},
+ {"name":"Flamingo, a Hilton Grand Vacations Club","city":"Las Vegas","country":"USA","files":["flamingo"]},
+ {"name":"The Westin Lagunamar Ocean Resort","city":"Cancun","country":"Mexico","files":["lagunamar"]},
+ {"name":"Club Wyndham Grand Desert","city":"Las Vegas","country":"USA","files":["grand-desert"]},
+ {"name":"Marriott's BeachPlace Towers","city":"Fort Lauderdale","country":"USA","files":["beachplace"]},
+ {"name":"Marriott's Grande Vista","city":"Orlando","country":"USA","files":["grande-vista","grande-vista-2"]},
+ {"name":"Marriott's Ko Olina Beach Club","city":"Kapolei","country":"USA","files":["ko-olina","ko-olina-2"]}
+];
+const catalogPath=slug=>'/assets/stays/'+slug+'.jpg';
+const localStayPaths=new Set([...localStays.map(row=>row.cover_url),...catalogPhotography.flatMap(row=>row.files.map(catalogPath))]);
 function safeStayUrl(raw){
  if(typeof raw!=='string'||!raw.trim())return '';
  try{
@@ -584,26 +601,110 @@ function safeStayUrl(raw){
  }catch{return ''}
 }
 const stayKey=row=>[row.name,row.city].map(t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/['’]/g,'').trim().toLowerCase()).join('|');
-const knownStays=new Map(localStays.map(r=>[stayKey(r),r]));
-function stayImages(row,known=knownStays.get(stayKey(row))){
- const gallery=Array.isArray(row.gallery_urls)?row.gallery_urls:[];
- return [...new Set([row.cover_url,...gallery,known?.cover_url].map(safeStayUrl).filter(Boolean))];
+const stayCountry=row=>{
+ const country=String(row.country||'').toLowerCase().trim();
+ if(['br','brasil','brazil'].includes(country))return 'br';
+ if(['us','usa','estados unidos','united states'].includes(country))return 'us';
+ return country==='méxico'?'mexico':country;
+};
+const locationKey=row=>stayCountry(row)+'|'+stayKey(row);
+const knownStays=new Map(localStays.map(row=>[locationKey(row),row]));
+const additionalPhotos=new Map(catalogPhotography.map(row=>[locationKey(row),row.files.map(catalogPath)]));
+// Only these reviewed Brazilian pairs may share a display card. Never combine
+// the source records, memberships, prices, owner forms or booking identifiers.
+const reviewedCatalogPairs=new Set([
+ "acqua beach park resort|aquiraz",
+ "adagio rio de janeiro ipanema|rio de janeiro",
+ "aldeia do mar|itacare",
+ "aquan prime resort|foz do iguacu",
+ "barretos country hotel & acquapark|barretos",
+ "blue tree park lins|lins",
+ "bourbon atibaia convention & spa resort|atibaia",
+ "brasil tropical residence|fortaleza",
+ "buzios beach resort|armacao dos buzios",
+ "carnaubinha praia resort|luis correia",
+ "castelmar hotel|florianopolis",
+ "diroma exclusive|caldas novas",
+ "hot beach suites|olimpia",
+ "hotel turismo rio quente resorts|rio quente",
+ "jurere beach village|florianopolis",
+ "manhattan beach riviera|aquiraz",
+ "mar hotel recife|recife",
+ "maracajau piramide|maxaranguape",
+ "morro das pedras clube hotel|florianopolis",
+ "porto seguro praia resort|porto seguro",
+ "praia brava hotel|florianopolis",
+ "praias brancas|florianopolis",
+ "pratagy beach resort wyndham|maceio",
+ "prive thermas hotel|caldas novas",
+ "resort do lago|caldas novas",
+ "rio quente cristal resort|rio quente",
+ "salinas exclusive resort|salinopolis",
+ "salinas park resort|salinopolis",
+ "sauipe class|mata de sao joao",
+ "sauipe club|mata de sao joao",
+ "sauipe fun|mata de sao joao",
+ "sauipe pousadas|mata de sao joao",
+ "suites beach park resort|aquiraz",
+ "wellness beach park resort|aquiraz",
+ "wish natal by gjp|natal",
+ "wyndham gramado termas resort & spa|gramado",
+ "wyndham olimpia royal hotels|olimpia",
+ "zagaia eco resort hotel|bonito"
+]);
+function sameCatalogPair(a,b){
+ if(!a.id||!b.id||a.id===b.id)return false;
+ for(const key of ['state','address','website_url']){
+  const value=row=>String(row[key]||'').trim().replace(/\/$/,'');
+  if(value(a)&&value(b)&&value(a)!==value(b))return false;
+ }
+ for(const key of ['latitude','longitude']){
+  if(a[key]!=null&&b[key]!=null&&Math.abs(Number(a[key])-Number(b[key]))>.002)return false;
+ }
+ return true;
 }
+function stayImages(row,known){
+ const gallery=Array.isArray(row.gallery_urls)?row.gallery_urls:[];
+ const additions=row.is_catalog===true?additionalPhotos.get(locationKey(row))||[]:[];
+ return [...new Set([row.cover_url,...gallery,known?.cover_url,...additions].map(safeStayUrl).filter(Boolean))];
+}
+const photoIndexByCatalog=new WeakMap();
 function resortDirectory(){
- const included=new Set();
- const rows=resorts.map(row=>{
-  const known=knownStays.get(stayKey(row));
+ const included=new Set(),pairs=new Map(),rows=[];
+ for(const row of resorts){
+  const known=row.is_catalog===true?knownStays.get(locationKey(row)):null;
   if(known)included.add(known);
   const photos=stayImages(row,known);
-  return {...row,cover_url:photos[0]||'',gallery_urls:photos.slice(1)};
- });
+  const card={...row,cover_url:photos[0]||'',gallery_urls:photos.slice(1)};
+  rows.push(card);
+  if(row.is_catalog!==true||stayCountry(row)!=='br')continue;
+  const key=stayKey(row);
+  if(!reviewedCatalogPairs.has(key))continue;
+  if(!pairs.has(key))pairs.set(key,[]);
+  pairs.get(key).push(card);
+ }
+ const hidden=new Set();
+ for(const group of pairs.values()){
+  if(group.length!==2||!sameCatalogPair(...group))continue;
+  const rank=r=>(r.cover_url?8:0)+(r.details_verified_at?4:0)+(r.website_url?2:0)+(r.description?1:0);
+  const [lead,alias]=group.sort((a,b)=>rank(b)-rank(a));
+  lead.directoryIds=[lead.id,alias.id];
+  const images=[...new Set([lead.cover_url,...lead.gallery_urls,alias.cover_url,...alias.gallery_urls].filter(Boolean))];
+  lead.cover_url=images[0]||'';
+  lead.gallery_urls=images.slice(1);
+  hidden.add(alias);
+ }
  for(const stay of localStays){
   const src=safeStayUrl(stay.cover_url);
   if(included.has(stay)||rows.some(row=>row.cover_url===src||(stay.website_url&&stay.website_url===row.website_url)))continue;
   rows.push({...stay,id:'guide-'+stay.cover_url.split('/').pop().slice(0,-4),is_catalog:true,guideOnly:true,
     cover_url:src,gallery_urls:[],operational_status:'Consulte o estabelecimento'});
  }
- return rows;
+ const visible=hidden.size?rows.filter(row=>!hidden.has(row)):rows;
+ const byId=new Map();
+ for(const row of visible)for(const id of row.directoryIds||[row.id])byId.set(id,row);
+ photoIndexByCatalog.set(resorts,byId);
+ return visible;
 }
 function stayVisual(){
  return '<span class="ss-landscape" role="img" aria-label="Paisagem ilustrativa"><small>Imagem ilustrativa</small></span>';
@@ -625,9 +726,10 @@ document.addEventListener('error',event=>{
   return;
  }
  const id=img.closest('[data-resort]')?.dataset.resort||img.dataset.stay;
- const row=id&&resorts.find(r=>r.id===id);
+ if(id&&!photoIndexByCatalog.has(resorts))resortDirectory();
+ const row=id&&photoIndexByCatalog.get(resorts)?.get(id);
  if(row){
-  const candidates=stayImages(row);
+  const candidates=[row.cover_url,...row.gallery_urls].filter(Boolean);
   // Always advance, even if the cover or a gallery entry is repeated.
   const at=Math.max(Number(img.dataset.photoIndex||0),candidates.indexOf(img.src)+1);
   const next=candidates[at];
@@ -1116,13 +1218,13 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261230-global-v3';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261230-global-v4';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261230-global-v3&retry='+secondaryRetries):import('/secondary-screens.js?v=20261230-global-v3')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261230-global-v4&retry='+secondaryRetries):import('/secondary-screens.js?v=20261230-global-v4')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
