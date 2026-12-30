@@ -956,3 +956,5 @@ for(const [pt,en,es] of [
 ]){translations.en[pt]=en;translations.es[pt]=es}
 Object.assign(translations.en,{'Ver mais hospedagens':'Show more stays','Imagem ilustrativa':'Illustration','Paisagem ilustrativa':'Illustrated landscape','Créditos da foto ↗':'Photo credits ↗','Consulte o estabelecimento':'Check with the property'});
 Object.assign(translations.es,{'Ver mais hospedagens':'Ver más alojamientos','Imagem ilustrativa':'Imagen ilustrativa','Paisagem ilustrativa':'Paisaje ilustrativo','Créditos da foto ↗':'Créditos de la foto ↗','Consulte o estabelecimento':'Consulta con el establecimiento'});
+translations.en['Ver fotos e localização →']='View photos and location →';
+translations.es['Ver fotos e localização →']='Ver fotos y ubicación →';

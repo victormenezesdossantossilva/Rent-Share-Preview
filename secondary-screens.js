@@ -3,7 +3,7 @@ export function initSecondaryScreens(){
 function resortCard(r){
  const src=safeStayUrl(r.cover_url)||(r.gallery_urls||[]).map(safeStayUrl).find(Boolean);
  const photo=src?stayPhoto(resortResponsiveImageUrl(src),r.name,resortResponsiveImageAttrs(src)+' width="420" height="250" style="width:100%;height:175px;object-fit:cover;border-radius:12px"'):stayVisual();
- return '<article class="card listing resort-card"><button class="resort-open" data-resort="'+r.id+'" style="border:0;background:transparent;padding:0;text-align:left;width:100%;color:inherit">'+photo+'<div class="content"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h3>'+esc(r.name)+'</h3><div class="muted small">📍 '+esc([r.city,r.state,r.country].filter(Boolean).join(', '))+'</div><div class="muted small">'+esc(r.operational_status||'Situação não verificada')+'</div><div class="muted small">'+(Array.isArray(r.gallery_urls)&&r.gallery_urls.length?'📷 '+r.gallery_urls.length+' fotos na galeria':'')+'</div><span class="btn blue block" style="margin-top:12px">Ver estrutura, fotos e semanas →</span></div></button></article>'}
+ return '<article class="card listing resort-card"><button class="resort-open" data-resort="'+r.id+'" style="border:0;background:transparent;padding:0;text-align:left;width:100%;color:inherit">'+photo+'<div class="content"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h3>'+esc(r.name)+'</h3><div class="muted small">📍 '+esc([r.city,r.state,r.country].filter(Boolean).join(', '))+'</div><div class="muted small">'+esc(r.operational_status||'Situação não verificada')+'</div><div class="muted small">'+(Array.isArray(r.gallery_urls)&&r.gallery_urls.length?'📷 '+r.gallery_urls.length+' fotos na galeria':'')+'</div><span class="btn blue block" style="margin-top:12px">'+(r.guideOnly?'Ver fotos e localização →':'Ver estrutura, fotos e semanas →')+'</span></div></button></article>'}
 function movePostMedia(id,direction){const post=posts.find(p=>p.id===id);if(!post||!post.media?.length)return;const wrap=document.querySelector('#modalroot [data-post-carousel="'+id+'"]')||document.querySelector('[data-post-carousel="'+id+'"]');if(!wrap)return;let index=Number(wrap.dataset.index||0);index=(index+(direction==='next'?1:-1)+post.media.length)%post.media.length;wrap.dataset.index=String(index);const m=post.media[index];const visual=m.media_type==='video'?'<video class="post-media" src="'+esc(m.media_url)+'" controls playsinline preload="metadata"></video>':'<img class="post-media" loading="lazy" decoding="async" src="'+esc(m.media_url)+'" alt="Mídia da publicação">';const old=wrap.querySelector('.post-media');if(old)old.outerHTML=visual;const count=wrap.querySelector('.carousel-count');if(count)count.textContent=(index+1)+' / '+post.media.length;wrap.querySelectorAll('.carousel-dots i').forEach((dot,i)=>dot.classList.toggle('active',i===index))}
  if(window.__swapstayScreens)return window.__swapstayScreens;
 
@@ -696,7 +696,7 @@ let exploreRequestSequence=0;
 function experienceRail(catalog){
  const places=[],seen=new Set();
  for(const r of catalog){
-  if(!r.id||!r.city||!r.name||!/^https:\/\//i.test(r.cover_url||''))continue;
+  if(!r.id||!r.city||!r.name||!safeStayUrl(r.cover_url))continue;
   const city=normalizeTravelSearch(r.city);
   if(seen.has(city))continue;
   seen.add(city);places.push(r);
@@ -743,14 +743,15 @@ async function explore(){
  const activeMarket=market.filter(l=>!l.end_date||String(l.end_date)>=todayIso);
  const list=activeMarket.filter(l=>(!wantedType||l.listing_type===wantedType)&&matchesTravelIntent([l.title,l.resort_name,l.city,l.state,l.country,l.description].join(' '),intent,[l.start_date,l.end_date].join(' ')));
  const destinationQuery=normalizeTravelSearch(searchText);
- const catalog=resorts.filter(r=>{
+ const catalog=resortDirectory().filter(r=>{
   if(!r.is_catalog)return false;
   const place=normalizeTravelSearch([r.city,r.state,r.country].filter(Boolean).join(' '));
   const destinationTokens=destinationQuery.split(' ').filter(token=>token.length>=2);
   const directPlaceMatch=destinationQuery.length>=2&&(place.includes(destinationQuery)||destinationTokens.some(token=>place.split(' ').includes(token)));
   return directPlaceMatch||matchesTravelIntent([r.name,r.city,r.state,r.country,r.model,r.description,(r.amenities||[]).join(' '),(r.differentiators||[]).join(' ')].join(' '),intent);
  });
- catalog.sort((a,b)=>Number(!!b.cover_url)-Number(!!a.cover_url));
+ const photoRank=r=>r.cover_url?(r.cover_url.startsWith(location.origin+'/assets/stays/')?2:1):0;
+ catalog.sort((a,b)=>photoRank(b)-photoRank(a));
  const hostList=hostProperties.filter(p=>(!p.available_to||p.available_to>todayIso)&&stays.fits(p,{...stayFilters,mode:wantedType})&&matchesTravelIntent([p.title,typeName(p),p.city,p.state,p.country,p.description,...(p.amenities||[])].join(' '),intent,[p.available_from,p.available_to].join(' ')));
  const catalogFallback=!!user&&!marketLoadError&&!hostLoadError&&list.length===0&&!hostList.some(p=>p.offer_mode)&&destinationQuery.length>=2&&catalog.length>0;
  const internationalCount=catalog.filter(r=>!['Brasil','BR','Brazil'].includes(r.country)).length;
@@ -796,13 +797,13 @@ async function explore(){
 }
 
 async function resortDetails(){
- const r=resorts.find(x=>x.id===selectedResortId);if(!r){await go('explore');return}
- if(user){await refreshMarket()}
- const offers=user?market.filter(l=>l.resort_id===r.id):[];
- const photo=r.cover_url&&/^https:\/\//i.test(r.cover_url)?r.cover_url:null;
- const gallery=Array.isArray(r.gallery_urls)?r.gallery_urls.map(safeStayUrl).filter(Boolean):[];
- const credit=/^https:\/\/rent-share-preview2\.pages\.dev\/assets\/stays\/([a-z-]+)\.jpg$/.exec(photo||'');
- const attribution=credit?'<a class="ss-photo-credit" href="/creditos.html#'+credit[1]+'" target="_blank" rel="noopener noreferrer">Créditos da foto ↗</a>':'';
+ const r=resortDirectory().find(x=>x.id===selectedResortId);if(!r){await go('explore');return}
+ if(user&&!r.guideOnly){await refreshMarket()}
+ const offers=user&&!r.guideOnly?market.filter(l=>l.resort_id===r.id):[];
+ const photo=r.cover_url;
+ const gallery=r.gallery_urls;
+ const credits=[photo,...gallery].filter(url=>url.startsWith(location.origin+'/assets/stays/'));
+ const attribution=credits.map(src=>'<a class="ss-photo-credit" href="/creditos.html#'+esc(new URL(src).pathname.split('/').pop().slice(0,-4))+'" target="_blank" rel="noopener noreferrer">Créditos da foto ↗</a>').join('');
  const amenities=Array.isArray(r.amenities)?r.amenities:[];
  const differentiators=Array.isArray(r.differentiators)?r.differentiators:[];
  const galleryIsProject=/obras|construção|desenvolvimento|maquetes|renderizaç/i.test(r.operational_status||'');const galleryIsKawana=/Kawana Residence/i.test(r.name);const galleryIsPipa=/Pipa Island/i.test(r.name);const galleryTitle=galleryIsKawana?'Kawana Park — estrutura de lazer associada':galleryIsProject?'Imagens do projeto — renderizações':galleryIsPipa?'Imagens institucionais e de divulgação':'Fotos do empreendimento';const galleryNote=galleryIsKawana?'Fotos oficiais do parque aquático Kawana Park. O residencial Kawana Residence é um empreendimento separado e está em construção.':galleryIsProject?'Imagens ilustrativas de projeto/maquete; não representam necessariamente instalações concluídas ou em operação.':galleryIsPipa?'Imagens institucionais; confirme com a GAV quais ambientes já estão liberados para hospedagem.':'Imagens de páginas oficiais e fontes editoriais identificadas.';const galleryHtml=gallery.length?'<section class="resort-info-section"><h2>'+galleryTitle+'</h2><div class="resort-gallery">'+gallery.map((url,i)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+esc(url)+'" alt="Imagem '+(i+1)+' de '+esc(r.name)+'"></a>').join('')+'</div><small class="muted">'+galleryNote+'</small></section>':'';
@@ -814,7 +815,7 @@ async function resortDetails(){
  const addressHtml=r.address?'<p class="resort-address">📍 '+esc(r.address)+'</p>':'<p class="resort-address">📍 '+esc([r.city,r.state,r.country||'Brasil'].filter(Boolean).join(', '))+' · endereço completo a confirmar</p>';
  const locationHtml='<section class="resort-info-section resort-location"><h2>Localização e como chegar</h2><div class="resort-map-frame"><iframe title="Mapa de '+esc(r.name)+'" src="https://www.google.com/maps?q='+encodeURIComponent(mapQuery)+'&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:12px"><a class="btn light" href="'+mapSearch+'" target="_blank" rel="noopener noreferrer">Abrir no Google Maps ↗</a><a class="btn blue" href="'+mapDirections+'" target="_blank" rel="noopener noreferrer">Como chegar ↗</a></div><small class="muted">A posição é pesquisada pelo nome e endereço disponíveis. Confira o ponto indicado no Google Maps antes de iniciar a viagem.</small></section>';
  const ratingHtml=r.rating?'<span class="pill">★ '+esc(r.rating)+(r.review_count?' · '+esc(r.review_count)+' avaliações':'')+'</span>':'<span class="pill">Avaliações ainda não verificadas</span>';
- $('main').innerHTML='<button class="btn light" data-page="explore">← Voltar ao catálogo</button><article class="card resort-detail-card" style="padding:0;overflow:hidden;margin-top:12px">' +stayPhoto(photo||gallery[0],r.name,'data-stay="'+esc(r.id)+'" style="width:100%;max-height:420px;object-fit:cover"')+attribution+'<div class="resort-detail-intro"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h1>'+esc(r.name)+'</h1><p class="muted">📍 '+esc([r.city,r.state,r.country].filter(Boolean).join(', '))+'</p>'+addressHtml+'<p>'+esc(r.description||'Informações detalhadas serão atualizadas.')+'</p><div class="row resort-meta" style="flex-wrap:wrap"><span class="pill">'+esc(r.operational_status||'Situação não verificada')+'</span>'+ratingHtml+(safeStayUrl(r.website_url)?'<a class="btn light sm" href="'+esc(r.website_url)+'" target="_blank" rel="noopener noreferrer">Site oficial ↗</a>':'')+(safeStayUrl(r.source_url)?'<a class="btn light sm" href="'+esc(r.source_url)+'" target="_blank" rel="noopener noreferrer">Mais informações ↗</a>':'')+'</div></div></article>'+locationHtml+galleryHtml+amenitiesHtml+differentiatorsHtml+'<div class="section"><h2>Semanas para aluguel e troca</h2></div>'+(user?'<div class="muted small" style="margin-bottom:12px">'+offers.length+' oferta(s) ativa(s) publicada(s) neste empreendimento</div><div class="grid">'+(offers.map(listingCard).join('')||'<div class="card empty">Ainda não há semanas anunciadas para este empreendimento. Seja o primeiro proprietário a publicar uma oferta.</div>')+'</div><div class="notice">Somente semanas publicadas por proprietários aparecem aqui. A disponibilidade depende da confirmação do anunciante e das regras do empreendimento.</div>':'<div class="card empty"><p>Entre na sua conta para consultar semanas reais anunciadas para aluguel ou troca neste empreendimento.</p><button class="btn blue" data-authopen>Entrar para ver semanas</button></div>');
+ $('main').innerHTML='<button class="btn light" data-page="explore">← Voltar ao catálogo</button><article class="card resort-detail-card" style="padding:0;overflow:hidden;margin-top:12px">' +stayPhoto(photo||gallery[0],r.name,'data-stay="'+esc(r.id)+'" style="width:100%;max-height:420px;object-fit:cover"')+attribution+'<div class="resort-detail-intro"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h1>'+esc(r.name)+'</h1><p class="muted">📍 '+esc([r.city,r.state,r.country].filter(Boolean).join(', '))+'</p>'+addressHtml+'<p>'+esc(r.description||'Informações detalhadas serão atualizadas.')+'</p><div class="row resort-meta" style="flex-wrap:wrap"><span class="pill">'+esc(r.operational_status||'Situação não verificada')+'</span>'+ratingHtml+(safeStayUrl(r.website_url)?'<a class="btn light sm" href="'+esc(r.website_url)+'" target="_blank" rel="noopener noreferrer">Site oficial ↗</a>':'')+(safeStayUrl(r.source_url)?'<a class="btn light sm" href="'+esc(r.source_url)+'" target="_blank" rel="noopener noreferrer">Mais informações ↗</a>':'')+'</div></div></article>'+locationHtml+galleryHtml+amenitiesHtml+differentiatorsHtml+(r.guideOnly?'':'<div class="section"><h2>Semanas para aluguel e troca</h2></div>'+(user?'<div class="muted small" style="margin-bottom:12px">'+offers.length+' oferta(s) ativa(s) publicada(s) neste empreendimento</div><div class="grid">'+(offers.map(listingCard).join('')||'<div class="card empty">Ainda não há semanas anunciadas para este empreendimento. Seja o primeiro proprietário a publicar uma oferta.</div>')+'</div><div class="notice">Somente semanas publicadas por proprietários aparecem aqui. A disponibilidade depende da confirmação do anunciante e das regras do empreendimento.</div>':'<div class="card empty"><p>Entre na sua conta para consultar semanas reais anunciadas para aluguel ou troca neste empreendimento.</p><button class="btn blue" data-authopen>Entrar para ver semanas</button></div>'));
  if(user)await track('view_resort',r.city,r.id)
 }
 

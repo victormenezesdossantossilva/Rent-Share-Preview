@@ -557,8 +557,53 @@ async function go(p){if(page==='trips'&&p!=='trips')window.__swapstayCleanupTrip
 
 
 
+// Source and attribution checked against 20261230042016_verified_catalog_assets.sql in tests/global/catalog.mjs.
+const localStays=[
+ {"name":"Disney’s Grand Floridian Resort & Spa","city":"Lake Buena Vista","state":"Flórida","country":"Estados Unidos","model":"Resort","description":"Na região de Orlando, às margens da Seven Seas Lagoon.","cover_url":"/assets/stays/gran-floridian.jpg","website_url":"https://disneyworld.disney.go.com/pt-br/resorts/grand-floridian-resort-and-spa/","source_url":"https://commons.wikimedia.org/wiki/File:Disneygrandfloridian.jpg"},
+ {"name":"Ritz Paris","city":"Paris","state":"Île-de-France","country":"França","model":"Hotel","description":"Hotel na Place Vendôme, no centro de Paris.","cover_url":"/assets/stays/ritz-paris.jpg","website_url":null,"source_url":"https://commons.wikimedia.org/wiki/File:Place_Vend%C3%B4me_-_H%C3%B4tel_Ritz_%28Paris%29.jpg"},
+ {"name":"Copacabana Palace, A Belmond Hotel","city":"Rio de Janeiro","state":"RJ","country":"Brasil","model":"Hotel","description":"Em frente à praia de Copacabana, na Avenida Atlântica.","cover_url":"/assets/stays/copacabana.jpg","website_url":"https://www.belmond.com/pt-br/hotels/south-america/brazil/copacabana-palace-rio-de-janeiro","source_url":"https://commons.wikimedia.org/wiki/File:Copacabanapalace.jpg"},
+ {"name":"Hotel Adlon Kempinski Berlin","city":"Berlim","state":"Berlim","country":"Alemanha","model":"Hotel","description":"Junto ao Portão de Brandemburgo, no centro de Berlim.","cover_url":"/assets/stays/adlon.jpg","website_url":"https://www.kempinski.com/pt/hotel-adlon","source_url":"https://commons.wikimedia.org/wiki/File:Hotel_Adlon%2C_Berlin%2C_June_2011.jpg"},
+ {"name":"Hotel das Cataratas, A Belmond Hotel","city":"Foz do Iguaçu","state":"PR","country":"Brasil","model":"Hotel","description":"Dentro do Parque Nacional do Iguaçu.","cover_url":"/assets/stays/cataratas.jpg","website_url":"https://www.belmond.com/pt-br/hotels/south-america/brazil/hotel-das-cataratas-iguassu-falls/location","source_url":"https://commons.wikimedia.org/wiki/File:Hotel_das_Cataratas_Foz_de_Igua%C3%A7u_09_2009_AR_7277.jpg"},
+ {"name":"Fairmont Chateau Lake Louise","city":"Lake Louise","state":"Alberta","country":"Canadá","model":"Hotel","description":"No Parque Nacional Banff, às margens do Lake Louise.","cover_url":"/assets/stays/lake-louise.jpg","website_url":"https://www.fairmont.com/en/hotels/lake-louise/fairmont-chateau-lake-louise.html","source_url":"https://commons.wikimedia.org/wiki/File:Fairmont_Chateau_Lake_Louise_Through_the_Trees_01.jpg"},
+ {"name":"Pestana Palace Lisboa","city":"Lisboa","state":"Lisboa","country":"Portugal","model":"Hotel","description":"Hotel em um palácio com jardins em Lisboa.","cover_url":"/assets/stays/pestana.jpg","website_url":null,"source_url":"https://commons.wikimedia.org/wiki/File:Pestana_Palace_Lisbon.jpg"},
+ {"name":"Jumeirah Burj Al Arab","city":"Dubai","state":"Dubai","country":"Emirados Árabes Unidos","model":"Hotel","description":"Edifício em forma de vela na costa de Dubai.","cover_url":"/assets/stays/burj.jpg","website_url":"https://www.jumeirah.com/pt/stay/dubai/jumeirah-burj-al-arab-a-jumeirah-icon","source_url":"https://commons.wikimedia.org/wiki/File:Burj_Al_Arab%2C_Dubai.jpg"},
+ {"name":"Hôtel de Paris Monte-Carlo","city":"Monte Carlo","state":"Monte Carlo","country":"Mônaco","model":"Hotel","description":"Hotel na Place du Casino, em Monte Carlo.","cover_url":"/assets/stays/monte-carlo.jpg","website_url":null,"source_url":"https://commons.wikimedia.org/wiki/File:Hotel_de_Paris_%C3%A0_Monaco.JPG"},
+ {"name":"Hotel Unique","city":"São Paulo","state":"SP","country":"Brasil","model":"Hotel","description":"Na região do Jardim Paulista, próximo ao Parque Ibirapuera.","cover_url":"/assets/stays/unique.jpg","website_url":"https://www.hotelunique.com/","source_url":"https://commons.wikimedia.org/wiki/File:Hotel_Unique_-_S%C3%A3o_Paulo.jpg"}
+];
+// These are directory pages only. Never add display identifiers to inventory,
+// owner forms, the public data cache, or requests to the booking service.
+const localStayPaths=new Set(localStays.map(row=>row.cover_url));
 function safeStayUrl(raw){
- try{const url=new URL(raw);return url.protocol==='https:'&&!url.username&&!url.password?url.href:''}catch{return ''}
+ if(typeof raw!=='string'||!raw.trim())return '';
+ try{
+  const u=new URL(raw,localStayPaths.has(raw)?location.origin:undefined);
+  if(u.username||u.password)return '';
+  if((u.origin===location.origin||u.origin==='https://rent-share-preview2.pages.dev')&&localStayPaths.has(u.pathname))
+   return new URL(u.pathname,location.origin).href;
+  return u.protocol==='https:'?u.href:'';
+ }catch{return ''}
+}
+const stayKey=row=>[row.name,row.city].map(t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/['’]/g,'').trim().toLowerCase()).join('|');
+const knownStays=new Map(localStays.map(r=>[stayKey(r),r]));
+function stayImages(row,known=knownStays.get(stayKey(row))){
+ const gallery=Array.isArray(row.gallery_urls)?row.gallery_urls:[];
+ return [...new Set([row.cover_url,...gallery,known?.cover_url].map(safeStayUrl).filter(Boolean))];
+}
+function resortDirectory(){
+ const included=new Set();
+ const rows=resorts.map(row=>{
+  const known=knownStays.get(stayKey(row));
+  if(known)included.add(known);
+  const photos=stayImages(row,known);
+  return {...row,cover_url:photos[0]||'',gallery_urls:photos.slice(1)};
+ });
+ for(const stay of localStays){
+  const src=safeStayUrl(stay.cover_url);
+  if(included.has(stay)||rows.some(row=>row.cover_url===src||(stay.website_url&&stay.website_url===row.website_url)))continue;
+  rows.push({...stay,id:'guide-'+stay.cover_url.split('/').pop().slice(0,-4),is_catalog:true,guideOnly:true,
+    cover_url:src,gallery_urls:[],operational_status:'Consulte o estabelecimento'});
+ }
+ return rows;
 }
 function stayVisual(){
  return '<span class="ss-landscape" role="img" aria-label="Paisagem ilustrativa"><small>Imagem ilustrativa</small></span>';
@@ -572,10 +617,26 @@ document.addEventListener('error',event=>{
  const img=event.target;
  if(!(img instanceof HTMLImageElement)||!img.matches('[data-stay-image],.resort-gallery img,.ss-place img,.home-destination img,.host-property-gallery img,.clubs-flash-photo img,.social-result-place img'))return;
  if(img.dataset.fallbackSrc&&img.onerror&&!img.dataset.retried){img.dataset.retried='1';return}
- if(img.closest('.resort-gallery a')){img.closest('a').remove();return}
- const stay=img.closest('[data-resort]')?.dataset.resort||img.dataset.stay;
- const next=stay?resorts.find(r=>r.id===stay)?.gallery_urls?.find(u=>safeStayUrl(u)&&safeStayUrl(u)!==img.src):null;
- if(next&&!img.dataset.alternate){img.dataset.alternate='1';img.removeAttribute('srcset');img.src=safeStayUrl(next);return}
+ const tile=img.closest('.resort-gallery a');
+ if(tile){
+  const gallery=tile.closest('.resort-gallery');
+  tile.remove();
+  if(!gallery.childElementCount)gallery.closest('section')?.remove();
+  return;
+ }
+ const id=img.closest('[data-resort]')?.dataset.resort||img.dataset.stay;
+ const row=id&&resorts.find(r=>r.id===id);
+ if(row){
+  const candidates=stayImages(row);
+  // Always advance, even if the cover or a gallery entry is repeated.
+  const at=Math.max(Number(img.dataset.photoIndex||0),candidates.indexOf(img.src)+1);
+  const next=candidates[at];
+  if(next&&next!==img.src){
+   img.dataset.photoIndex=String(at+1);
+   img.removeAttribute('srcset');img.removeAttribute('sizes');img.onerror=null;img.src=next;
+   return;
+  }
+ }
  img.outerHTML=stayVisual();
 },true);
 function listingCard(l){
@@ -656,7 +717,7 @@ async function home(){
     const raw=pref.data?.travel_preferences||{},travel=raw.travel||raw;
     const signals=[travel.climate_preference,travel.dream_destination,travel.stay_style,travel.preferred_season,...(Array.isArray(travel.interests)?travel.interests:[])].filter(Boolean).map(normalizeTravelSearch);
     if(signals.length){
-     personalizedResorts=resorts.slice().map(r=>{const blob=normalizeTravelSearch([r.name,r.city,r.state,r.description,r.model,(r.amenities||[]).join(' '),(r.differentiators||[]).join(' ')].join(' '));const score=signals.reduce((n,s)=>n+(s&&blob.includes(s)?2:0),0)+(/praia|mar/.test(signals.join(' '))&&/praia|mar|litoral/.test(blob)?2:0)+(/frio|montanha|serra/.test(signals.join(' '))&&/frio|montanha|serra|gramado/.test(blob)?2:0);return {resort:r,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.resort);
+     personalizedResorts=resortDirectory().filter(r=>!r.guideOnly).map(r=>{const blob=normalizeTravelSearch([r.name,r.city,r.state,r.description,r.model,(r.amenities||[]).join(' '),(r.differentiators||[]).join(' ')].join(' '));const score=signals.reduce((n,s)=>n+(s&&blob.includes(s)?2:0),0)+(/praia|mar/.test(signals.join(' '))&&/praia|mar|litoral/.test(blob)?2:0)+(/frio|montanha|serra/.test(signals.join(' '))&&/frio|montanha|serra|gramado/.test(blob)?2:0);return {resort:r,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.resort);
      const [clubResult,memberResult]=await Promise.allSettled([
       sb.from('swapstay_clubs').select('id,name,description,slug,emoji').eq('is_active',true).order('sort_order'),
       sb.from('swapstay_club_members').select('club_id').eq('user_id',user.id)
@@ -673,8 +734,8 @@ async function home(){
   ()=>needsPushOptIn?'<section class="home-clubs-welcome" role="region" aria-label="Ative notificações do SwapStay"><div class="home-clubs-welcome-icon" aria-hidden="true">🔔</div><div class="home-clubs-welcome-copy"><span class="home-overline">FIQUE POR DENTRO</span><h2>Receba avisos importantes sobre suas viagens.</h2><p>Ative as notificações neste dispositivo para acompanhar mensagens, pedidos e novidades mesmo quando não estiver com o SwapStay aberto.</p></div><button class="btn blue" data-page="notifications">Ativar notificações <b>→</b></button></section>':'',
   ()=>showClubsWelcome?'<section class="home-clubs-welcome" role="region" aria-labelledby="homeClubsTitle"><div class="home-clubs-welcome-icon" aria-hidden="true">✦</div><div class="home-clubs-welcome-copy"><span class="home-overline">SWAPSTAY CLUBS · SUA COMUNIDADE DE VIAGEM</span><h2 id="homeClubsTitle">Sua próxima viagem começa com boas conexões.</h2><p>Encontre pessoas que amam praia, montanha, viagens em família e novas experiências. Descubra conversas, dicas e encontros — mesmo quando não estiver viajando.</p></div><button class="btn blue" data-page="clubs">Conhecer os Clubs <b>→</b></button></section>':'',
   ()=>'<section class="home-trust-row"><div><b>✦ Descubra</b><span>Novos destinos e empreendimentos</span></div><div><b>⇄ Conecte</b><span>Aluguel e troca entre viajantes</span></div><div><b>♡ Compartilhe</b><span>Experiências e dicas de viagem</span></div></section>',
-  ()=>{const featured=pickBrazilRegionalResorts(Array.isArray(resorts)?resorts:[]);const resortTiles=featured.map(r=>'<button class="home-destination" data-resort="'+r.id+'"><img loading="lazy" src="'+esc(resortResponsiveImageUrl(r.cover_url)||'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=640&q=75')+'" '+resortResponsiveImageAttrs(r.cover_url)+' alt="'+esc(r.name)+'"><span class="home-destination-shade"></span><span class="home-destination-copy"><small>'+esc(r.featured_region||'Brasil')+' · '+esc([r.city,r.state].filter(Boolean).join(' · '))+'</small><b>'+esc(r.name)+'</b><em>Conhecer empreendimento →</em></span></button>').join('');return '<section class="home-section"><div class="home-section-heading"><div><span class="home-overline">INSPIRAÇÃO PARA VIAJAR</span><h2>Destinos em destaque</h2><p>Explore empreendimentos e conheça sua estrutura.</p></div><button class="home-text-link" data-page="explore">Ver todos os resorts <b>→</b></button></div><div class="home-destinations">'+(resortTiles||'<div class="card empty">O catálogo de destinos está sendo atualizado.</div>')+'</div></section>'},
-  ()=>personalizedResorts.length?'<section class="home-section"><div class="home-section-heading"><div><span class="home-overline">SELEÇÃO DA LUMA · COM SUA AUTORIZAÇÃO</span><h2>Destinos que combinam com seu jeito de viajar</h2><p>Recomendações baseadas nas preferências que você autorizou salvar.</p></div></div><div class="home-destinations">'+personalizedResorts.map(r=>'<button class="home-destination" data-resort="'+r.id+'"><img loading="lazy" src="'+esc(resortResponsiveImageUrl(r.cover_url)||'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=640&q=75')+'" '+resortResponsiveImageAttrs(r.cover_url)+' alt="'+esc(r.name)+'"><span class="home-destination-shade"></span><span class="home-destination-copy"><small>'+esc([r.city,r.state].filter(Boolean).join(' · '))+'</small><b>'+esc(r.name)+'</b><em>Ver por que combina →</em></span></button>').join('')+'</div></section>':'',
+  ()=>{const featured=pickBrazilRegionalResorts(resortDirectory());const resortTiles=featured.map(r=>'<button class="home-destination" data-resort="'+r.id+'">'+stayPhoto(resortResponsiveImageUrl(r.cover_url),r.name,resortResponsiveImageAttrs(r.cover_url))+'<span class="home-destination-shade"></span><span class="home-destination-copy"><small>'+esc(r.featured_region||'Brasil')+' · '+esc([r.city,r.state].filter(Boolean).join(' · '))+'</small><b>'+esc(r.name)+'</b><em>Conhecer empreendimento →</em></span></button>').join('');return '<section class="home-section"><div class="home-section-heading"><div><span class="home-overline">INSPIRAÇÃO PARA VIAJAR</span><h2>Destinos em destaque</h2><p>Explore empreendimentos e conheça sua estrutura.</p></div><button class="home-text-link" data-page="explore">Ver todos os resorts <b>→</b></button></div><div class="home-destinations">'+(resortTiles||'<div class="card empty">O catálogo de destinos está sendo atualizado.</div>')+'</div></section>'},
+  ()=>personalizedResorts.length?'<section class="home-section"><div class="home-section-heading"><div><span class="home-overline">SELEÇÃO DA LUMA · COM SUA AUTORIZAÇÃO</span><h2>Destinos que combinam com seu jeito de viajar</h2><p>Recomendações baseadas nas preferências que você autorizou salvar.</p></div></div><div class="home-destinations">'+personalizedResorts.map(r=>'<button class="home-destination" data-resort="'+r.id+'">'+stayPhoto(resortResponsiveImageUrl(r.cover_url),r.name,resortResponsiveImageAttrs(r.cover_url))+'<span class="home-destination-shade"></span><span class="home-destination-copy"><small>'+esc([r.city,r.state].filter(Boolean).join(' · '))+'</small><b>'+esc(r.name)+'</b><em>Ver por que combina →</em></span></button>').join('')+'</div></section>':'',
   ()=>personalizedClubs.length?'<section class="home-section"><div class="home-section-heading"><div><span class="home-overline">LUMA · CLUBS QUE PODEM COMBINAR</span><h2>Encontre viajantes com afinidades parecidas</h2><p>Sugestões baseadas nos interesses que você autorizou. Participar é sempre opcional.</p></div><button class="home-text-link" data-page="community">Explorar Clubs →</button></div><div class="grid">'+personalizedClubs.map(c=>'<article class="card" style="padding:16px"><div style="font-size:25px">'+esc(c.emoji||'✈️')+'</div><b>'+esc(c.name)+'</b><p class="muted small">'+esc(c.description||'Conheça viajantes com interesses em comum.')+'</p><button class="btn light sm" data-page="community">Conhecer comunidade →</button></article>').join('')+'</div></section>':'',
   ()=>'<section class="home-market-section"><div class="home-section-heading"><div><span class="home-overline">OPORTUNIDADES DA COMUNIDADE</span><h2>Semanas anunciadas</h2><p>Encontre oportunidades reais publicadas por proprietários.</p></div><button class="home-text-link" data-page="explore">Ver ofertas <b>→</b></button></div>'+(user?'<div class="home-market-meta">'+market.length+' oferta(s) disponível(is) no momento</div><div class="grid home-offers">'+(market.map(listingCard).join('')||'<div class="card empty">Ainda não há ofertas ativas. Volte em breve para conferir novidades.</div>')+'</div>':'<div class="home-join-card"><div><span class="home-overline">FAÇA PARTE DO SWAPSTAY</span><h3>As melhores oportunidades começam com uma conexão.</h3><p>Entre para consultar semanas anunciadas, salvar ofertas e conversar com proprietários.</p></div><button class="btn blue" data-authopen>Entrar ou criar conta <b>→</b></button></div>')+'</section>',
   ()=>'<section class="home-community-banner"><div><span class="home-overline">MAIS QUE UMA PLATAFORMA DE VIAGENS</span><h2>Uma comunidade para quem vive novas experiências.</h2><p>Compartilhe momentos, acompanhe viajantes e descubra ideias para sua próxima viagem.</p><button class="btn light" data-page="community">Acessar o feed <b>→</b></button></div><div class="home-community-symbol">◎</div></section>',
@@ -1014,6 +1075,7 @@ const lazyScreenBridge = {
   get pickBrazilRegionalResorts(){return pickBrazilRegionalResorts},
   get refreshMarket(){return refreshMarket},
   get resortResponsiveImageUrl(){return resortResponsiveImageUrl},
+  get resortDirectory(){return resortDirectory},
   get stayVisual(){return stayVisual},
   get stayPhoto(){return stayPhoto},
   get safeStayUrl(){return safeStayUrl},
@@ -1054,13 +1116,13 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261230-global-v2';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261230-global-v3';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261230-global-v2&retry='+secondaryRetries):import('/secondary-screens.js?v=20261230-global-v2')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261230-global-v3&retry='+secondaryRetries):import('/secondary-screens.js?v=20261230-global-v3')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
@@ -1272,7 +1334,7 @@ const lumaCompactLauncherCss=document.createElement('style');
 lumaCompactLauncherCss.id='swapstay-luma-compact-launcher-v1';
 lumaCompactLauncherCss.textContent=`
 #swapAiLauncher{position:fixed!important;right:22px!important;bottom:24px!important;z-index:190!important;width:58px!important;height:58px!important;min-width:58px!important;min-height:58px!important;padding:3px!important;display:grid!important;place-items:center!important;gap:0!important;border:2px solid #ffffff!important;border-radius:50%!important;background:#10264a!important;box-shadow:0 8px 26px #07173545,0 0 0 1px #ffffff70!important;overflow:visible!important;cursor:pointer!important;touch-action:manipulation!important;transition:transform .18s ease,box-shadow .18s ease!important}
-#swapAiLauncher>img{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:50%!important;object-fit:cover!important;object-position:center 20%!important;padding:0!important;background:#17345f!important}
+#swapAiLauncher>img{display:block!important;position:absolute!important;inset:0!important;min-width:0!important;min-height:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:50%!important;object-fit:cover!important;object-position:center 20%!important;padding:0!important;background:#17345f!important}
 #swapAiLauncher>span{display:none!important}
 #swapAiLauncher:after{content:attr(data-tooltip);position:absolute;right:calc(100% + 12px);top:50%;transform:translate(5px,-50%);width:max-content;max-width:min(280px,calc(100vw - 112px));white-space:normal;text-align:left;line-height:1.4;font-size:12px;font-weight:700;color:#fff;background:#10264a;padding:11px 14px;border:1px solid #ffffff25;border-radius:13px;box-shadow:0 10px 28px #07173535;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,transform .18s ease,visibility .18s ease}
 #swapAiLauncher:before{content:"";position:absolute;right:calc(100% + 6px);top:50%;width:9px;height:9px;background:#10264a;border-right:1px solid #ffffff25;border-top:1px solid #ffffff25;transform:translateY(-50%) rotate(45deg);opacity:0;visibility:hidden;transition:opacity .18s ease}

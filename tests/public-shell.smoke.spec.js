@@ -1174,6 +1174,7 @@ test('catalog defers later cards, labels illustrations and handles unavailable p
  await page.waitForFunction(()=>!!window.go);
  await page.evaluate(async()=>{
   await window.__swapstayEnsureSecondaryScreens();
+  window.searchText='Roma';
   window.resorts=Array.from({length:50},(_,i)=>({id:String(i),name:'Stay '+i,city:'Roma',is_catalog:true,cover_url:i===0?'https://example.invalid/no-image.jpg':null}));
   await window.go('explore');
  });
@@ -1319,4 +1320,104 @@ test('logout disconnects just this browser and clears private tab state',async({
    a:localStorage.getItem('swapstay:bookings:v1:a'),b:localStorage.getItem('swapstay:bookings:v1:b')
  }));
  expect(after).toEqual({calls:[['push_subscriptions','user_id','a'],['push_subscriptions','endpoint','https://test.invalid/device']],detached:'yes',sensitive:false,a:null,b:'other'});
+});
+
+test('first screen keeps the account menu aligned before and after lazy navigation',async({page})=>{
+ await page.setViewportSize({width:1366,height:768});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const header=page.locator('#app>.top');
+ await expect(header.locator('#accountbtn')).toBeVisible();
+ await expect(page.locator('link[href*="secondary.20261227"]')).toHaveCount(0);
+ await page.evaluate(()=>window.dispatchEvent(new Event('beforeinstallprompt',{cancelable:true})));
+ const close=page.locator('[data-install-close]');
+ await expect(close).toBeVisible({timeout:8000});
+ const check=async width=>{
+  await page.setViewportSize({width,height:768});
+  const layout=await header.evaluate(el=>{
+   const bounds=el.getBoundingClientRect();
+   const items=Array.from(el.querySelectorAll('.row>*')).map(i=>i.getBoundingClientRect()).filter(r=>r.width);
+   const centers=items.map(r=>r.y+r.height/2);
+   return {height:bounds.height,edge:Math.max(...items.map(r=>r.right)),logo:el.querySelector('img').width,
+    delta:Math.max(...centers)-Math.min(...centers),overflow:el.scrollWidth-el.clientWidth};
+  });
+  expect(layout.delta).toBeLessThan(2);expect(layout.height).toBeLessThan(96);
+  expect(layout.overflow).toBeLessThanOrEqual(1);expect(layout.edge).toBeLessThanOrEqual(width);
+  expect(layout.logo).toBeGreaterThanOrEqual(80);
+  return layout.height;
+ };
+ const desktop=await check(1366);
+ for(const width of [1366,1024,768,390,320]){
+  await check(width);
+  await close.click({trial:true,timeout:1800});
+  if(offlineQA&&[1366,390,320].includes(width))await page.screenshot({path:'artifacts/header-'+width+'.png'});
+ }
+ await close.click();await expect(close).toHaveCount(0);
+ await page.setViewportSize({width:1366,height:768});
+ await page.locator('#accountbtn').click();
+ await expect(page.locator('#auth')).toBeVisible();
+ await page.locator('#closeauth').click();
+ await expect(page.locator('#auth')).toBeHidden();
+ await page.locator('.home-hero [data-page="explore"]').first().click();
+ await expect(page.locator('.explore-resort-grid')).toBeVisible();
+ expect(await check(1366)).toBe(desktop);
+});
+
+test('the catalog serves the ten credited photos locally without inventing inventory',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(()=>window.go('explore'));
+ const guides=page.locator('.explore-resort-grid [data-resort^="guide-"]');
+ await expect(guides).toHaveCount(10);
+ expect(await guides.locator('img').evaluateAll(async images=>Promise.all(images.map(async img=>{
+  img.loading='eager';await img.decode();
+  return new URL(img.src).origin===location.origin&&img.naturalWidth>0;
+ })))).toEqual(Array(10).fill(true));
+ if(offlineQA)await page.screenshot({path:'artifacts/guides.png'});
+ await guides.first().click();
+ await expect(page.locator('.ss-photo-credit')).toHaveAttribute('href',/^\/creditos\.html#.+/);
+ await expect(page.locator('#main')).not.toContainText('Entre na sua conta para consultar semanas');
+ await expect(page.locator('#main [data-listing]')).toHaveCount(0);
+});
+test('photo fallback stays within the selected property and skips duplicates',async({page})=>{
+ const image='https://example.invalid/gallery/';
+ await page.route(image+'**',r=>r.request().url()===image+'ok.png'
+  ?r.fulfill({path:'apple-touch-icon.png',contentType:'image/png'}):r.fulfill({status:404,body:''}));
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async src=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.searchText='Ficticia';
+  window.resorts=[{id:'one',name:'Pousada Ficticia',city:'Ficticia',is_catalog:true,cover_url:src+'bad.jpg',
+   gallery_urls:[src+'bad.jpg',src+'again.jpg',src+'again.jpg',null,src+'ok.png']},
+   {id:'two',name:'Hotel Ficticia',city:'Ficticia',is_catalog:true,gallery_urls:[src+'ok.png']},
+   {id:'three',name:'Casa Ficticia',city:'Ficticia',is_catalog:true}];
+  await window.go('explore');
+ },image);
+ const grid=page.locator('.explore-resort-grid');
+ for(const id of ['one','two']){
+  const photo=grid.locator('[data-resort="'+id+'"] img');
+  await photo.scrollIntoViewIfNeeded();await expect(photo).toHaveAttribute('src',image+'ok.png');
+  await expect.poll(()=>photo.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+ }
+ await expect(grid.locator('[data-resort="three"] .ss-landscape')).toBeVisible();
+ await grid.locator('[data-resort="one"]').click();
+ await expect(page.locator('.resort-detail-card img')).toHaveAttribute('src',image+'ok.png');
+});
+
+test('a catalog import takes over its guide without losing the local photo or credits',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  const record={id:'catalog-qa',name:'Hotel Unique',city:'Sao Paulo',country:'Brasil',is_catalog:true,
+    cover_url:'https://rent-share-preview2.pages.dev/assets/stays/unique.jpg'};
+  window.resorts=[record];
+  window.searchText='Hotel Unique';
+  await window.go('explore');
+ });
+ const grid=page.locator('.explore-resort-grid');
+ await expect(grid.locator('[data-resort="guide-unique"]')).toHaveCount(0);
+ const card=grid.locator('[data-resort="catalog-qa"]');
+ await expect(card.locator('img')).toHaveAttribute('src',new URL('/assets/stays/unique.jpg',baseURL).href);
+ await card.click();
+ await expect(page.locator('.ss-photo-credit')).toHaveAttribute('href','/creditos.html#unique');
+ await expect(page.locator('#main')).toContainText('Semanas para aluguel e troca');
+ await expect(page.locator('.resort-gallery img')).toHaveCount(0);
 });
