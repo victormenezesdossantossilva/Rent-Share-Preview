@@ -1563,3 +1563,70 @@ test('avatar preview requires a decoded photo and never uploads on selection',as
  await expect(page.locator('#profileEditPreview')).toHaveAttribute('src',/^blob:/);
  expect(writes).toHaveLength(0);
 });
+
+test('week rental confirms cents and year, refreshes a changed offer and requires a new decision',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const listing={listing_id:'33333333-3333-4333-8333-333333333333',owner_id:'host',title:'Férias no sul',listing_type:'rental',
+  start_date:'2030-03-01',end_date:'2030-03-08',currency:'BRL',price:987.65};
+ const dialogs=[],requests=[];
+ let accept=false;
+ page.on('dialog',async d=>{dialogs.push(d.message());if(accept)await d.accept();else await d.dismiss()});
+ await page.route('**/functions/v1/rent-share-api?op=*',async r=>{
+  const post=r.request().method()==='POST';
+  if(post)requests.push({op:new URL(r.request().url()).searchParams.get('op'),body:r.request().postDataJSON()});
+  await r.fulfill({status:!post?200:requests.length===1?409:200,
+   headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,apikey'},
+   json:requests.length<=1?{error:'rental_quote_changed'}:{booking:{listing_id:listing.listing_id,renter_id:'guest',status:'pending'}}});
+ });
+ await page.evaluate(async l=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};window.profile={id:'guest',full_name:'Viajante'};window.market=[l];
+  window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
+  window.sb.rpc=async fn=>({data:fn==='marketplace_listings'?[{...l,price:990.05}]:[]});
+  window.tripRoutes=[];
+  Object.defineProperty(window,'go',{value:async name=>window.tripRoutes.push(name)});
+ },listing);
+ const request=()=>page.evaluate(id=>window.rentListing(id),listing.listing_id);
+ await request();
+ expect(requests).toHaveLength(0);
+ expect(dialogs[0]).toContain('987,65');expect(dialogs[0]).toContain('2030');
+ accept=true;
+ await page.evaluate(id=>Promise.all([window.rentListing(id),window.rentListing(id)]),listing.listing_id);
+ await expect(page.locator('#toast')).toContainText('oferta mudou');
+ expect(requests).toEqual([{op:'rent_listing_quoted',body:{listing_id:listing.listing_id,renter_id:'guest',price:987.65,currency:'BRL',start_date:listing.start_date,end_date:listing.end_date}}]);
+ expect(await page.evaluate(()=>window.tripRoutes)).not.toContain('trips');
+ await request();
+ expect(dialogs).toHaveLength(3);
+ expect(dialogs[2]).toContain('990,05');
+ expect(requests).toHaveLength(2);
+ expect(requests[1].body.price).toBe(990.05);
+ await expect(page.locator('#toast')).toContainText('Solicitação enviada');
+ expect(await page.evaluate(()=>window.tripRoutes)).toContain('trips');
+});
+
+test('rental cannot silently switch to an unquoted operation or claim an uncertain result',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const id='33333333-3333-4333-8333-333333333333';
+ page.on('dialog',d=>d.accept());
+ const ops=[];
+ await page.route('**/functions/v1/rent-share-api?op=*',async r=>{
+  const post=r.request().method()==='POST';
+  if(post)ops.push(new URL(r.request().url()).searchParams.get('op'));
+  await r.fulfill({status:post&&ops.length===1?404:200,
+   headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,apikey'},
+   json:ops.length===1?{error:'unknown_operation'}:{}});
+ });
+ await page.evaluate(async id=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};
+  window.market=[{listing_id:id,owner_id:'host',listing_type:'rental',price:1299,currency:'BRL',start_date:'2030-10-01',end_date:'2030-10-08'}];
+  window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
+ },id);
+ await page.evaluate(id=>window.rentListing(id),id);
+ await expect(page.locator('#toast')).toContainText('indisponível');
+ expect(ops).toEqual(['rent_listing_quoted']);
+ await page.evaluate(id=>window.rentListing(id),id);
+ await expect(page.locator('#toast')).toContainText('Não foi possível confirmar o resultado');
+ expect(ops).toEqual(['rent_listing_quoted','rent_listing_quoted']);
+});

@@ -1,3 +1,4 @@
+import {verifyRentals} from './rentals.mjs';
 // Run from the repo root with Node 22+, as a regular Linux x64 user.
 // Test-only deps: pg@8.16.3 and @embedded-postgres/linux-x64@17.9.0-beta.17.
 // Temporary password on loopback only. Never read an external connection string or use shared data.
@@ -72,6 +73,7 @@ try{
  assert.equal(await value(c,'select count(*)::int from auth.users'),2);
  assert.equal(await value(c,'select count(*)::int from app_private.erasure_outbox'),0);
  console.log('Service-only review, concurrent duplicate prevention and preserved session, accounts and files passed');
+ await verifyRentals(c,other,read,a,b);
 }catch(e){
  if(existsSync(dir+'/server.log'))console.error(read(dir+'/server.log'));throw e;
 }finally{

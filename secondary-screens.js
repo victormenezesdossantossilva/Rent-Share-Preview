@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261230-global-v6');
+const staysModule=()=>import('./stays.js?v=20261230-global-v7');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -963,19 +963,57 @@ async function sendListingInterest(id,interestType){
 }
 
 async function rentListing(id){return runCriticalActionOnce('rent:'+id,async()=>{
- if(!user){openAuth('Entre na sua conta para solicitar o aluguel.');return}
+ const lang=appLanguage==='en'?'en':appLanguage==='es'?'es':'pt';
+ const label=(pt,en,es)=>({pt,en,es})[lang];
+ if(!user){openAuth(label('Entre na sua conta para solicitar o aluguel.','Sign in to request a rental.','Inicia sesión para solicitar el alquiler.'));return}
  const listing=market.find(item=>item.listing_id===id);
- if(!listing||listing.listing_type!=='rental'){toast('Esta oferta de aluguel não está mais disponível. Atualize a página.');return}
- if(listing.owner_id===user.id){toast('Você não pode solicitar o aluguel da sua própria oferta.');return}
- const period=[listing.start_date&&date(listing.start_date),listing.end_date&&date(listing.end_date)].filter(Boolean).join(' – ');
- const confirmation='Solicitar aluguel de '+(listing.title||listing.resort_name||'esta semana')+'?\\n\\nPeríodo: '+(period||'conforme anúncio')+'\\nValor anunciado: '+money(listing.price)+'\\n\\nO pedido será enviado ao anfitrião. Nenhum pagamento será cobrado nesta etapa.';
- if(!confirm(confirmation))return;
+ if(!listing||listing.listing_type!=='rental'){toast(label('Esta oferta não está mais disponível.','This offer is no longer available.','Esta oferta ya no está disponible.'));return}
+ if(listing.owner_id===user.id){toast(label('Você não pode solicitar o aluguel da sua própria oferta.','You cannot rent your own listing.','No puedes alquilar tu propia oferta.'));return}
+ const quote={listing_id:id,renter_id:user.id,price:listing.price,currency:listing.currency,start_date:listing.start_date,end_date:listing.end_date};
+ const changed=label('A oferta mudou. Confira o preço e as datas antes de confirmar de novo.','This offer changed. Check the price and dates before confirming again.','La oferta cambió. Revisa el precio y las fechas antes de volver a confirmar.');
+ const reload=label('Atualize a página para conferir as condições do aluguel.','Refresh the page to check the rental terms.','Actualiza la página para consultar las condiciones del alquiler.');
+ const pending=label('Confira Minhas viagens antes de tentar de novo. Não foi possível confirmar o resultado.','Check My trips before retrying. We could not confirm the outcome.','Revisa Mis viajes antes de volver a intentarlo. No pudimos confirmar el resultado.');
+ const validDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d);
+ if(quote.currency!=='BRL'||!/^\d{1,12}(?:\.\d{1,2})?$/.test(String(quote.price))||
+    !validDay(quote.start_date)||!validDay(quote.end_date)||quote.start_date>=quote.end_date){toast(reload);return}
+ const format=new Intl.DateTimeFormat(({pt:'pt-BR',en:'en-US',es:'es-ES'})[lang],{dateStyle:'medium',timeZone:'UTC'});
+ const period=[quote.start_date,quote.end_date].map(d=>format.format(new Date(d))).join(' – ');
+ const title=listing.title||listing.resort_name||label('esta semana','this week','esta semana');
+ const confirmation=label('Solicitar aluguel de ','Request a rental for ','¿Solicitar el alquiler de ')+title+'?\n\n'+period+'\n'+money(quote.price)+'\n\n'+
+  label('O pedido será enviado ao anfitrião. Nenhum pagamento será cobrado nesta etapa.','This request goes to the host. You will not be charged at this step.','Se enviará la solicitud al anfitrión. No se cobrará en este paso.');
+ if(!confirm(confirmation)||user?.id!==quote.renter_id)return;
+ let result;
  try{
-  await callApi('rent_listing',{listing_id:id});
-  await track('rent_booking',listing.city,listing.resort_id,{listing_id:id,owner_id:listing.owner_id});
-  toast('Solicitação enviada! Acompanhe a resposta em Minhas viagens.');
-  await go('trips');
- }catch(e){err(e)}
+  result=await callApi('rent_listing_quoted',quote);
+ }catch(e){
+  if(user?.id!==quote.renter_id)return;
+  if(['rental_quote_changed','listing_changed_retry'].includes(e.message)){
+   const originPage=page;
+   try{
+    const updated=await sb.rpc('marketplace_listings');
+    if(updated.error||!Array.isArray(updated.data))throw new Error('market_unavailable');
+    if(user?.id!==quote.renter_id||originPage!==page)return;
+    market=updated.data.filter(l=>l.owner_id!==user.id);
+    if(page==='details'&&selectedListing===id||page==='explore'||page==='home'){
+     await go(page==='details'&&!market.some(x=>x.listing_id===id)?'explore':page);
+    }
+    if(user?.id===quote.renter_id)toast(changed);
+   }catch{if(user?.id===quote.renter_id)toast(reload)}
+   return;
+  }
+  if(['unknown_operation','invalid_rental_quote','booking_unavailable'].includes(e.message)){
+   toast(label('A confirmação do aluguel está indisponível. Consulte Minhas viagens antes de tentar novamente.','Rental confirmation is unavailable. Check My trips before retrying.','La confirmación del alquiler no está disponible. Revisa Mis viajes antes de volver a intentarlo.'));return;
+  }
+  if(e.message==='account_changed'){toast(reload);return}
+  if(e instanceof TypeError){toast(pending);return}
+  err(e);return;
+ }
+ if(user?.id!==quote.renter_id)return;
+ const booked=result?.booking;
+ if(!booked||booked.listing_id!==id||booked.renter_id!==quote.renter_id||booked.status!=='pending'){toast(pending);return}
+ void track('rent_booking',listing.city,listing.resort_id,{listing_id:id,owner_id:listing.owner_id}).catch(()=>{});
+ toast(label('Solicitação enviada! Acompanhe a resposta em Minhas viagens.','Request sent! Check My trips for the reply.','¡Solicitud enviada! Consulta la respuesta en Mis viajes.'));
+ await go('trips');
 })}
 
 async function exchangeModal(id,prefillMessage='',matchRow=null){
