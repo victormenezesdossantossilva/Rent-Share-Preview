@@ -149,6 +149,7 @@ try{
   }
   await restored.exec(migration);
   assert.equal((await restored.query('select erasure_check($1,$1) as value',[a])).rows[0].value,'ready');
+  await runErasureFlow(restored);
   console.log('Restored synthetic database and reapplied migration in a separate instance');
  }finally{await restored.close()}
  console.log('Postgres guard, failed transaction rollback, other account, shared conversation and isolated outbox passed');
@@ -189,3 +190,64 @@ const stale={rpc:async()=>({data:[{bucket_id:'post-media',name:a+'/stale.jpg'}]}
  storage:{from:()=>({remove:async()=>{removed++;return {}}})}};
 assert.equal(await cleanFiles(stale,a),false);assert.equal(removed,1);
 console.log('Retry after storage interruption, active account exclusion, rollback and stale batch checks passed');
+// Exercise the HTTP handler, real migration and two distinct session owners together.
+// Every mutation below is confined to the PGlite instance restored in this test.
+async function runErasureFlow(local){
+ const empty='33333333-3333-4333-8333-333333333333';
+ const origin='https://local.example.invalid',issued=Math.floor(Date.now()/1000);
+ const tokenFor=id=>'qa.'+Buffer.from(JSON.stringify({sub:id,role:'authenticated',session_id:id,
+  exp:issued+600,amr:[{method:'password',timestamp:issued}]})).toString('base64url')+'.fixture';
+ const sessions=new Map([a,b,empty].map(id=>[tokenFor(id),id]));
+ const scalar=async(sql,args=[])=>Object.values((await local.query(sql,args)).rows[0])[0];
+ await local.query('insert into auth.users(id) values($1)',[empty]);
+ await local.query('insert into profiles(id) values($1)',[empty]);
+ await local.query('insert into auth.sessions(id,user_id) values($1,$1),($2,$2)',[empty,b]);
+ let calls=0,unavailable=true;
+ const client={
+  auth:{getUser:async token=>({data:{user:{id:sessions.get(token)}}}),admin:{
+   async signOut(token,scope){
+    assert.equal(scope,'global');
+    await local.query('delete from auth.sessions where user_id=$1',[sessions.get(token)]);
+    sessions.delete(token);return {};
+   },
+   async deleteUser(subject,soft){
+    assert.equal(soft,false);
+    await local.query('delete from auth.users where id=$1',[subject]);return {};
+   }
+  }},
+  async rpc(name,params){
+   if(name==='erasure_check')return {data:await scalar('select erasure_check($1,$2)',[params.subject,params.login_session])};
+   assert.equal(name,'erasure_files');
+   return {data:await scalar('select erasure_files($1)',[params.deleted_subject])};
+  },
+  storage:{from:bucket=>({remove:async names=>{
+   calls++;
+   if(unavailable)return {error:true};
+   for(const name of names)await local.query('delete from storage.objects where bucket_id=$1 and name=$2',[bucket,name]);
+   return {};
+  }})}
+ };
+ const handle=makeHandler(client,origin);
+ const submit=async id=>{
+  const resp=await handle(new Request(origin,{method:'POST',headers:{origin,'content-type':'application/json',
+   authorization:'Bearer '+tokenFor(id)},body:JSON.stringify({confirm:'EXCLUIR'})}));
+  return [resp.status,(await resp.json()).code];
+ };
+ await local.query("insert into rental_bookings(listing_id,renter_id,status) values(null,$1,'confirmed')",[b]);
+ assert.deepEqual(await submit(b),[409,'review']);
+ assert(sessions.has(tokenFor(b)));
+ assert.deepEqual(await submit(empty),[200,'erased']);
+ assert.equal(calls,0);
+ assert.deepEqual(await submit(a),[202,'files_pending']);
+ assert.deepEqual(await submit(a),[401,'reauth']);
+ assert.equal(await scalar('select subject from app_private.erasure_outbox'),a);
+ unavailable=false;
+ assert.equal(await cleanFiles(client,a),true);
+ assert.equal(calls,2);
+ assert.equal(await scalar('select count(*)::int from app_private.erasure_outbox'),0);
+ for(const [table,col] of [['auth.users','id'],['profiles','id'],['auth.sessions','user_id'],['storage.objects','owner_id'],['rental_bookings','renter_id'],['notifications','actor_id']]){
+  assert.deepEqual((await local.query('select '+col+' as id from '+table)).rows,[{id:b}]);
+ }
+ assert.deepEqual(await submit(b),[409,'review']);
+ console.log('HTTP handler + restored fixture: owner with and without files, interrupted cleanup and protected booking passed');
+}

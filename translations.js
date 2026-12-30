@@ -925,6 +925,20 @@ for(const [pt,en,es] of [
  ['Vamos verificar ao salvar.','We’ll check when you save.','Lo comprobaremos al guardar.']
 ]){translations.en[pt]=en;translations.es[pt]=es}
 for(const [pt,en,es] of [
+ ['Cozinha','Kitchen','Cocina'],['Piscina','Pool','Piscina'],['Ar-condicionado','Air conditioning','Aire acondicionado'],
+ ['Hospedagem','Accommodation','Alojamiento'],['Espaço','Space','Espacio'],['Título','Title','Título'],
+ ['Entrada','Check-in','Llegada'],['Saída','Check-out','Salida'],['Entre para anunciar.','Log in to list your stay.','Inicia sesión para publicar.'],
+ ['Não foi possível carregar as categorias. Tente novamente.','Could not load categories. Try again.','No se pudieron cargar las categorías. Vuelve a intentarlo.'],
+ ['Confira sua conta e a autorização.','Check your account and permission to publish.','Comprueba tu cuenta y la autorización para publicar.'],
+ ['Confira o título, a cidade e o país.','Check the title, city and country.','Comprueba el título, la ciudad y el país.'],
+ ['O período é menor que o mínimo de noites.','The stay is shorter than the minimum number of nights.','La estancia es más corta que el mínimo de noches.'],
+ ['Use JPG, PNG ou WEBP de até 8 MB.','Use a JPG, PNG or WebP file up to 8 MB.','Usa un archivo JPG, PNG o WebP de hasta 8 MB.'],
+ ['Não foi possível enviar a foto.','Could not upload the photo.','No se pudo subir la foto.'],
+ ['Confirme sua identidade em Configurações.','Confirm your identity in Settings.','Confirma tu identidad en Configuración.'],
+ ['Não foi possível confirmar a publicação. Confira seus anúncios antes de repetir.','We could not confirm publication. Check your listings before trying again.','No se pudo confirmar la publicación. Revisa tus anuncios antes de repetir.'],
+ ['Confira os dados e tente novamente.','Check the details and try again.','Revisa los datos e inténtalo de nuevo.'],
+ ['Não foi possível listar suas hospedagens.','Could not load your stays.','No se pudieron cargar tus alojamientos.'],
+ ['Não foi possível alterar o anúncio.','Could not update this listing.','No se pudo actualizar el anuncio.'],
  ['Anunciar hospedagem','List a stay','Anunciar alojamiento'],['Espaço inteiro','Entire place','Alojamiento entero'],
  ['Quarto privativo','Private room','Habitación privada'],['Quarto compartilhado','Shared room','Habitación compartida'],
  ['Suíte','Suite','Suite'],['Dormitório','Dormitory','Dormitorio'],['Aluguel e troca','Rent or exchange','Alquiler e intercambio'],

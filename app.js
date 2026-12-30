@@ -81,6 +81,11 @@ async function translateSwapStay(lang,save=true,root=document.body){
   translateNode(node);
  }
  root.querySelectorAll('[placeholder],[aria-label],[title],[alt],option,input[type="button"],input[type="submit"],input[type="reset"]').forEach(el=>{
+  if(el.matches('option[data-stay-pt]')){
+   const label=el.getAttribute('data-stay-'+appLanguage)||el.dataset.stayPt;
+   if(el.textContent!==label)el.textContent=label;
+   return;
+  }
   if(el.closest('[data-no-translate]'))return;
   for(const attr of ['placeholder','aria-label','title','alt']){
    if(el.hasAttribute(attr)){const raw=el.getAttribute(attr),next=translateValue(raw);if(next!==raw)el.setAttribute(attr,next)}

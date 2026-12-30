@@ -7,7 +7,7 @@ export async function getTypes(db){
  return categories;
 }
 export function typeOptions(rows,lang,esc){
- return rows.map(row=>'<option data-no-translate value="'+esc(row.code)+'">'+esc(row[lang]||row.pt)+'</option>').join('');
+ return rows.map(row=>'<option data-no-translate data-stay-pt="'+esc(row.pt)+'" data-stay-es="'+esc(row.es||row.pt)+'" data-stay-en="'+esc(row.en||row.pt)+'" value="'+esc(row.code)+'">'+esc(row[lang]||row.pt)+'</option>').join('');
 }
 const modeNames={rental:'Aluguel',exchange:'Troca',both:'Aluguel e troca'};
 const spaceNames={entire:'Espaço inteiro',private:'Quarto privativo',shared:'Quarto compartilhado',suite:'Suíte',dorm:'Dormitório'};
@@ -50,7 +50,7 @@ export function bindFilters(root,rows,values,lang,esc,apply){
  const form=root.nextElementSibling.querySelector('form');
  for(const [k,v] of Object.entries(values))if(form.elements[k])form.elements[k].value=v;
  form.querySelector('[type=button]').onclick=()=>apply({});
- form.onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(form));if(f.start&&f.end&&f.end<=f.start){form.elements.end.setCustomValidity('A saída deve ser posterior à entrada.');form.reportValidity();return}apply(f)};
+ form.onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(form));if(f.start&&f.end&&f.end<=f.start){form.elements.end.setCustomValidity(({pt:'A saída deve ser posterior à entrada.',en:'Check-out must be after check-in.',es:'La salida debe ser posterior a la entrada.'})[appLanguage]);form.reportValidity();return}apply(f)};
  form.oninput=()=>form.elements.end.setCustomValidity('');
 }
 export async function hostEditor(rows,original=null){
@@ -97,7 +97,8 @@ export async function hostEditor(rows,original=null){
    let photos=original?.photo_urls||[];
    if(photo?.size){
     if(photo.size>8388608||!['image/png','image/jpeg','image/webp'].includes(photo.type))throw Error('Use JPG, PNG ou WEBP de até 8 MB.');
-    const bitmap=await createImageBitmap(photo);bitmap.close();
+    try{const bitmap=await createImageBitmap(photo);bitmap.close()}
+    catch{throw Error('Use JPG, PNG ou WEBP de até 8 MB.')}
     path=owner+'/host-properties/'+crypto.randomUUID()+'.'+photo.type.split('/')[1];
     const bucket=sb.storage.from('listing-images'),up=await bucket.upload(path,photo,{upsert:false});
     if(up.error)throw Error('Não foi possível enviar a foto.');

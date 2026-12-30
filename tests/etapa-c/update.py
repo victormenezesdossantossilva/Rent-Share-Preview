@@ -19,6 +19,13 @@ with sync_playwright() as p:
  ctx=b.new_context()
  t=ctx.new_page()
  base='http://127.0.0.1:'+str(server.server_port)
+ cdp=ctx.new_cdp_session(t)
+ regs={}
+ def registrations(event):
+  for item in event['registrations']:
+   if item['scopeURL']==base+'/' and not item['isDeleted']:regs['local']=item['registrationId']
+ cdp.on('ServiceWorker.workerRegistrationUpdated',registrations)
+ cdp.send('ServiceWorker.enable')
  t.goto(base)
  t.evaluate("""async()=>{await caches.open('other');await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});await navigator.serviceWorker.ready}""")
  t.wait_for_function("navigator.serviceWorker.controller!==null")
@@ -33,6 +40,19 @@ with sync_playwright() as p:
  for route in ['/personal.js','/personal.css','/private.js?access_token=synthetic','/luma-crm.js','/admin-crm/settings.js','/app.js?name=qa']:
   assert t.evaluate("async r=>{await fetch(r);return !(await caches.match(r))}",route)
  assert t.evaluate("async()=>{await fetch('/secret.js',{headers:{Authorization:'Bearer simulation'}});return !(await caches.match('/secret.js'))}")
+ # Browser-internal event only. No subscription, device or delivery endpoint.
+ t.evaluate("()=>{navigator.serviceWorker.onmessage=e=>window.qaPush=e.data}")
+ # Substitute only the operating system notification surface in the local worker.
+ worker=next(w for w in ctx.service_workers if w.evaluate("self.registration.active?.state==='activated'"))
+ worker.evaluate('''()=>{self.registration.showNotification=async(title,options)=>{
+  for(const client of await self.clients.matchAll({type:'window'}))
+   client.postMessage([title,options.body,options.tag,options.data.notificationId]);
+ }}''')
+ cdp.send('ServiceWorker.deliverPushMessage',{'origin':base,'registrationId':regs['local'],
+  'data':'{"title":"SwapStay QA","body":"Reserva fictícia","notificationId":"local-qa","url":"/"}'})
+ t.wait_for_function("Array.isArray(window.qaPush)",timeout=6500)
+ assert t.evaluate('window.qaPush')==['SwapStay QA','Reserva fictícia','swapstay-local-qa','local-qa']
+ print('Local Chromium SW received the synthetic push after upgrade')
  ctx.set_offline(True)
  t.goto(base+'/fallback')
  assert t.title()=='test'

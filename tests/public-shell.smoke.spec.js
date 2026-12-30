@@ -3,7 +3,19 @@ import { test, expect } from '@playwright/test';
 
 const baseURL = process.env.SWAPSTAY_BASE_URL || 'https://rent-share-preview2.pages.dev';
 
+const offlineQA = process.env.SWAPSTAY_OFFLINE_QA === '1';
+if (offlineQA && !['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname)) {
+  throw new Error('Offline QA requires a loopback SWAPSTAY_BASE_URL');
+}
+if (offlineQA) test.use({ serviceWorkers: 'block' });
+
 async function allowLocalSupabaseCors(page) {
+  if (offlineQA) {
+    // Later, more specific routes fulfill the simulated services first.
+    await page.route('**/*', route => new URL(route.request().url()).origin === new URL(baseURL).origin
+      ? route.continue() : route.abort('blockedbyclient'));
+    await page.routeWebSocket('**/*', socket => socket.close());
+  }
   const origin = new URL(baseURL).origin;
   const clubIds = [
     '11111111-1111-4111-8111-111111111111',
@@ -444,6 +456,7 @@ test('capture mobile homepage CSS rule usage for safe stylesheet splitting', asy
 
 
 test('probe resized Tripadvisor image variants without changing production content', async ({ page }) => {
+  test.skip(offlineQA, 'External image diagnostic');
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
   const base = 'https://dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/dom-pedro-laguna.jpg';
@@ -600,6 +613,7 @@ test('optimized resort thumbnails retain a working original-image fallback', asy
   expect(tripAdvisor.attrs).toContain('output=webp');
   expect(tripAdvisor.attrs).toContain('220w');
   expect(tripAdvisor.attrs).toContain('360w');
+  if (offlineQA) return;
   try {
     const probe = await page.request.get('https://wsrv.nl/?url=dynamic-media-cdn.tripadvisor.com%2Fmedia%2Fphoto-o%2F23%2F38%2F8a%2Fbe%2Fdom-pedro-laguna.jpg&w=360&h=260&fit=cover&output=webp&q=45', { timeout: 15000 });
     const body = await probe.body();
@@ -1133,7 +1147,7 @@ test('host can prepare a one-night apartment for both modes and keep week-only f
   window.user={id:'aa'};window.profile={id:'aa',account_roles:['host']};
   window.sb.rpc=async()=>({data:[]});
   window.sb.from=t=>{
-   const data=t==='stay_categories'?[{code:'apartment',pt:'Apartamento',minimum_nights:1},{code:'multiproperty',pt:'Multipropriedade',minimum_nights:7}]:[];
+   const data=t==='stay_categories'?[{code:'apartment',pt:'Apartamento',en:'Apartment',es:'Departamento',minimum_nights:1},{code:'multiproperty',pt:'Multipropriedade',minimum_nights:7}]:[];
    const q=new Proxy({},{get(o,k){if(k==='then')return done=>done({data,error:null});return (...args)=>{if(k==='insert')window.newStay=args[0];if(k==='single')return {data:{id:'save1'}};return q}}});return q;
   };
   window.sb.storage.from=()=>({upload:async()=>({error:null}),getPublicUrl:()=>({data:{publicUrl:'https://example.invalid/room.png'}})});
@@ -1141,6 +1155,11 @@ test('host can prepare a one-night apartment for both modes and keep week-only f
  });
  await page.locator('#community-stays button').filter({hasText:'Anunciar hospedagem'}).click();
  const form=page.locator('#stay-editor');
+ for(const [code,label] of [['en','Apartment'],['es','Departamento'],['pt','Apartamento']]){
+  await page.evaluate(code=>translateSwapStay(code,false,document.getElementById('stay-editor')),code);
+  await expect(form.locator('[name=property_type] option:checked')).toHaveText(label);
+  await expect(form.locator('[name=property_type]')).toHaveValue('apartment');
+ }
  await form.locator('[name=title]').fill('Casa da Serra');
  await form.locator('[name=city]').fill('Gramado');await form.locator('[name=country]').fill('Brasil');
  await form.locator('[name=offer_mode]').selectOption('both');
