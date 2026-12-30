@@ -1204,9 +1204,10 @@ test('account erasure requires typed confirmation and matching fresh credentials
   }});
  });
  const requests=[];
+ let review=false;
  await page.route('**/functions/v1/erase-account',async r=>{
   if(r.request().method()==='POST')requests.push(r.request().postDataJSON());
-  await r.fulfill({status:r.request().method()==='POST'?409:200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,apikey'},json:{code:'groups'}});
+  await r.fulfill({status:r.request().method()==='POST'?(review?202:409):200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,apikey'},json:{code:review?'files_review':'groups'}});
  });
  await page.locator('#eraseAccount').click();
  const form=page.locator('#eraseForm'),submit=form.locator('[type=submit]');
@@ -1218,6 +1219,18 @@ test('account erasure requires typed confirmation and matching fresh credentials
  await expect(form.locator('[role=alert]')).toContainText('grupos');
  expect(requests).toEqual([{confirm:'EXCLUIR'}]);
  await expect(form.locator('[type=password]')).toHaveValue('');
+ await expect(submit).toBeDisabled();
+ review=true;
+ await page.setViewportSize({width:360,height:640});
+ await form.locator('[type=password]').fill('test-a');
+ await submit.click();
+ await expect(form.locator('[role=alert]')).toContainText('Sua conta e suas fotos continuam disponíveis');
+ await expect(form.locator('[role=alert]')).toBeInViewport();
+ await expect(submit).toBeDisabled();
+ await expect(form.locator('#eraseWord')).toHaveValue('');
+ await expect(form.locator('[type=password]')).toHaveValue('');
+ expect(await page.evaluate(()=>[window.user?.id,sessionStorage.getItem('ss-erased')])).toEqual(['a',null]);
+ expect(requests).toHaveLength(2);
  await form.locator('[data-close]').click();await expect(form).toHaveCount(0);
 });
 

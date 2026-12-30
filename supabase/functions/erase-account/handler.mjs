@@ -50,8 +50,9 @@ export function makeHandler(admin,allowedOrigin){
    if(claims.sub!==id||claims.role!=='authenticated'||!uuid.test(claims.session_id)||!(claims.exp>now)||
      !claims.amr?.some(m=>m.method==='password'&&Number.isInteger(m.timestamp)&&m.timestamp<=now&&now-m.timestamp<=120))
      return send(401,'reauth');
-   const check=await admin.rpc('erasure_check',{subject:id,login_session:claims.session_id});
+   const check=await admin.rpc('erasure_prepare',{subject:id,login_session:claims.session_id});
    if(check.error)return send(503,'unavailable');
+   if(check.data==='files_review')return send(202,'files_review');
    if(check.data!=='ready')return send(409,['groups','reauth'].includes(check.data)?check.data:'review');
    if((await admin.auth.admin.signOut(token,'global')).error)return send(503,'unavailable');
    if((await admin.auth.admin.deleteUser(id,false)).error)return send(409,'review');

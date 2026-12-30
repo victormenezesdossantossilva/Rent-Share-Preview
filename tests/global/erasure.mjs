@@ -32,39 +32,10 @@ async function installReferences(){
  )).rows[0].n);
 }
 try{
- await db.exec(`create schema app_private;create schema auth;create schema storage;
- create role service_role;create role authenticated;create role anon;
- create function auth.uid() returns uuid language sql stable as $$select '${a}'::uuid$$;
- grant usage on schema storage,auth to authenticated;
- create table auth.users(id uuid primary key,email_confirmed_at timestamptz default now(),banned_until timestamptz);
- create table auth.sessions(id uuid,user_id uuid,created_at timestamptz default now(),not_after timestamptz);
- create table auth.mfa_factors(user_id uuid,status text);
- create table profiles(id uuid primary key references auth.users(id) on delete cascade);
- create table conversations(created_by uuid not null references profiles(id));
- create table luma_analytics_events(user_id uuid references auth.users(id) on delete set null);
- create table notifications(actor_id uuid references profiles(id) on delete set null);
- create table swapstay_custom_groups(creator_id uuid);create table luma_crm_admins(user_id uuid);
- create table luma_improvement_proposals(reviewed_by uuid);create table luma_admin_directives(updated_by uuid);
- create table luma_support_cases(user_id uuid,resolved_at timestamptz);
- create table app_private.social_booking_credit_ledger(user_id uuid);
- create table app_private.social_booking_credit_clicks(user_id uuid, listing_id uuid);
- create table app_private.social_booking_credit_conversions(user_id uuid, listing_id uuid);
- create table listings(id uuid,owner_id uuid);
- create table rental_bookings(listing_id uuid,renter_id uuid,status text);
- create table exchange_requests(listing_id uuid,requester_id uuid,status text,offered_week_id uuid);
- create table weeks(id uuid,ownership_id uuid); create table ownerships(id uuid,owner_id uuid);
- create table posts(id uuid,author_id uuid);create table post_reports(post_id uuid,reporter_id uuid,status text);
- create table storage.objects(bucket_id text,name text,owner_id text,owner uuid);
- grant select(id) on profiles to authenticated;
- grant insert on storage.objects to authenticated;
- alter table storage.objects enable row level security;
- create policy fixture_owner on storage.objects for insert to authenticated with check(split_part(name,'/',1)=auth.uid()::text);
- insert into auth.users(id) values('${a}'),('${b}'); insert into profiles values('${a}'),('${b}');
- insert into auth.sessions(id,user_id) values('${a}','${a}');insert into conversations values('${a}');
- insert into luma_analytics_events values('${a}'),('${b}');insert into notifications values('${a}'),('${b}');
- insert into storage.objects values('post-media','${a}/a.jpg','${a}',null),('post-media','${b}/b.jpg','${b}',null);`);
+ await db.exec(readFileSync('tests/fixtures/accounts.sql','utf8'));
  await installReferences();
- const migration=readFileSync('supabase/migrations/20261230041206_account_erasure_guard.sql','utf8');
+ const migration=readFileSync('supabase/migrations/20261230041206_account_erasure_guard.sql','utf8')+
+  readFileSync('supabase/migrations/20261230234200_account_file_review.sql','utf8');
  const snapshot=await db.dumpDataDir('none');
  await db.exec(migration);
  const q=async sql=>Object.values((await db.query(sql)).rows[0])[0];
@@ -160,7 +131,7 @@ let calls=[],gate='ready',file=null,revoked=false,refused=false;
 const admin={auth:{getUser:async()=>({data:{user:{id:a}}}),admin:{
  signOut:async()=>{calls.push('signOut');return {error:revoked}},
  deleteUser:async(id,soft)=>{calls.push([id,soft]);return {error:refused}}}},
- rpc:async(proc,args)=>{if(proc==='erasure_check'){assert.equal(args.subject,a);return {data:gate}}return {data:file?[file]:[]}},
+ rpc:async(proc,args)=>{if(proc==='erasure_prepare'){assert.equal(args.subject,a);return {data:gate}}return {data:file?[file]:[]}},
  storage:{from:id=>({remove:async paths=>{calls.push([id,paths]);file=null;return {}}})}};
 const run=makeHandler(admin,origin);
 const request=async({from=origin,body={confirm:'EXCLUIR'},claims={}}={})=>{
@@ -173,6 +144,7 @@ assert.equal((await request({body:{confirm:'EXCLUIR',id:b}})).status,400);
 for(const claims of [{sub:b},{exp:now-1},{amr:[]},{amr:[{method:'password',timestamp:now-170}]}])
  assert.equal((await request({claims})).status,401);
 gate='groups';assert.equal((await request()).status,409);assert.deepEqual(calls,[]);
+gate='files_review';assert.equal((await request()).status,202);assert.deepEqual(calls,[]);
 gate='ready';revoked=true;assert.equal((await request()).status,503);assert.deepEqual(calls,['signOut']);
 revoked=false;calls=[];refused=true;file={bucket_id:'post-media',name:a+'/test.jpg'};
 assert.equal((await request()).status,409);
@@ -216,7 +188,7 @@ async function runErasureFlow(local){
    }
   }},
   async rpc(name,params){
-   if(name==='erasure_check')return {data:await scalar('select erasure_check($1,$2)',[params.subject,params.login_session])};
+   if(name==='erasure_prepare')return {data:await scalar('select erasure_prepare($1,$2)',[params.subject,params.login_session])};
    assert.equal(name,'erasure_files');
    return {data:await scalar('select erasure_files($1)',[params.deleted_subject])};
   },
@@ -238,7 +210,19 @@ async function runErasureFlow(local){
  assert(sessions.has(tokenFor(b)));
  assert.deepEqual(await submit(empty),[200,'erased']);
  assert.equal(calls,0);
- assert.deepEqual(await submit(a),[202,'files_pending']);
+ for(let i=0;i<2;i++)assert.deepEqual(await submit(a),[202,'files_review']);
+ assert.equal(calls,0);
+ assert(sessions.has(tokenFor(a)));
+ assert.deepEqual((await local.query('select subject from app_private.erasure_file_reviews')).rows,[{subject:a}]);
+ assert.equal(await scalar('select count(*)::int from app_private.erasure_outbox'),0);
+ assert.equal(await scalar('select count(*)::int from storage.objects'),2);
+ assert.equal(await scalar('select count(*)::int from auth.users'),2);
+ // Independently simulate a legacy outbox job in this fixture without an owner FK.
+ // A review itself never causes file or account deletion.
+ await client.auth.admin.signOut(tokenFor(a),'global');
+ await client.auth.admin.deleteUser(a,false);
+ assert.equal(await scalar('select count(*)::int from app_private.erasure_file_reviews'),0);
+ assert.equal(await cleanFiles(client,a),false);
  assert.deepEqual(await submit(a),[401,'reauth']);
  assert.equal(await scalar('select subject from app_private.erasure_outbox'),a);
  unavailable=false;

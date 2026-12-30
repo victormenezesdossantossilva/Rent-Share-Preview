@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261230-global-v5');
+const staysModule=()=>import('./stays.js?v=20261230-global-v6');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -2427,7 +2427,7 @@ if(page==='settings'&&authenticatedUser?.id){
  const remove=document.createElement('button');
  remove.id='eraseAccount';remove.type='button';remove.className='btn light';
  remove.textContent=({pt:'Excluir conta',en:'Delete account',es:'Eliminar cuenta'})[appLanguage]||'Excluir conta';
- remove.onclick=()=>import('./account-erasure.js?v=2').then(m=>m.showErasure(authenticatedUser.id,appLanguage)).catch(()=>toast('SwapStay • '+({pt:'Tente novamente',en:'Try again',es:'Vuelve a intentarlo'})[appLanguage]));
+ remove.onclick=()=>import('./account-erasure.js?v=3').then(m=>m.showErasure(authenticatedUser.id,appLanguage)).catch(()=>toast('SwapStay • '+({pt:'Tente novamente',en:'Try again',es:'Vuelve a intentarlo'})[appLanguage]));
  $('main').append(remove);
 }
 $('trustStart')?.addEventListener('click',()=>{
