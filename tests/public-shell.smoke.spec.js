@@ -1480,3 +1480,73 @@ test('new property photos stay on matching catalog rows and every local credit o
  });
  expect(missing).toEqual([]);
 });
+
+test('recovery button requests an email once and keeps its cooldown on reopening',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.locator('[data-authopen]:visible').first().click();
+ await page.evaluate(()=>{
+  window.recoveryAttempts=0;
+  window.sb.auth.resetPasswordForEmail=async()=>{
+   window.recoveryAttempts++;return {error:{status:429,message:'Please wait 30 seconds'}};
+  };
+ });
+ const button=page.locator('#forgot');
+ await button.click();
+ await expect(page.locator('#authmsg')).toContainText(/e-mail/i,{timeout:2200});
+ await page.locator('#authemail').fill('user@example.invalid');
+ await button.evaluate(b=>{b.click();b.click()});
+ await expect.poll(()=>page.evaluate(()=>window.recoveryAttempts),{timeout:2400}).toBe(1);
+ await expect(button).toBeDisabled();
+ await expect(page.locator('#authmsg')).toContainText('30');
+ await page.evaluate(()=>window.openAuth());
+ await expect(button).toBeDisabled();
+ await expect(page.locator('#sendotp')).toBeDisabled();
+});
+
+test('recovery retries a failed request and displays a neutral success message',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.locator('[data-authopen]:visible').first().click();
+ await page.evaluate(()=>{
+  window.sent=[];
+  window.sb.auth.resetPasswordForEmail=async(email,config)=>{
+   window.sent.push([email,config.redirectTo]);
+   if(window.sent.length===1)throw new Error('network');
+   return {error:null};
+  };
+ });
+ const button=page.locator('#forgot');
+ await page.locator('#authemail').fill('USER@EXAMPLE.INVALID');
+ await button.click();
+ await expect(page.locator('#authmsg')).toContainText('conexão');
+ await expect(button).toBeEnabled();
+ await button.click();
+ await expect(page.locator('#authmsg')).toContainText('Se houver uma conta');
+ await expect(button).toBeDisabled();
+ const sent=await page.evaluate(()=>window.sent);
+ expect(sent).toHaveLength(2);
+ expect(sent[1][0]).toBe('user@example.invalid');
+ // Keep the configured Auth return address even from a temporary preview.
+ expect(sent[1][1]).toBe('https://rent-share-preview2.pages.dev/');
+ await expect(page.locator('#authmsg')).toHaveClass(/success/);
+});
+
+test('avatar preview requires a decoded photo and never uploads on selection',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'a'};window.profile={id:'a',username:'lucia',full_name:'Lucia'};
+  const b=document.createElement('button');b.dataset.editprofile='';document.body.append(b);b.click();
+ });
+ const file=page.locator('#profileAvatarFile'),status=page.locator('#profilePhotoStatus');
+ const writes=[];
+ page.on('request',r=>{if(r.url().includes('/storage/v1/')&&r.method()==='POST')writes.push(r.url())});
+ for(const bytes of [Buffer.from('invalid'),Buffer.from([137,80,78,71,13,10,26,10])]){
+  await file.setInputFiles({name:'foto.png',mimeType:'image/png',buffer:bytes});
+  await expect(file).toHaveValue('');
+  await expect(status).toContainText('válida');
+ }
+ await file.setInputFiles('apple-touch-icon.png');
+ await expect(status).toContainText('Prévia pronta');
+ await expect(page.locator('#profileEditPreview')).toHaveAttribute('src',/^blob:/);
+ expect(writes).toHaveLength(0);
+});

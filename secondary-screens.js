@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261230-global-v4');
+const staysModule=()=>import('./stays.js?v=20261230-global-v5');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);

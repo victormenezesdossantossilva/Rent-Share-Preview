@@ -276,10 +276,10 @@ async function callApi(op,body){
  if(!response.ok)throw new Error(data.error||'Não foi possível concluir a operação.');
  return data;
 }
-function authMsg(s){const el=$('authmsg');el.textContent=s||'';const success=/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
+function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=flows3').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261230-global-v5').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 async function savePassword(){const module=await ensureAuthScreens();return module.savePassword()}
 async function forgot(){const module=await ensureAuthScreens();return module.forgot()}
@@ -999,6 +999,21 @@ async function initNotificationRealtime(){
 
 
 
+async function verifyAvatar(file){
+ const invalid=()=>new Error('Escolha uma foto JPG, PNG ou WEBP válida de até 8 MB.');
+ if(!file.size||file.size>8*1024*1024)throw invalid();
+ const head=new Uint8Array(await file.slice(0,12).arrayBuffer());
+ const at=(i,...bytes)=>bytes.every((value,k)=>head[i+k]===value);
+ const mime=at(0,255,216,255)?'image/jpeg':
+  at(0,137,80,78,71,13,10,26,10)?'image/png':
+  at(0,82,73,70,70)&&at(8,87,69,66,80)?'image/webp':'';
+ if(!mime||mime!==file.type)throw invalid();
+ const temp=URL.createObjectURL(file),img=new Image();
+ try{
+  img.src=temp;await img.decode();
+  if(!img.naturalWidth||!img.naturalHeight)throw invalid();
+ }catch{throw invalid()}finally{URL.revokeObjectURL(temp)}
+}
 async function editProfile(){await ensureSecondaryStyles();
  if(!user?.id||profile?.id!==user.id)return;
  const ownerId=user.id;
@@ -1067,27 +1082,49 @@ async function editProfile(){await ensureSecondaryStyles();
  };
  wireLocationFields(form);
  const setPreview=(url,keepObjectUrl=false)=>{if(!keepObjectUrl&&previewObjectUrl){URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=null}if(url){preview.src=url;preview.hidden=false;initial.hidden=true;preview.onerror=()=>{preview.hidden=true;initial.hidden=false}}else{preview.removeAttribute('src');preview.hidden=true;initial.hidden=false}};
- fileInput.addEventListener('change',()=>{const file=fileInput.files&&fileInput.files[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024){toast('Escolha uma imagem JPG, PNG ou WEBP de até 8 MB.');fileInput.value='';setPhotoStatus('Arquivo inválido. Escolha JPG, PNG ou WEBP de até 8 MB.','error');return}if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=URL.createObjectURL(file);urlInput.value='';setPreview(previewObjectUrl,true);form.elements.remove_avatar.checked=false;setPhotoStatus('Prévia pronta. A foto ainda não foi enviada — clique em Salvar alterações.','selected')});
+ let checkingPhoto=null;
+ const checkPhoto=file=>{
+  if(checkingPhoto?.file!==file)checkingPhoto={file,task:verifyAvatar(file)};
+  return checkingPhoto.task;
+ };
+ fileInput.addEventListener('change',async()=>{
+  const file=fileInput.files?.[0];if(!file)return;
+  setPhotoStatus('Verificando foto…','selected');
+  const current=()=>form.isConnected&&user?.id===ownerId&&fileInput.files?.[0]===file;
+  try{await checkPhoto(file)}catch(error){
+   if(!current())return;
+   fileInput.value='';checkingPhoto=null;
+   setPreview(urlInput.value.trim()||currentAvatar);
+   setPhotoStatus(error.message,'error');return;
+  }
+  if(!current())return;
+  if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);
+  previewObjectUrl=URL.createObjectURL(file);urlInput.value='';
+  setPreview(previewObjectUrl,true);form.elements.remove_avatar.checked=false;
+  setPhotoStatus('Prévia pronta. Toque em Salvar alterações para publicar a foto.','selected');
+ });
  urlInput.addEventListener('input',()=>{if(urlInput.value.trim()){if(!/^https:\/\//i.test(urlInput.value.trim()))return;form.elements.remove_avatar.checked=false;fileInput.value='';setPreview(urlInput.value.trim());setPhotoStatus('URL informada. A imagem será validada ao salvar.','selected')}else setPhotoStatus(currentAvatar?'Foto atual carregada.':'Nenhuma foto selecionada.')});
  form.elements.remove_avatar.addEventListener('change',()=>{if(form.elements.remove_avatar.checked){fileInput.value='';urlInput.value='';setPreview('');setPhotoStatus('A foto será removida ao salvar.','selected')}else{setPreview(currentAvatar);setPhotoStatus(currentAvatar?'Foto atual carregada.':'Nenhuma foto selecionada.')}});
  bio.addEventListener('input',()=>{count.textContent=bio.value.length+'/500'});
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(form.dataset.saving==='true')return;form.dataset.saving='true';saveButton.disabled=true;saveButton.textContent='Salvando…';
   errorLine.hidden=true;
-  const data=new FormData(form),file=data.get('avatar_file'),username=String(data.get('username')||'').trim().replace(/^@/,'').replace(/\s+/g,'').toLowerCase();
+  const data=new FormData(form),username=String(data.get('username')||'').trim().replace(/^@/,'').replace(/\s+/g,'').toLowerCase();
   if(!/^[a-zA-Z0-9._]{3,30}$/.test(username)){toast('Use de 3 a 30 caracteres no nome de usuário: letras, números, ponto ou underline.');form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações';return}
   let avatarUrl=form.elements.remove_avatar.checked?null:(String(data.get('avatar_url')||'').trim()||currentAvatar||null),uploadedPath=null;
   if(avatarUrl&&!/^https:\/\//i.test(avatarUrl)){toast('A URL da foto precisa começar com https://.');form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações';return}
   try{
    if(!form.isConnected||ownerId!==user?.id)throw new Error('Sua sessão mudou. Entre novamente.');
    if(!String(data.get('full_name')||'').trim())throw new Error('Informe seu nome.');
-   if(file&&file.size){
-    if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Use uma foto JPG, PNG ou WEBP.');
-    if(file.size>8*1024*1024)throw new Error('A foto de perfil precisa ter até 8 MB.');
-    uploadedPath=user.id+'/avatars/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');
+   if(fileInput.files?.length){
+    const chosen=fileInput.files[0];
+    await checkPhoto(chosen);
+    if(!form.isConnected||ownerId!==user?.id||fileInput.files?.[0]!==chosen)throw new Error('A seleção mudou. Confira sua foto e salve novamente.');
+    uploadedPath=user.id+'/avatars/'+crypto.randomUUID()+'-'+chosen.name.replace(/[^a-zA-Z0-9._-]+/g,'_');
     setPhotoStatus('Enviando sua foto… não feche esta janela.','uploading');
-    const upload=await uploadFileWithProgress('listing-images',uploadedPath,file);
+    const upload=await uploadFileWithProgress('listing-images',uploadedPath,chosen);
     if(upload.error)throw new Error('Não foi possível enviar sua foto: '+upload.error.message);
+    if(!form.isConnected||ownerId!==user?.id||fileInput.files?.[0]!==chosen)throw new Error('A seleção mudou. Confira sua foto e salve novamente.');
     avatarUrl=sb.storage.from('listing-images').getPublicUrl(uploadedPath).data.publicUrl;
     setPhotoStatus('Upload concluído. Salvando a foto no seu perfil…','uploading');
    }
@@ -1218,13 +1255,13 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261230-global-v4';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261230-global-v5';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261230-global-v4&retry='+secondaryRetries):import('/secondary-screens.js?v=20261230-global-v4')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261230-global-v5&retry='+secondaryRetries):import('/secondary-screens.js?v=20261230-global-v5')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
@@ -1342,7 +1379,7 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSwapstayNoticePopover()});
 
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const busy=!!(b.dataset.notificationOpenchat||b.dataset.notificationExchanges||b.dataset.notificationRentals||b.dataset.follow||b.dataset.msgrequestaccept||b.dataset.msgrequestdecline||b.dataset.chatmain||b.dataset.chatrequesttab||b.dataset.postdelete||b.dataset.postmenu||b.dataset.profilepostmenu||b.dataset.profiledelete||b.dataset.profilestorydelete||b.dataset.storymenu||b.dataset.storyedit||b.dataset.storydeleteconfirm||b.dataset.storydelete||b.id==='forgot'||b.id==='savepassword'||b.id==='sendotp'||b.id==='verifyotp'||b.id==='signout'||b.dataset.listing||b.dataset.resort||b.dataset.saveListing||b.dataset.interestRent||b.dataset.interestExchange||b.dataset.rent||b.dataset.confirmexchange||b.dataset.weekstatus||b.dataset.contact||b.dataset.createstory||b.dataset.story||b.dataset.publishquick||b.dataset.like||b.dataset.postsave||b.dataset.postreport||b.dataset.follow||b.dataset.messageuser||b.dataset.respond||b.dataset.rentalrespond||b.dataset.cancelexchange||b.dataset.openchat||b.dataset.readnotice||b.dataset.readall||b.hasAttribute('data-enablepush')||b.hasAttribute('data-disablepush')||b.dataset.verification||b.dataset.reload||b.dataset.findmatches);const oldButtonText=b.textContent;if(busy){b.disabled=true;b.setAttribute('aria-busy','true')}try{
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const busy=!!(b.dataset.notificationOpenchat||b.dataset.notificationExchanges||b.dataset.notificationRentals||b.dataset.follow||b.dataset.msgrequestaccept||b.dataset.msgrequestdecline||b.dataset.chatmain||b.dataset.chatrequesttab||b.dataset.postdelete||b.dataset.postmenu||b.dataset.profilepostmenu||b.dataset.profiledelete||b.dataset.profilestorydelete||b.dataset.storymenu||b.dataset.storyedit||b.dataset.storydeleteconfirm||b.dataset.storydelete||b.id==='savepassword'||b.id==='verifyotp'||b.id==='signout'||b.dataset.listing||b.dataset.resort||b.dataset.saveListing||b.dataset.interestRent||b.dataset.interestExchange||b.dataset.rent||b.dataset.confirmexchange||b.dataset.weekstatus||b.dataset.contact||b.dataset.createstory||b.dataset.story||b.dataset.publishquick||b.dataset.like||b.dataset.postsave||b.dataset.postreport||b.dataset.follow||b.dataset.messageuser||b.dataset.respond||b.dataset.rentalrespond||b.dataset.cancelexchange||b.dataset.openchat||b.dataset.readnotice||b.dataset.readall||b.hasAttribute('data-enablepush')||b.hasAttribute('data-disablepush')||b.dataset.verification||b.dataset.reload||b.dataset.findmatches);const oldButtonText=b.textContent;if(busy){b.disabled=true;b.setAttribute('aria-busy','true')}try{
 if(b.hasAttribute('data-mobile-more-page')){const targetPage=b.dataset.page;closeModal();if(targetPage)await go(targetPage);return}if(b.hasAttribute('data-mobile-more')){openMobileNavigationMenu();return}if(b.id==='accountbtn'){openAuth();return}if(b.id==='closeauth'){closeAuth();return}if(b.hasAttribute('data-authopen')){openAuth('Entre ou crie sua conta para participar da comunidade.');return}if(b.hasAttribute('data-newpost')){if(!user){openAuth('Entre ou crie uma conta para publicar.');return}if(page==='community'&&$('quickpost')){$('quickpost').scrollIntoView({block:'center',behavior:'smooth'});$('quickpost').focus();return}await openPostComposerModal();return}if(b.dataset.page){await go(b.dataset.page);return}
 if(b.dataset.authmode){setAuthMode(b.dataset.authmode);return}
 if(b.dataset.oauth){await oauth(b.dataset.oauth);return}
