@@ -1,9 +1,36 @@
 import {PGlite} from '@electric-sql/pglite';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import {retryErasure} from '../../scripts/retry-erasure-files.mjs';
 import {cleanFiles,makeHandler} from '../../supabase/functions/erase-account/handler.mjs';
 const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222';
 const db=new PGlite();
+const backupTables=['messages','push_subscriptions','swapstay_ai_messages','luma_travel_profiles'];
+// Optional catalog metadata, never account records. Recreate only direct FK
+// columns and delete actions, not the full managed Auth/Storage implementation.
+async function installReferences(){
+ const file=process.env.QA_ACCOUNT_REFERENCES;
+ const refs=file?JSON.parse(readFileSync(file,'utf8')):backupTables.map(rel=>({
+  rel,col:rel==='messages'?'sender_id':'user_id',parent:rel==='messages'?'profiles':'auth.users',action:'c'
+ }));
+ const initial=['profiles.id','conversations.created_by','luma_analytics_events.user_id','notifications.actor_id'];
+ const actions={c:'cascade',n:'set null',r:'restrict',a:'no action'};
+ for(const {rel,col,parent,action} of refs){
+  assert.match(rel,/^(?:app_private[.])?[a-z_]+$/);assert.match(col,/^[a-z_]+$/);
+  assert(['profiles','auth.users'].includes(parent));assert(Object.hasOwn(actions,action));
+  if(initial.includes(rel+'.'+col))continue;
+  await db.exec(`create table if not exists ${rel}();
+   alter table ${rel} add column if not exists ${col} uuid;
+   alter table ${rel} add foreign key(${col}) references ${parent}(id) on delete ${actions[action]};`);
+ }
+ for(const table of backupTables){
+  const key=table==='messages'?'sender_id':'user_id';
+  await db.exec(`insert into ${table}(${key}) values('${a}'),('${b}')`);
+ }
+ console.log('Direct account foreign keys in fixture:',(await db.query(
+  "select count(*)::int n from pg_constraint where contype='f' and confrelid in ('profiles'::regclass,'auth.users'::regclass)"
+ )).rows[0].n);
+}
 try{
  await db.exec(`create schema app_private;create schema auth;create schema storage;
  create role service_role;create role authenticated;create role anon;
@@ -36,7 +63,10 @@ try{
  insert into auth.sessions(id,user_id) values('${a}','${a}');insert into conversations values('${a}');
  insert into luma_analytics_events values('${a}'),('${b}');insert into notifications values('${a}'),('${b}');
  insert into storage.objects values('post-media','${a}/a.jpg','${a}',null),('post-media','${b}/b.jpg','${b}',null);`);
- await db.exec(readFileSync('supabase/migrations/20261230041206_account_erasure_guard.sql','utf8'));
+ await installReferences();
+ const migration=readFileSync('supabase/migrations/20261230041206_account_erasure_guard.sql','utf8');
+ const snapshot=await db.dumpDataDir('none');
+ await db.exec(migration);
  const q=async sql=>Object.values((await db.query(sql)).rows[0])[0];
  const check=()=>q(`select erasure_check('${a}','${a}')`);
  for(const role of ['anon','authenticated']){
@@ -57,24 +87,78 @@ try{
  await db.exec(`update storage.objects set owner='${b}' where owner_id='${a}'`);
  assert.equal(await check(),'review');await db.exec('update storage.objects set owner=null');
  await assert.rejects(q(`select erasure_files('${a}')`),/not authorized/);
+ await db.exec(`update auth.sessions set created_at=now()-interval '5 minutes'`);
+ assert.equal(await check(),'reauth');
+ await db.exec(`update auth.sessions set created_at=now();update auth.users set email_confirmed_at=null where id='${a}'`);
+ assert.equal(await check(),'reauth');
+ await db.exec(`update auth.users set email_confirmed_at=now() where id='${a}'`);
+ // Reproduce a provider refusing Auth deletion while a file remains owned.
+ await db.exec('alter table storage.objects add constraint fixture_owner_fk foreign key(owner) references auth.users(id) on delete restrict');
+ await db.exec(`update storage.objects set owner='${a}' where owner_id='${a}'`);
+ await assert.rejects(db.exec(`delete from auth.users where id='${a}'`),e=>e.code==='23503');
+ assert.equal(await q('select count(*)::int from app_private.erasure_outbox'),0);
+ assert.equal(await q('select count(*)::int from profiles'),2);
+ assert.equal(await q('select count(*)::int from storage.objects'),2);
+ await db.exec('alter table storage.objects drop constraint fixture_owner_fk');
  await db.exec(`delete from auth.users where id='${a}'`);
  await db.exec('set role authenticated');await assert.rejects(upload(),/row-level security/);await db.exec('reset role');
  assert.equal(await q('select created_by from conversations'),null);
  for(const [table,col] of [['profiles','id'],['notifications','actor_id'],['luma_analytics_events','user_id']]){
   assert.deepEqual((await db.query('select '+col+' as id from '+table)).rows,[{id:b}]);
  }
+ for(const table of backupTables)assert.equal(await q('select count(*)::int from '+table),1);
  assert.deepEqual(await q(`select erasure_files('${a}')`),[{bucket_id:'post-media',name:a+'/a.jpg'}]);
- await db.exec(`delete from storage.objects where owner_id='${a}'`);assert.deepEqual(await q(`select erasure_files('${a}')`),[]);
+ // Storage double runs only against the disposable database. Never use SQL
+ // to remove objects in managed Storage.
+ let outage=true,attempts=0,connections=0;
+ const ref='abcdefghijklmnopqrst';
+ const env={SWAPSTAY_ERASURE_PROJECT:ref,SUPABASE_URL:'https://'+ref+'.supabase.co',
+  SUPABASE_SECRET_KEY:'synthetic',SWAPSTAY_ERASURE_SUBJECT:a};
+ const client=()=>{connections++;return {
+  rpc:async(proc,{deleted_subject})=>{
+   assert.equal(proc,'erasure_files');
+   const {rows}=await db.query('select erasure_files($1) as files',[deleted_subject]);
+   return {data:rows[0].files};
+  },
+  storage:{from:bucket=>({remove:async names=>{
+   attempts++;
+   if(outage)return {error:true};
+   for(const name of names)await db.query('delete from storage.objects where bucket_id=$1 and name=$2',[bucket,name]);
+   return {error:null};
+  }})}
+ }};
+ const retry=overrides=>retryErasure({...env,...overrides},['--apply'],client);
+ assert.equal(await retryErasure(env,[],client),'configuration');
+ assert.equal(await retry({SUPABASE_URL:'https://example.invalid'}),'configuration');
+ assert.equal(connections,0);
+ assert.equal(await retry({SWAPSTAY_ERASURE_SUBJECT:b}),'pending');assert.equal(attempts,0);
+ assert.equal(await retry(),'pending');assert.equal(attempts,1);
+ assert.equal(await q('select count(*)::int from app_private.erasure_outbox'),1);
+ outage=false;
+ assert.equal(await retry(),'complete');assert.equal(attempts,2);
+ assert.equal(await retry(),'pending');assert.equal(attempts,2);
  assert.equal(await q('select count(*)::int from app_private.erasure_outbox'),0);
  assert.equal(await q('select owner_id from storage.objects'),b);
+ const restored=new PGlite({loadDataDir:snapshot});
+ try{
+  const restoredIds=async table=>(await restored.query('select id from '+table+' order by id')).rows.map(r=>r.id);
+  for(const name of ['profiles','auth.users'])assert.deepEqual(await restoredIds(name),[a,b]);
+  assert.equal((await restored.query('select created_by from conversations')).rows[0].created_by,a);
+  for(const name of [...backupTables,'storage.objects']){
+   assert.equal((await restored.query('select count(*)::int as n from '+name)).rows[0].n,2);
+  }
+  await restored.exec(migration);
+  assert.equal((await restored.query('select erasure_check($1,$1) as value',[a])).rows[0].value,'ready');
+  console.log('Restored synthetic database and reapplied migration in a separate instance');
+ }finally{await restored.close()}
  console.log('Postgres guard, failed transaction rollback, other account, shared conversation and isolated outbox passed');
 }finally{await db.close()}
 
 const origin='https://example.test',now=Math.floor(Date.now()/1000);
-let calls=[],gate='ready',file=null,revoked=false;
+let calls=[],gate='ready',file=null,revoked=false,refused=false;
 const admin={auth:{getUser:async()=>({data:{user:{id:a}}}),admin:{
  signOut:async()=>{calls.push('signOut');return {error:revoked}},
- deleteUser:async(id,soft)=>{calls.push([id,soft]);return {}}}},
+ deleteUser:async(id,soft)=>{calls.push([id,soft]);return {error:refused}}}},
  rpc:async(proc,args)=>{if(proc==='erasure_check'){assert.equal(args.subject,a);return {data:gate}}return {data:file?[file]:[]}},
  storage:{from:id=>({remove:async paths=>{calls.push([id,paths]);file=null;return {}}})}};
 const run=makeHandler(admin,origin);
@@ -89,7 +173,10 @@ for(const claims of [{sub:b},{exp:now-1},{amr:[]},{amr:[{method:'password',times
  assert.equal((await request({claims})).status,401);
 gate='groups';assert.equal((await request()).status,409);assert.deepEqual(calls,[]);
 gate='ready';revoked=true;assert.equal((await request()).status,503);assert.deepEqual(calls,['signOut']);
-revoked=false;calls=[];
+revoked=false;calls=[];refused=true;file={bucket_id:'post-media',name:a+'/test.jpg'};
+assert.equal((await request()).status,409);
+assert.deepEqual(calls,['signOut',[a,false]]); // No Storage call if Auth refuses.
+refused=false;calls=[];
 for(const name of [b+'/a.jpg',a+'/../a.jpg',a+'/%2e%2e/new',a+'/a//new']){
  file={bucket_id:'post-media',name};assert.equal(await cleanFiles(admin,a),false);
 }
@@ -97,3 +184,8 @@ assert.deepEqual(calls,[]);file={bucket_id:'post-media',name:a+'/one.png'};
 assert.equal((await request()).status,200);assert.deepEqual(calls,['signOut',[a,false],['post-media',[a+'/one.png']]]);
 file={bucket_id:'unknown',name:a+'/a.jpg'};assert.equal((await request()).status,202);
 console.log('Edge with service doubles: caller, freshness, target, origin, holds, revocation and scoped file checks passed');
+let removed=0;
+const stale={rpc:async()=>({data:[{bucket_id:'post-media',name:a+'/stale.jpg'}]}),
+ storage:{from:()=>({remove:async()=>{removed++;return {}}})}};
+assert.equal(await cleanFiles(stale,a),false);assert.equal(removed,1);
+console.log('Retry after storage interruption, active account exclusion, rollback and stale batch checks passed');

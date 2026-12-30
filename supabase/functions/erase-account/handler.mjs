@@ -3,15 +3,23 @@ const buckets=['post-media','listing-images','verification-documents'];
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export async function cleanFiles(admin,subject){
  if(!uuid.test(subject))return false;
+ let previous=new Set();
  for(let i=0;i<=10;i++){
   const {data,error}=await admin.rpc('erasure_files',{deleted_subject:subject});
   if(error||!Array.isArray(data)||data.length>100)return false;
   if(!data.length)return true;
   if(i===10)return false;
-  for(const {bucket_id,name} of data){
+  const batch=new Set();
+  for(const item of data){
+   if(!item||typeof item!=='object')return false;
+   const {bucket_id,name}=item;
    if(!buckets.includes(bucket_id)||typeof name!=='string'||!name.startsWith(subject+'/')||
       !/^[a-zA-Z0-9_. /-]+$/.test(name)||name.split('/').some(p=>['','.','..'].includes(p)))return false;
+   const key=bucket_id+'/'+name;
+   if(batch.has(key)||previous.has(key))return false;
+   batch.add(key);
   }
+  previous=batch;
   for(const id of buckets){
    const paths=data.filter(f=>f.bucket_id===id).map(f=>f.name);
    if(paths.length&&(await admin.storage.from(id).remove(paths)).error)return false;
