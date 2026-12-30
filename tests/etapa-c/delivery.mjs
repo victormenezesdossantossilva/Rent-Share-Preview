@@ -13,6 +13,7 @@ await db.exec(`
 await db.exec(readFileSync('supabase/migrations/20261229181411_swapstay_scoped_push_receipts.sql','utf8'));
 const context={crypto,TextEncoder,Response,URL,console:{error(){},info(){}},Deno:{env:{get(){}},serve:fn=>handler=fn},createClient:()=>admin};
 let handler,saved,body,subscribed,attempt,preference,provider,count,failedStorage;
+let linkedPost;
 const admin={
  async rpc(name,args){
   assert.equal(name,'consume_push_receipt');
@@ -26,7 +27,8 @@ const admin={
    return arg=>{if(['insert','update','delete','upsert'].includes(name)){verb=name;value=arg}return chain};
   }});
   async function resolve(){
-   if(table==='notifications')return {data:{id:'n',type:'message',user_id:'u'},count};
+   if(table==='notifications')return {data:{id:'n',type:'message',user_id:'u',post_id:linkedPost===undefined?null:'p'},count};
+   if(table==='posts')return linkedPost==='error'?{error:new Error('lookup failed')}:{data:linkedPost};
    if(table==='notification_preferences')return {data:preference};
    if(table==='push_config')return {data:{vapid_public:true,vapid_private:true}};
    if(table==='push_subscriptions'){
@@ -59,6 +61,13 @@ async function send(status=201,opts={push_enabled:true},hasSub=true,limit=0){
  provider=status;subscribed=hasSub;attempt=undefined;body=null;preference=opts;count=limit;
  return (await processOne('n',null)).status;
 }
+for(const post of [null,{visibility:'private',author_id:'other'},{visibility:'draft',author_id:'other'}]){
+ linkedPost=post;
+ assert.equal(await send(),'post_unavailable');assert.equal(body,null);
+}
+linkedPost='error';await assert.rejects(send(),/lookup failed/);assert.equal(body,null);
+linkedPost={visibility:'public',author_id:'other'};assert.equal(await send(),'provider_accepted');
+linkedPost=undefined;
 assert.equal(await send(201,{push_enabled:false}),'push_opt_out');
 assert.equal(await send(201,null,false),'no_subscriptions');
 assert.equal(await send(201,{push_enabled:true},true,5),'daily_limit');

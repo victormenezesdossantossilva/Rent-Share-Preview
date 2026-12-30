@@ -169,7 +169,7 @@ async function prepareReceipts(attemptId: string) {
 async function processNotification(notificationId: string, queueMessageId: number | null) {
   const now = new Date().toISOString();
   const { data: notification, error: nError } = await admin.from("notifications")
-    .select("id,user_id,type,message,conversation_id,listing_id,push_sent_at,push_claimed_at,push_skipped_at")
+    .select("id,user_id,type,message,conversation_id,listing_id,post_id,push_sent_at,push_claimed_at,push_skipped_at")
     .eq("id", notificationId).maybeSingle();
   if (nError) throw nError;
   if (!notification) {
@@ -197,6 +197,21 @@ async function processNotification(notificationId: string, queueMessageId: numbe
   }
 
   try {
+    // This worker uses a service client. A post can change after the alert was queued.
+    if (notification.post_id) {
+      const { data: post, error: postError } = await admin.from("posts")
+        .select("visibility,author_id").eq("id", notification.post_id).maybeSingle();
+      if (postError) throw postError;
+      if (!post || (post.visibility !== "public" && post.author_id !== notification.user_id)) {
+        const { error } = await admin.from("notifications")
+          .update({ push_skipped_at: new Date().toISOString(), push_claimed_at: null })
+          .eq("id", notificationId);
+        if (error) throw error;
+        if (queueMessageId !== null) await admin.rpc("push_queue_delete", { p_msg_id: queueMessageId });
+        return { status: "post_unavailable" };
+      }
+    }
+
     const { data: prefs, error: prefError } = await admin.from("notification_preferences")
       .select("push_enabled,match_alerts_enabled,max_daily_alerts,quiet_hours_enabled,quiet_start,quiet_end,timezone")
       .eq("user_id", notification.user_id).maybeSingle();
