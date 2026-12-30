@@ -21,3 +21,10 @@
 
 ## Próxima ação
 Validar permissões mínimas e corrigir a listagem de grupos no diretório principal. Seguir com perfil, catálogo e marketplace. Registrar evidências no próximo checkpoint.
+
+## Checkpoint 2 — grupos, perfil e inicialização
+- Anterior 58069c5. Recuperados todos os 296 arquivos da base, conferidos por hash Git. HTML público idêntico à base no início da execução. Esse backup cobre código, não dados.
+- app.js, secondary-screens.js, CSS e dicionários: grupos públicos paginados no diretório, busca, atualização com tela visível, filtro de privacidade e Meus Grupos. Editor com prévia, verificação de @, localização opcional, contador e ações fixas. Textos sociais próprios e resposta da Luma revisados.
+- index.html, assets/vendor, _headers e sw.js: SDK original 2.121.0 MIT local com integridade SHA-384, política de objetos e enquadramento, cache v74. Nada publicado em produção.
+- Testes locais: 32 cenários de navegador existentes com fixtures (falha do SDK agora simula também o arquivo local), mais 2 de grupos e perfil, em Chromium. 11 verificações de scripts, push, fluxo social, geografia, identidade, recuperação, troca e atualização do SW passaram. tests/global/groups.mjs com PGlite 0.3.14 passou usando a migração inicial de grupos, dois usuários fictícios e visitante. Não equivale a testar sessões reais.
+- Inventário: 76 tabelas públicas com RLS habilitada. Bucket de verificação privado. Conferência de logs e restauração do banco ainda pendentes. Sem alteração remota de dados ou de schema. Próximo: catálogo, modalidades e fluxo de exclusão. Repetir suíte após alterações.

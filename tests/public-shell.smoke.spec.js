@@ -335,7 +335,8 @@ test('primary navigation renders crisp vector icons', async ({ page }) => {
 });
 
 
-test('Supabase CDN failures show a retry screen instead of a blank app', async ({ page }) => {
+test('Supabase SDK failures show a retry screen instead of a blank app', async ({ page }) => {
+  await page.route('**/assets/vendor/supabase-2.121.0.js', route => route.abort());
   await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm', route => route.abort());
   await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0', route => route.abort());
   await page.route('https://unpkg.com/@supabase/supabase-js@2.121.0', route => route.abort());
@@ -1062,4 +1063,59 @@ test('CPF duplicate protection, group owner access and public Places results',as
   await page.locator('#cpfRegistrationForm button').click();
   await expect(page.locator('#cpfRegistrationForm')).toHaveCount(0);
   expect(await page.evaluate(()=>window.saves)).toBe(2);
+});
+
+test('public group directory includes other owners, search and results past page one',async({page})=>{
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await enterPublicApp(page);
+  await page.waitForFunction(()=>!!window.go);
+  await page.evaluate(async()=>{
+    await window.__swapstayEnsureSecondaryScreens();
+    const groups=Array.from({length:29},(_,i)=>({id:String(i),name:'Destino '+i,description:'Turma',creator_id:'b',visibility:i===0?'private':'public',join_policy:'open'}));
+    const from=window.sb.from.bind(window.sb);
+    window.sb.from=name=>{
+      if(name!=='swapstay_custom_groups')return from(name);
+      let rows=groups;
+      const query={
+        select(){return this},order(){return this},
+        eq(k,v){rows=rows.filter(x=>x[k]===v);return this},
+        or(filter){rows=rows.filter(g=>g.name.includes(filter.split('*')[1]));return this},
+        range(a,b){return {data:rows.slice(a,b+1)}}
+      };return query
+    };
+    await window.go('clubs');
+  });
+  const cards=page.locator('#ssCustomGroupResults .ss-custom-group-card');
+  await expect(cards).toHaveCount(24);
+  await page.getByRole('button',{name:'Ver mais grupos'}).click();
+  await expect(cards).toHaveCount(28);
+  await expect(page.locator('#ssCustomGroupResults')).not.toContainText('Destino 0');
+  await page.locator('#groupPublicFilter').fill('Destino 27');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('Destino 27');
+});
+
+test('profile editor handles duplicate usernames, private fields and small viewports',async({page})=>{
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await enterPublicApp(page);
+  await page.waitForFunction(()=>!!window.go);
+  await page.evaluate(async()=>{
+    await window.__swapstayEnsureSecondaryScreens();
+    window.user={id:'a'};window.profile={id:'a',username:'lucia',full_name:'Lucia',bio:'Serra'};
+    window.sb.from=()=>{let name='';const q={select:()=>q,eq:(k,v)=>{name=v;return q},neq:()=>q,limit:()=>({data:name==='ocupado'?[{id:'b'}]:[]})};return q};
+    const button=document.createElement('button');button.setAttribute('data-editprofile','');document.body.append(button);button.click();
+  });
+  const form=page.locator('#profileform'),handle=form.locator('#profileUsername');
+  await expect(form).toBeVisible();
+  await expect(form.locator('[name=cpf],[type=password],[name=phone]')).toHaveCount(0);
+  await handle.fill('ocupado');await expect(form.locator('#handleStatus')).toContainText('em uso');
+  expect(await handle.evaluate(x=>x.checkValidity())).toBe(false);
+  await handle.fill('NOVA');await expect(form.locator('#handleStatus')).toContainText('disponível');
+  await expect(handle).toHaveValue('nova');
+  await form.locator('#profileBio').fill('Recife');await expect(form.locator('#profileBioCount')).toHaveText('6/500');
+  for(const [width,height] of [[1440,900],[390,844],[320,568],[568,320]]){
+    await page.setViewportSize({width,height});
+    await expect(form.locator('[type=submit]')).toBeInViewport({ratio:0.97});
+    expect(await form.evaluate(f=>f.scrollWidth<=f.clientWidth+1)).toBeTruthy();
+  }
 });
