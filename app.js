@@ -46,6 +46,7 @@ async function translateSwapStay(lang,save=true,root=document.body){
  const dictionary=await loadTranslations();
  if(!dictionary){appLanguage='pt';document.documentElement.lang='pt-BR';return}
  const escapeRegExp=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const translated=new Map();
  const reverse=Object.create(null);
  const preferred=Object.entries(dictionary[appLanguage]||{});
  const otherLanguage=appLanguage==='en'?'es':'en';
@@ -61,11 +62,15 @@ async function translateSwapStay(lang,save=true,root=document.body){
  };
  const translateValue=raw=>{
   if(!raw||appLanguage==='pt'&& !/[A-Za-z]/.test(raw))return raw;
+  if(translated.has(raw))return translated.get(raw);
+  const key=String(raw).trim();
+  const exact=dictionary[appLanguage]?.[key];
+  if(exact)return String(raw).replace(key,()=>exact);
   let canonical=String(raw);
   for(const [localized,key] of reverseEntries)canonical=replacePhrase(canonical,localized,key);
   let result=canonical;
   for(const [key,value] of sourceEntries)result=replacePhrase(result,key,value);
-  return result;
+  translated.set(raw,result);return result;
  };
  const translateNode=node=>{if(node&&node.nodeValue){const next=translateValue(node.nodeValue);if(next!==node.nodeValue)node.nodeValue=next}};
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -488,9 +493,16 @@ function wireLocationFields(form){
 }
 
 async function loadBase(options={}){
- const catalogCacheKey='swapstay:public-resort-catalog:v2';let hasCatalogCache=false;
+ const catalogCacheKey='swapstay:public-resort-catalog:v3';let hasCatalogCache=false;
  try{const cached=JSON.parse(localStorage.getItem(catalogCacheKey)||'null');if(Array.isArray(cached?.rows)&&cached.rows.length&&Date.now()-Number(cached.savedAt||0)<7*86400000){resorts=cached.rows;hasCatalogCache=true}}catch(cacheError){}
- const refreshPublicCatalog=async()=>{const result=await sb.from('resorts').select('id,name,city,state,country,description,cover_url,created_at,model,operational_status,website_url,source_url,is_catalog,address,amenities,differentiators,gallery_urls,rating,review_count,rating_source,details_verified_at,latitude,longitude').order('name');if(result.error)throw new Error('Falha ao carregar resorts: '+result.error.message);resorts=result.data||[];const cacheRows=resorts;const saveCatalogCache=()=>{if(cacheRows!==resorts)return;try{localStorage.setItem(catalogCacheKey,JSON.stringify({savedAt:Date.now(),rows:cacheRows}))}catch(storageError){}};const scheduleAfterLoad=()=>setTimeout(()=>{if('requestIdleCallback'in window)requestIdleCallback(saveCatalogCache,{timeout:15000});else setTimeout(saveCatalogCache,5000)},5000);if(document.readyState==='complete')scheduleAfterLoad();else window.addEventListener('load',scheduleAfterLoad,{once:true});return resorts};
+ const refreshPublicCatalog=async()=>{
+  const rows=[];
+  for(let start=0;;start+=750){
+   const result=await sb.from('resorts').select('id,name,city,state,country,description,cover_url,created_at,model,operational_status,website_url,source_url,is_catalog,address,amenities,differentiators,gallery_urls,rating,review_count,rating_source,details_verified_at,latitude,longitude').order('name').order('id').range(start,start+749);
+   if(result.error)throw new Error('Falha ao carregar resorts: '+result.error.message);
+   rows.push(...(result.data||[]));if((result.data||[]).length<750)break;
+  }
+  resorts=rows;const cacheRows=resorts;const saveCatalogCache=()=>{if(cacheRows!==resorts)return;try{localStorage.setItem(catalogCacheKey,JSON.stringify({savedAt:Date.now(),rows:cacheRows}))}catch(storageError){}};const scheduleAfterLoad=()=>setTimeout(()=>{if('requestIdleCallback'in window)requestIdleCallback(saveCatalogCache,{timeout:15000});else setTimeout(saveCatalogCache,5000)},5000);if(document.readyState==='complete')scheduleAfterLoad();else window.addEventListener('load',scheduleAfterLoad,{once:true});return resorts};
  if(hasCatalogCache){refreshPublicCatalog().then(()=>{if(page==='home')home().catch(error=>console.warn('Atualização da página inicial adiada:',error));else if(page==='explore')explore().catch(error=>console.warn('Atualização da exploração adiada:',error));else if(page==='resort')resortDetails().catch(error=>console.warn('Atualização do empreendimento adiada:',error))}).catch(error=>console.warn('Catálogo público em cache mantido temporariamente:',error))}else if(options.deferCatalog&&!new URLSearchParams(location.search).get('openResort')){refreshPublicCatalog().then(()=>{if(page==='home')home().catch(error=>console.warn('Atualização da página inicial adiada:',error));else if(page==='explore')explore().catch(error=>console.warn('Atualização da exploração adiada:',error));else if(page==='resort')resortDetails().catch(error=>console.warn('Atualização do empreendimento adiada:',error))}).catch(error=>{console.warn('Catálogo indisponível; o restante do SwapStay continuará acessível:',error);resorts=[]})}else{try{await refreshPublicCatalog()}catch(error){console.warn('Catálogo indisponível; o restante do SwapStay continuará acessível:',error);resorts=[]}}
  weeks=[];market=[];notifications=[];savedListingIds=[];if(user){const settled=await Promise.allSettled([sb.from('weeks').select('id,ownership_id,start_date,end_date,status,ownerships(id,resort_id,resorts(id,name,city,state,cover_url))').order('start_date'),sb.rpc('marketplace_listings'),sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(100),sb.from('saved_listings').select('listing_id').eq('user_id',user.id)]);const [w,m,n,s]=settled.map((x,i)=>x.status==='fulfilled'?x.value:(console.warn('Módulo inicial indisponível:', ['semanas','marketplace','notificações','favoritos'][i],x.reason),{data:[],error:x.reason}));for(const [label,result] of [['semanas',w],['marketplace',m],['notificações',n],['favoritos',s]])if(result.error)console.warn('Carregamento parcial:',label,result.error);weeks=w.data||[];market=(m.data||[]).filter(l=>l.owner_id!==user.id);notifications=n.data||[];savedListingIds=(s.data||[]).map(x=>x.listing_id)}}async function refreshMarket(){const r=await sb.rpc('marketplace_listings');if(r.error)throw r.error;market=(r.data||[]).filter(l=>!user||l.owner_id!==user.id)}async function toggleSavedListing(id){const exists=savedListingIds.includes(id);const r=exists?await sb.from('saved_listings').delete().eq('user_id',user.id).eq('listing_id',id):await sb.from('saved_listings').insert({user_id:user.id,listing_id:id});if(r.error)throw r.error;savedListingIds=exists?savedListingIds.filter(x=>x!==id):[...savedListingIds,id];toast(exists?'Oferta removida dos salvos.':'Oferta salva.');if(page==='saved')await savedPage();else if(page==='explore')await explore();else if(page==='home')await home();else if(page==='details')await details()}async function savedPage(){
  await refreshMarket();
@@ -529,11 +541,32 @@ async function go(p){if(page==='trips'&&p!=='trips')window.__swapstayCleanupTrip
 
 
 
+function safeStayUrl(raw){
+ try{const url=new URL(raw);return url.protocol==='https:'&&!url.username&&!url.password?url.href:''}catch{return ''}
+}
+function stayVisual(){
+ return '<span class="ss-landscape" role="img" aria-label="Paisagem ilustrativa"><small>Imagem ilustrativa</small></span>';
+}
+function stayPhoto(url,label,extra=''){
+ const src=safeStayUrl(url);if(!src)return stayVisual();
+ return '<img data-stay-image loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(src)+'" alt="'+esc(label)+'" '+extra+'>';
+}
+// Preserve the thumbnail retry before falling back to an explicitly labeled illustration.
+document.addEventListener('error',event=>{
+ const img=event.target;
+ if(!(img instanceof HTMLImageElement)||!img.matches('[data-stay-image],.resort-gallery img,.ss-place img,.home-destination img,.host-property-gallery img,.clubs-flash-photo img,.social-result-place img'))return;
+ if(img.dataset.fallbackSrc&&img.onerror&&!img.dataset.retried){img.dataset.retried='1';return}
+ if(img.closest('.resort-gallery a')){img.closest('a').remove();return}
+ const stay=img.closest('[data-resort]')?.dataset.resort||img.dataset.stay;
+ const next=stay?resorts.find(r=>r.id===stay)?.gallery_urls?.find(u=>safeStayUrl(u)&&safeStayUrl(u)!==img.src):null;
+ if(next&&!img.dataset.alternate){img.dataset.alternate='1';img.removeAttribute('srcset');img.src=safeStayUrl(next);return}
+ img.outerHTML=stayVisual();
+},true);
 function listingCard(l){
- const img=l.cover_url||'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=640&q=75';
+ const img=l.cover_url||l.image_urls?.[0];
  const saved=savedListingIds.includes(l.listing_id);
  const kind=l.listing_type==='exchange'?'Troca':'Aluguel';
- return '<article class="card listing market-card"><button class="market-card-photo" data-listing="'+l.listing_id+'" aria-label="Ver oferta de '+esc(l.title||l.resort_name)+'"><img loading="lazy" src="'+esc(img)+'" alt="Foto de '+esc(l.resort_name||l.title)+'"><span class="market-kind '+(l.listing_type==='exchange'?'exchange':'')+'">'+kind+'</span></button><div class="content"><h3>'+esc(l.title||l.resort_name)+'</h3>'+(l.resort_id?'<button class="market-resort-link" data-resort="'+l.resort_id+'">⌖ '+esc(l.resort_name||'Conhecer resort')+' · Ver informações →</button>':'<div class="market-location">⌖ '+esc([l.city,l.state].filter(Boolean).join(', ')||'Localização a confirmar')+'</div>')+'<div class="market-date">▦ '+date(l.start_date)+' – '+date(l.end_date)+'</div><p class="muted small">'+esc(l.description||'Consulte os detalhes desta oportunidade.')+'</p><div class="market-card-bottom"><div><small>'+(l.listing_type==='rental'?'Valor anunciado':'Modalidade')+'</small><strong>'+(l.listing_type==='rental'?money(l.price):'Proposta de troca')+'</strong></div><button class="btn light sm" data-save-listing="'+l.listing_id+'" aria-label="'+(saved?'Remover dos salvos':'Salvar oferta')+'">'+(saved?'♥ Salvo':'♡ Salvar')+'</button></div>'+(l.listing_type==='exchange'?'<p class="muted small">Confirme as regras e a elegibilidade de troca do empreendimento antes de enviar sua proposta.</p><button class="btn blue block market-exchange-cta" data-interest-exchange="'+l.listing_id+'">⇄ Quero trocar</button>':'<button class="btn green block" data-rent="'+l.listing_id+'">⌂ Quero locar</button><button class="btn light block" data-listing="'+l.listing_id+'">Ver oportunidade <span>→</span></button>')+'</div></article>'
+ return '<article class="card listing market-card"><button class="market-card-photo" data-listing="'+l.listing_id+'" aria-label="Ver oferta de '+esc(l.title||l.resort_name)+'">'+stayPhoto(img,l.resort_name||l.title)+'<span class="market-kind '+(l.listing_type==='exchange'?'exchange':'')+'">'+kind+'</span></button><div class="content"><h3>'+esc(l.title||l.resort_name)+'</h3>'+(l.resort_id?'<button class="market-resort-link" data-resort="'+l.resort_id+'">⌖ '+esc(l.resort_name||'Conhecer resort')+' · Ver informações →</button>':'<div class="market-location">⌖ '+esc([l.city,l.state].filter(Boolean).join(', ')||'Localização a confirmar')+'</div>')+'<div class="market-date">▦ '+date(l.start_date)+' – '+date(l.end_date)+'</div><p class="muted small">'+esc(l.description||'Consulte os detalhes desta oportunidade.')+'</p><div class="market-card-bottom"><div><small>'+(l.listing_type==='rental'?'Valor anunciado':'Modalidade')+'</small><strong>'+(l.listing_type==='rental'?money(l.price):'Proposta de troca')+'</strong></div><button class="btn light sm" data-save-listing="'+l.listing_id+'" aria-label="'+(saved?'Remover dos salvos':'Salvar oferta')+'">'+(saved?'♥ Salvo':'♡ Salvar')+'</button></div>'+(l.listing_type==='exchange'?'<p class="muted small">Confirme as regras e a elegibilidade de troca do empreendimento antes de enviar sua proposta.</p><button class="btn blue block market-exchange-cta" data-interest-exchange="'+l.listing_id+'">⇄ Quero trocar</button>':'<button class="btn green block" data-rent="'+l.listing_id+'">⌂ Quero locar</button><button class="btn light block" data-listing="'+l.listing_id+'">Ver oportunidade <span>→</span></button>')+'</div></article>'
 }
 
 function resortImageProxyUrl(raw,width,height,quality=70){
@@ -965,6 +998,9 @@ const lazyScreenBridge = {
   get pickBrazilRegionalResorts(){return pickBrazilRegionalResorts},
   get refreshMarket(){return refreshMarket},
   get resortResponsiveImageUrl(){return resortResponsiveImageUrl},
+  get stayVisual(){return stayVisual},
+  get stayPhoto(){return stayPhoto},
+  get safeStayUrl(){return safeStayUrl},
   get resortResponsiveImageAttrs(){return resortResponsiveImageAttrs},
   get revealApp(){return revealApp},
   get runInstallPrompt(){return runInstallPrompt},

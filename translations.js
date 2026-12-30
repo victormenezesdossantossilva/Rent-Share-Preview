@@ -940,3 +940,5 @@ for(const [pt,en,es] of [
  ['Aceita animais','Pet friendly','Admite mascotas'],['Acessível','Accessible','Accesible'],['Estacionamento','Parking','Aparcamiento'],
  ['Ative o perfil de anfitrião em Configurações para publicar.','Enable hosting in Settings to publish.','Activa el perfil de anfitrión en Configuración para publicar.']
 ]){translations.en[pt]=en;translations.es[pt]=es}
+Object.assign(translations.en,{'Ver mais hospedagens':'Show more stays','Imagem ilustrativa':'Illustration','Paisagem ilustrativa':'Illustrated landscape','Créditos da foto ↗':'Photo credits ↗','Consulte o estabelecimento':'Check with the property'});
+Object.assign(translations.es,{'Ver mais hospedagens':'Ver más alojamientos','Imagem ilustrativa':'Imagen ilustrativa','Paisagem ilustrativa':'Paisaje ilustrativo','Créditos da foto ↗':'Créditos de la foto ↗','Consulte o estabelecimento':'Consulta con el establecimiento'});

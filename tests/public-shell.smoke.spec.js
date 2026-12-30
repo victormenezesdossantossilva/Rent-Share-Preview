@@ -1144,3 +1144,21 @@ test('host can prepare a one-night apartment for both modes and keep week-only f
  await form.locator('[type=submit]').click();
  await expect.poll(()=>page.evaluate(()=>window.newStay)).toMatchObject({property_type:'apartment',offer_mode:'both',nightly_rate:99.9,min_nights:1,owner_id:'aa'});
 });
+test('catalog defers later cards, labels illustrations and handles unavailable photos',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.waitForFunction(()=>!!window.go);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.resorts=Array.from({length:50},(_,i)=>({id:String(i),name:'Stay '+i,city:'Roma',is_catalog:true,cover_url:i===0?'https://example.invalid/no-image.jpg':null}));
+  await window.go('explore');
+ });
+ const grid=page.locator('.explore-resort-grid'),cards=grid.locator('.resort-card');
+ await expect(cards).toHaveCount(24);
+ await cards.first().scrollIntoViewIfNeeded();
+ await expect(cards.first().locator('.ss-landscape')).toContainText('Imagem ilustrativa');
+ await page.locator('.ss-more-stays').click();
+ await expect(cards).toHaveCount(48);
+ await page.locator('.ss-more-stays').click();
+ await expect(cards).toHaveCount(50);
+ await expect(page.locator('.ss-more-stays')).toHaveCount(0);
+});
