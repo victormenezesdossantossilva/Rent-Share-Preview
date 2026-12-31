@@ -2201,3 +2201,183 @@ test('a delayed settings profile cannot replace the next account or start loadin
  expect(result).toEqual({profile:{id:'guest-b',full_name:'Second'},reads:[]});
  await expect(page.locator('#savedSearchPreferenceList')).toHaveCount(0);
 });
+
+async function openExploreResults(page,{member=false,width=360,count=68}={}){
+ await page.setViewportSize({width,height:780});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async({member,count})=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  if(member){
+   window.user={id:'reader'};window.profile={id:'reader',full_name:'Viajante'};
+   window.sb.rpc=async()=>({data:[]});
+  }
+  window.resorts=Array.from({length:count},(_,i)=>({id:'res-'+i,name:'Pousada '+i,city:'Maceió',state:'AL',country:'BR',is_catalog:true}));
+  window.searchText='Maceio';window.filterType='Troca';
+  await window.go('explore');
+ },{member,count});
+}
+async function openFromResults(page,selector){
+ const button=page.locator(selector);
+ await button.evaluate(b=>{
+  b.scrollIntoView({block:'center',behavior:'instant'});
+  // The browser may reposition a lazily laid out card as it focuses the button.
+  b.addEventListener('click',()=>{window.cardTopAtClick=b.getBoundingClientRect().top},{once:true});
+ });
+ await button.click();
+ await expect(page.locator('#main > [data-page="explore"]')).toBeVisible();
+ return page.evaluate(()=>window.cardTopAtClick);
+}
+async function expectReturn(page,selector,top,count,filter='Troca'){
+ await expect(page.locator('#exploresearch')).toHaveValue('Maceio');
+ await expect(page.locator('[data-filter="'+filter+'"]')).toHaveClass(/active/);
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(count);
+ await expect(page.locator(selector)).toBeFocused();
+ await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))));
+ await expect.poll(()=>page.locator(selector).evaluate(b=>b.getBoundingClientRect().top).then(y=>Math.abs(y-top))).toBeLessThan(4);
+}
+test('Explore return restores the expanded guest catalog at the same card after data reordering',async({page})=>{
+ await openExploreResults(page,{width:320});
+ await page.locator('.ss-more-stays').click();
+ const selector='.explore-resort-grid [data-resort="res-36"]';
+ const top=await openFromResults(page,selector);
+ await page.evaluate(()=>{window.resorts=[{...window.resorts[0],id:'inserted',name:'Pousada nova'},...window.resorts]});
+ await page.locator('#main > [data-page="explore"]').click();
+ await expectReturn(page,selector,top,48);
+ await expect(page.locator('[data-resort="inserted"]')).toHaveCount(1);
+ await page.locator('.ss-more-stays').click();
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(69);
+});
+
+test('Explore return on browser Back and Forward restores member fallback plus stay filters',async({page})=>{
+ await openExploreResults(page,{member:true,width:390});
+ await page.evaluate(async()=>{
+  document.querySelector('meta[name="swapstay-services"]').content+=' stay_categories';
+  const from=window.sb.from.bind(window.sb);
+  window.sb.from=t=>t==='stay_categories'?{select:()=>({order:async()=>({data:[{code:'apartment',pt:'Apartamento'}]})})}:from(t);
+  await window.go('explore');
+ });
+ await expect(page.locator('.explore-catalog-fallback .resort-card')).toHaveCount(8);
+ const form=page.locator('#stay-filters');
+ await page.locator('.stay-filter summary').click();
+ await form.locator('[name="kind"]').selectOption('apartment');
+ await form.locator('[name="people"]').fill('3');
+ await form.locator('[name="max"]').fill('430');
+ await form.locator('[type="submit"]').click();
+ await expect(form).toBeHidden();
+ await page.locator('.stay-filter summary').click();
+ await page.locator('.ss-more-stays').click();
+ const sel='.explore-catalog-fallback [data-resort="res-23"]';
+ const top=await openFromResults(page,sel);
+ const historyState=await page.evaluate(()=>JSON.stringify(history.state));
+ expect(historyState).not.toContain('Maceio');expect(historyState).not.toContain('reader');
+ await page.goBack();
+ await expectReturn(page,sel,top,32);
+ await expect(form).toBeVisible();
+ await expect(form.locator('[name="people"]')).toHaveValue('3');
+ await expect(form.locator('[name="max"]')).toHaveValue('430');
+ await expect(form.locator('[name="kind"]')).toHaveValue('apartment');
+ await page.goForward();
+ await expect(page.locator('.resort-detail-card h1')).toHaveText('Pousada 23');
+ await page.locator('#main > [data-page="explore"]').click();
+ await expectReturn(page,sel,top,32);
+ await page.locator('#exploreclear').click();
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(24);
+ await expect(form.locator('[name="people"]')).toHaveValue('');
+});
+
+test('Explore return restores a specific listing action, even with browser history unavailable',async({page})=>{
+ await openExploreResults(page,{member:true,width:1280});
+ await page.evaluate(async()=>{
+  window.filterType='Aluguel';
+  window.sb.rpc=async name=>({data:name!=='marketplace_listings'?[]:Array.from({length:20},(_,i)=>({
+   listing_id:'week-'+i,owner_id:'other',listing_type:'rental',price:799,currency:'BRL',title:'Oferta '+i,city:'Maceió',state:'AL',resort_id:'res-'+i,
+   start_date:'2032-03-01',end_date:'2032-03-08'
+  }))});
+  await window.go('explore');
+  history.pushState=()=>{throw new Error('disabled')};
+ });
+ await page.locator('.ss-more-stays').click();
+ const sel='.explore-offer-grid .content button[data-listing="week-12"]';
+ const top=await openFromResults(page,sel);
+ await expect(page.locator('.offer-detail')).toBeVisible();
+ await page.locator('#main > [data-page="explore"]').click();
+ await expectReturn(page,sel,top,48,'Aluguel');
+});
+
+test('Explore return discards the previous account and does not revive a removed stay',async({page})=>{
+ await openExploreResults(page,{member:true});
+ await page.locator('.ss-more-stays').click();
+ const sel='.explore-resort-grid [data-resort="res-21"]';
+ await openFromResults(page,sel);
+ await page.evaluate(()=>{window.resorts=window.resorts.filter(r=>r.id!=='res-21')});
+ await page.locator('#main > [data-page="explore"]').click();
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(32);
+ await expect(page.locator(sel)).toHaveCount(0);
+ await expect(page.locator('.explore-resort-grid [data-resort="res-22"]')).toBeInViewport();
+ await openFromResults(page,'.explore-resort-grid [data-resort="res-22"]');
+ await page.evaluate(()=>{window.user={id:'other'};window.dispatchEvent(new Event('ss-account-change'))});
+ await page.locator('#main > [data-page="explore"]').click();
+ await expect(page.locator('#exploresearch')).toHaveValue('');
+ await expect(page.locator('[data-filter="Todos"]')).toHaveClass(/active/);
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(24);
+});
+
+test('Explore return ignores detail responses that arrive after Back',async({page})=>{
+ await openExploreResults(page,{member:true,width:360});
+ await page.locator('.ss-more-stays').click();
+ const sel='.explore-resort-grid [data-resort="res-22"]';
+ await page.evaluate(()=>{
+  let first=true;
+  window.sb.rpc=async name=>{
+   if(name==='marketplace_listings'&&first){first=false;return new Promise(done=>{window.releaseOldDetail=()=>done({data:[{listing_id:'stale'}]})})}
+   return {data:[]};
+  };
+ });
+ await page.locator(sel).click();
+ await page.waitForFunction(()=>typeof window.releaseOldDetail==='function');
+ await page.goBack();
+ await expect(page.locator(sel)).toBeFocused();
+ await page.evaluate(async()=>{
+  window.releaseOldDetail();
+  await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+ });
+ await expect(page.locator('.resort-detail-card')).toHaveCount(0);
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(32);
+ expect(await page.evaluate(()=>window.market)).toEqual([]);
+});
+
+test('Explore return handles animated navigation and a card moved beyond its original batch',async({page})=>{
+ await openExploreResults(page,{width:1280,count:66});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const selector='.explore-resort-grid [data-resort="res-13"]';
+ const top=await openFromResults(page,selector);
+ await page.evaluate(()=>{
+  const items=window.resorts.slice(),row=items.splice(13,1)[0];
+  items.splice(51,0,row);window.resorts=items;
+ });
+ await page.locator('#main > [data-page="explore"]').evaluate(b=>{b.click();b.click()});
+ await expectReturn(page,selector,top,66);
+ await expect(page.locator('.ss-more-stays')).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>history.scrollRestoration)).toBe('auto');
+});
+
+test('Explore return keeps the horizontal position of featured destinations',async({page})=>{
+ await openExploreResults(page,{width:390,count:0});
+ await page.evaluate(async()=>{
+  window.searchText='';window.filterType='Todos';await window.go('explore');
+ });
+ const strip=page.locator('.ss-destinations');
+ const card=strip.locator('[data-resort]').nth(5);
+ await card.evaluate(b=>b.scrollIntoView({behavior:'instant',inline:'center',block:'center'}));
+ await expect(card).toBeInViewport();
+ const position=await card.evaluate(b=>{
+  b.addEventListener('click',()=>{window.railOffset=b.parentElement.scrollLeft},{once:true});
+  return b.dataset.resort;
+ });
+ await card.click();
+ await page.locator('#main > [data-page="explore"]').click();
+ await expect(strip.locator('[data-resort="'+position+'"]')).toBeFocused();
+ expect(await page.evaluate(()=>window.railOffset)).toBeGreaterThan(0);
+ await expect.poll(()=>strip.evaluate(el=>Math.abs(el.scrollLeft-window.railOffset))).toBeLessThan(3);
+});
