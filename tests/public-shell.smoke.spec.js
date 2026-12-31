@@ -1911,3 +1911,67 @@ test('current service contract rechecks the week and session before a single ren
  await expect(page.locator('#toast')).toContainText('Solicitação enviada');
  expect(await page.evaluate(()=>window.tripRoutes)).toContain('trips');
 });
+
+test('Explore separates the city of Rio de Janeiro from dated nights and saved searches on mobile',async({page})=>{
+ await page.setViewportSize({width:360,height:780});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};window.profile={id:'guest',full_name:'QA'};
+  const place={id:'rio',city:'Rio de Janeiro',name:'Hotel da Orla',state:'RJ',country:'Brasil',is_catalog:true};
+  window.resorts=[place,{...place,id:'sul',city:'Rio do Sul',state:'SC'}];
+  const week=(id,city,start,end)=>({listing_id:id,city,title:'Férias '+id,resort_name:'Hotel da Orla',
+   listing_type:'exchange',owner_id:'host',start_date:start,end_date:end});
+  const rows=[week('mar',place.city,'2030-03-04','2030-03-11'),week('out',place.city,'2029-12-25','2030-01-01'),
+   week('jan',place.city,'2029-12-30','2030-01-06'),week('other','Rio do Sul','2030-01-03','2030-01-10')];
+  window.sb.rpc=async name=>({data:name==='marketplace_listings'?rows:[]});
+  const from=window.sb.from.bind(window.sb);
+  window.sb.from=table=>table==='saved_searches'?{upsert:async row=>{window.savedQA=row;return {error:null}}}:from(table);
+  window.searchText='Rio de Janeiro';window.filterType='Todos';
+  await window.go('explore');
+ });
+ const results=page.locator('.explore-offer-grid [data-listing]');
+ await expect(results).toHaveCount(3);
+ await expect(page.locator('[data-listing="mar"]')).toBeVisible();
+ await page.locator('#saveTravelSearch').click();
+ await expect.poll(()=>page.evaluate(()=>window.savedQA)).toMatchObject({month:null,search_terms:['rio de janeiro']});
+ const search=page.locator('#exploresearch');
+ await search.fill('Rio de Janeiro em janeiro');
+ await expect(results).toHaveCount(1);
+ await expect(page.locator('[data-listing="jan"]')).toBeVisible();
+ await page.locator('#saveTravelSearch').click();
+ await expect.poll(()=>page.evaluate(()=>window.savedQA.month)).toEqual('01');
+ await search.fill('Rio de Janeiro em julho');
+ await expect(page.locator('.explore-catalog-fallback')).toBeVisible();
+ await expect(page.locator('.explore-catalog-fallback')).toContainText('A disponibilidade precisa ser confirmada');
+ await expect(page.locator('.explore-catalog-fallback [data-resort="rio"]')).toHaveCount(1);
+ await expect(page.locator('.explore-catalog-fallback [data-resort="sul"]')).toHaveCount(0);
+ await expect(results).toHaveCount(0);
+});
+
+test('Explore restricts themed searches to the named city across weeks, homes and catalog cards',async({page})=>{
+ await page.setViewportSize({width:320,height:720});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};window.profile={id:'guest',full_name:'QA'};
+  const places=[{id:'for',city:'Fortaleza',state:'CE'},{id:'nat',city:'Natal',state:'RN'}];
+  window.resorts=places.map(p=>({...p,name:'Praia Hotel',country:'Brasil',is_catalog:true}));
+  const weeks=places.map(p=>({...p,title:'Praia e descanso',resort_id:p.id,listing_id:p.id,owner_id:'host',
+    listing_type:'rental',price:1000,currency:'BRL',start_date:'2030-07-05',end_date:'2030-07-12'}));
+  window.sb.rpc=async name=>({data:name==='marketplace_listings'?weeks:[]});
+  const from=window.sb.from.bind(window.sb);
+  const homes=places.map(p=>({...p,title:'Casa na praia',property_type:'house',owner_id:'host',country:'Brasil'}));
+  const pending=new Proxy({},{get:(_,key)=>key==='then'?done=>done({data:homes}):()=>pending});
+  window.sb.from=table=>table==='host_properties'?pending:from(table);
+  window.searchText='praia em Fortaleza';window.filterType='Todos';
+  await window.go('explore');
+ });
+ for(const field of ['listing','host-property','resort']){
+  await expect(page.locator('#main [data-'+field+'="for"]').first()).toBeVisible();
+  await expect(page.locator('#main [data-'+field+'="nat"]')).toHaveCount(0);
+ }
+ await page.locator('#exploresearch').fill('Natal');
+ await expect(page.locator('#main .market-card-photo[data-listing="nat"]')).toBeVisible();
+ await expect(page.locator('#main [data-listing="for"]')).toHaveCount(0);
+});
