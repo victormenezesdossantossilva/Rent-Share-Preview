@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071735"><link rel="preconnect" href="https://zefkspyjhpdcsqtyobck.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="dns-prefetch" href="//images.unsplash.com"><link rel="dns-prefetch" href="//media.omnibees.com"><meta name="description" content="SwapStay — Compartilhe a liberdade. Sinta-se em casa. Alugue, troque e compartilhe semanas de hospedagem."><link rel="ard" href="/.well-known/ard.json" type="application/ard+json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SwapStay"><meta name="swapstay-services" content="rent_listing"><meta name="swapstay-release" content="2026.12.31-global-v17"><meta name="format-detection" content="telephone=no"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><link rel="icon" href="/icon-512.svg" type="image/svg+xml" sizes="512x512"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="canonical" href="https://swapstay.com.br/">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071735"><link rel="preconnect" href="https://zefkspyjhpdcsqtyobck.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="dns-prefetch" href="//images.unsplash.com"><link rel="dns-prefetch" href="//media.omnibees.com"><meta name="description" content="SwapStay — Compartilhe a liberdade. Sinta-se em casa. Alugue, troque e compartilhe semanas de hospedagem."><link rel="ard" href="/.well-known/ard.json" type="application/ard+json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SwapStay"><meta name="swapstay-services" content="rent_listing"><meta name="swapstay-release" content="2026.12.31-global-v18"><meta name="format-detection" content="telephone=no"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><link rel="icon" href="/icon-512.svg" type="image/svg+xml" sizes="512x512"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="canonical" href="https://swapstay.com.br/">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR">
 <meta property="og:title" content="SwapStay • Comunidade de viajantes">
 <meta property="og:description" content="Compartilhe suas viagens, conheça outros viajantes e descubra hospedagens para alugar ou trocar.">
@@ -171,6 +171,8 @@
 #app>.top>.row>.btn.light{background:#ffffff09!important;color:#e9efff!important;border:1px solid #ffffff21!important}
 #app>.top>.row>.header-bell{position:relative;width:40px;min-width:40px;padding:0!important;display:grid;place-items:center}
 #app>.top>.row>.header-install,#app>.top>.row>.header-clubs{display:inline-flex;justify-content:center;align-items:center;gap:7px}
+#app>.top>.row>.header-install[hidden]{display:none!important}
+@media(display-mode:standalone){#app>.top>.row>.header-install{display:none!important}}
 #app>.top .header-install svg{display:block;flex:none;width:18px;height:18px}
 #app>.top>.row>#accountbtn{background:#e1e6ff!important;color:#142451!important;border:1px solid #e1e6ff!important;padding:0 18px!important;font-weight:750}
 #app>.top>.row>.btn.light:hover{background:#ffffff1c!important;border-color:#ffffff45!important}
@@ -224,7 +226,7 @@
  });
  window.__swapstaySupabaseReady.catch(()=>{});
 })();
-</script><script src="/app.js?v=20261231-global-v17" defer></script><script>
+</script><script src="/app.js?v=20261231-global-v18" defer></script><script>
 (function(){
  const intro=document.getElementById('brandIntro'),app=document.getElementById('app');
  if(!intro)return;
@@ -419,9 +421,11 @@
 <script id="swapstay-pwa-install-invite-v1">
 (function(){
  'use strict';
- var deferredPrompt=null, banner=null, dismissedKey='swapstay:pwa-install-dismissed:v1';
+ let deferredPrompt=null,banner=null,pending=false,installed=false;
+ const dismissedKey='swapstay:pwa-install-dismissed:v1';
+ const standalone=window.matchMedia?.('(display-mode: standalone)');
  function isStandalone(){
-  return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
+  return !!standalone?.matches||navigator.standalone===true;
  }
  function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(/Macintosh/i.test(navigator.userAgent)&&navigator.maxTouchPoints>1)}
  function isAndroid(){return /android/i.test(navigator.userAgent)}
@@ -433,8 +437,43 @@
   removeBanner();
  }
  function removeBanner(){if(banner&&banner.parentNode)banner.parentNode.removeChild(banner);banner=null}
+ function isInstalled(){return installed||isStandalone()}
+ function syncButton(){
+  const button=document.getElementById('installAppBtn');
+  if(button){
+   button.hidden=isInstalled();
+   button.disabled=pending;
+   button.classList.toggle('install-ready',!!deferredPrompt&&!isInstalled());
+  }
+  if(isInstalled()||pending)removeBanner();
+ }
+ // Both the header and the invitation consume the same one-shot browser event.
+ async function request(){
+  if(isInstalled())return 'installed';
+  if(pending)return 'pending';
+  const event=deferredPrompt;
+  if(!event)return 'manual';
+  pending=true;deferredPrompt=null;syncButton();
+  try{
+   const result=await event.prompt();
+   const choice=event.userChoice?await event.userChoice:result;
+   if(isInstalled()||choice?.outcome==='accepted'){
+    dismiss(14);
+    return 'accepted';
+   }
+   dismiss(3);
+   return 'dismissed';
+  }catch{
+   dismiss(1);
+   return 'manual';
+  }finally{pending=false;syncButton()}
+ }
+ window.swapstayInstall=Object.freeze({
+  isIOS,isStandalone,isInstalled,removeBanner,request,
+  available:()=>!!deferredPrompt&&!pending&&!isInstalled()
+ });
  function showBanner(){
-  if(isStandalone()||wasDismissed()||banner)return;
+  if(isInstalled()||pending||wasDismissed()||banner||document.querySelector('#modalroot [role="dialog"],#auth:not(.hidden)'))return;
   if(!deferredPrompt&&!isIOS()&&!isAndroid())return;
   banner=document.createElement('section');
   banner.id='swapstay-install-invite';
@@ -445,18 +484,13 @@
   banner.addEventListener('click',async function(event){
    var action=event.target.closest('[data-install-action]');
    if(event.target.closest('[data-install-close]')||event.target.closest('[data-install-done]')){dismiss(14);return}
-   if(!action)return;
+   if(!action||!banner||pending||isInstalled())return;
    if(deferredPrompt){
-    try{
-     deferredPrompt.prompt();
-     var choice=await deferredPrompt.userChoice;
-     deferredPrompt=null;
-     if(choice&&choice.outcome==='accepted'){removeBanner();return}
-     dismiss(3);
-    }catch(error){dismiss(1)}
+    const result=await request();
+    if(result==='manual'&&!document.querySelector('#modalroot [role="dialog"]'))window.openInstallGuide?.();
    }else{
     var steps=isIOS()
-      ?'<strong>Como instalar no iPhone/iPad</strong><ol><li>Toque em <b>Compartilhar</b> no Safari.</li><li>Escolha <b>Adicionar à Tela de Início</b>.</li><li>Confirme em <b>Adicionar</b>.</li></ol>'
+      ?'<strong>Como instalar no iPhone/iPad</strong><ol><li>Toque em <b>Compartilhar</b> no Safari.</li><li>Escolha <b>Adicionar à Tela de Início</b> e confirme.</li><li>Abra o SwapStay pelo ícone e ative os alertas em <b>Notificações</b>.</li></ol>'
       :'<strong>Como instalar no Android</strong><ol><li>Abra o menu ⋮ do navegador.</li><li>Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li><li>Confirme a instalação.</li></ol>';
     var guide=document.createElement('div');guide.className='ss-install-guide';guide.innerHTML=steps;
     banner.querySelector('.ss-install-guide')?.remove();
@@ -469,11 +503,17 @@
   });
  }
  window.addEventListener('beforeinstallprompt',function(event){
-  event.preventDefault();deferredPrompt=event;
-  if(!isStandalone()&&!wasDismissed())setTimeout(showBanner,2200);
+  if(isInstalled()||pending)return;
+  event.preventDefault();deferredPrompt=event;syncButton();
+  if(!wasDismissed())setTimeout(showBanner,2200);
  });
- window.addEventListener('appinstalled',function(){deferredPrompt=null;removeBanner();try{localStorage.removeItem(dismissedKey)}catch(e){}});
- function boot(){if(isStandalone()||wasDismissed())return;setTimeout(showBanner,9000)}
+ window.addEventListener('appinstalled',()=>{
+  installed=true;deferredPrompt=null;syncButton();
+  try{localStorage.removeItem(dismissedKey)}catch{}
+ });
+ standalone?.addEventListener?.('change',syncButton);
+ window.addEventListener('pageshow',syncButton);
+ function boot(){syncButton();if(!isInstalled()&&!wasDismissed())setTimeout(showBanner,9000)}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
 </script>

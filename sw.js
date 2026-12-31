@@ -1,7 +1,7 @@
 /* SwapStay service worker: offline app shell + push.
    Never cache authenticated Supabase/API responses or private user data. */
-const SHELL_CACHE = 'swapstay-shell-v90';
-const SHELL_ASSETS = ['/', '/index.html', '/app.js?v=20261231-global-v17', '/assets/vendor/supabase-2.121.0.js', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon.svg', '/brand-wordmark.svg', '/apple-touch-icon.svg', '/apple-touch-icon.png'];
+const SHELL_CACHE = 'swapstay-shell-v91';
+const SHELL_ASSETS = ['/', '/index.html', '/app.js?v=20261231-global-v18', '/assets/vendor/supabase-2.121.0.js', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon.svg', '/brand-wordmark.svg', '/apple-touch-icon.svg', '/apple-touch-icon.png'];
 
 function canStore(response) {
   return response.ok && !response.redirected &&
@@ -113,19 +113,34 @@ self.addEventListener('push', event => {
   })());
 });
 
+// Older dispatchers still build absolute Pages links. Reconstruct only their
+// three notification routes on the official site, never an arbitrary redirect.
+function notificationTarget(raw){
+  const root=new URL('/',self.location.origin);
+  let target;
+  try{target=new URL(raw||'/',root)}catch{return root}
+  if(target.username||target.password)return root;
+  if(target.origin===root.origin)return target;
+  if(root.origin!=='https://swapstay.com.br'||target.origin!=='https://rent-share-preview2.pages.dev'||
+     target.pathname!=='/'||target.hash)return root;
+  const params=[...target.searchParams];
+  if(params.length!==1)return root;
+  const [name,value]=params[0];
+  const valid=name==='openNotifications'?value==='1':
+    (name==='openChat'||name==='openListing')&&/^[a-z0-9_-]{1,128}$/i.test(value);
+  if(valid)root.searchParams.set(name,value);
+  return root;
+}
+
 self.addEventListener('notificationclick', event => {
   const openReceipt=event.notification.data?.openReceipt;
   if(openReceipt)event.waitUntil(confirmPush('opened',openReceipt));
   event.notification.close();
-  let target;
-  try {
-    target = new URL(event.notification.data?.url || '/', self.location.origin);
-    if (target.origin !== self.location.origin) target = new URL('/', self.location.origin);
-  } catch (_) { target = new URL('/', self.location.origin); }
+  const target=notificationTarget(event.notification.data?.url);
   event.waitUntil((async () => {
     const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of clientsList) {
-      if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+      if (new URL(client.url).origin===self.location.origin && 'focus' in client) {
         await client.focus();
         if ('navigate' in client && client.url !== target.href) await client.navigate(target.href);
         if (!openReceipt && event.notification.data?.notificationId) client.postMessage({ type: 'SWAPSTAY_PUSH_OPENED', notificationId: event.notification.data.notificationId });

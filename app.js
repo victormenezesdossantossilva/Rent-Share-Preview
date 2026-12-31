@@ -219,19 +219,48 @@ function head(t,s,extra){return '<div class="head"><div><h1>'+t+'</h1><div class
 function navIcon(name){const p={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plane:'<path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/>', 'layout-dashboard':'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>', 'user-round':'<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>', 'users-round':'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', 'message-circle':'<path d="M21 11.5a8.5 8.5 0 0 1-12.7 7.4L3 21l2.1-5.3A8.5 8.5 0 1 1 21 11.5Z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>', 'briefcase-business':'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>',heart:'<path d="M20.8 8.7c0 5.5-8.8 11.3-8.8 11.3S3.2 14.2 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z"/>','calendar-days':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',luggage:'<rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2M8 21v-3M16 21v-3M8 11v6M16 11v6"/>','messages-square':'<path d="M21 15a3 3 0 0 1-3 3H8l-5 3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/><path d="M8 9h8M8 13h5"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',star:'<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>','circle-help':'<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.7c-1.2 1.2-1.9 1.4-1.9 3M12 17h.01"/>','chart-no-axes-combined':'<path d="M3 3v18h18M7 14l4-4 4 3 6-7"/><path d="M17 6h4v4"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};return '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(p[name]||p['circle-help'])+'</svg>'}
 function navMarkup(){return navs.filter(n=>n[0]!=='executive'||isLumaAdmin).map(n=>'<button class="navbtn '+(page===n[0]?'active':'')+'" data-page="'+n[0]+'" '+(page===n[0]?'aria-current="page"':'')+'><span>'+navIcon(n[1])+'</span>'+n[2]+(n[0]==='notifications'&&unreadNotificationCount?'<i class="nav-unread-count">'+(unreadNotificationCount>99?'99+':unreadNotificationCount)+'</i>':'')+(n[0]==='chat'&&unreadMessageCount?'<i class="nav-unread-count">'+(unreadMessageCount>99?'99+':unreadMessageCount)+'</i>':'')+'</button>').join('')}
 function drawNav(){ $('side').innerHTML=navMarkup()+'<div class="notice">Conta conectada à plataforma SwapStay. Dados reais aparecem conforme permissões e conteúdo cadastrado.</div>'; const primaryNav=['home','community','explore','profile'].map(id=>navs.find(n=>n[0]===id)); $('bottom').innerHTML=primaryNav.map(n=>'<button type="button" class="'+(page===n[0]?'active':'')+'" data-page="'+n[0]+'" aria-label="'+n[2]+'" '+(page===n[0]?'aria-current="page"':'')+'><b>'+navIcon(n[1])+'</b><span>'+(n[0]==='profile'?'Perfil':n[2])+'</span></button>').join('')+'<button type="button" class="'+(!primaryNav.some(n=>n[0]===page)?'active':'')+'" data-mobile-more aria-label="Abrir todas as abas do SwapStay" aria-haspopup="dialog" aria-expanded="false"><b>'+navIcon('menu')+'</b><span>Menu</span></button>';const bell=$("headerNoticeCount");if(bell){bell.textContent=unreadNotificationCount>99?'99+':String(unreadNotificationCount);bell.classList.toggle('hidden',!unreadNotificationCount);bell.setAttribute('aria-label',unreadNotificationCount+' notificações não lidas')}const chatBadge=$("headerChatCount");if(chatBadge){chatBadge.textContent=unreadMessageCount>99?'99+':String(unreadMessageCount);chatBadge.classList.toggle('hidden',!unreadMessageCount);chatBadge.setAttribute('aria-label',unreadMessageCount+' mensagens não lidas')} }
-let deferredInstallPrompt=null;
-window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredInstallPrompt=event;const b=document.getElementById('installAppBtn');if(b){b.classList.add('install-ready');b.setAttribute('aria-label','Instalar SwapStay neste dispositivo')}});
-window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;toast('SwapStay instalado com sucesso neste dispositivo!')});
-async function openInstallGuide(){await ensureSecondaryStyles();
- const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),android=/android/i.test(navigator.userAgent),desktop=/windows|macintosh|linux/i.test(navigator.userAgent)&&!ios&&!android;
- const installAction=deferredInstallPrompt?'<button class="btn blue block" data-run-install>Instalar SwapStay agora</button>':'<div class="notice">Se o navegador oferecer <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>, use essa opção.</div>';
- const iosCard='<article class="install-guide-card"><b>iPhone / iPad</b><p>1. Abra no <strong>Safari</strong>.<br>2. Toque em <strong>Compartilhar</strong> (quadrado com seta).<br>3. Escolha <strong>Adicionar à Tela de Início</strong> e confirme.</p></article>';
- const androidCard='<article class="install-guide-card"><b>Android</b><p>1. Abra no Chrome.<br>2. Toque no menu <strong>⋮</strong>.<br>3. Escolha <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</p></article>';
- const desktopCard='<article class="install-guide-card"><b>Computador</b><p>No Chrome ou Edge, use o ícone de instalação na barra de endereço ou o menu do navegador e selecione <strong>Instalar SwapStay</strong>.</p></article>';
- const cards=ios?iosCard:android?androidCard:desktop?desktopCard:iosCard+androidCard+desktopCard;
- modal('Baixe o SwapStay','<p class="muted">Tenha o SwapStay sempre à mão, com abertura rápida e experiência em tela cheia. A instalação é feita pelo navegador.</p>'+installAction+'<div class="install-guide-grid">'+cards+'</div><div class="notice">No iPhone, adicione pelo Safari e depois abra o ícone criado na Tela de Início.</div>');
+const install=window.swapstayInstall;
+const installText=(pt,en,es)=>({pt,en,es})[appLanguage]||pt;
+window.addEventListener('appinstalled',()=>{
+ if($('modalroot')?.querySelector('.install-guide-grid'))closeModal();
+ toast(installText('SwapStay instalado neste dispositivo.','SwapStay installed on this device.','SwapStay instalado en este dispositivo.'));
+});
+async function openInstallGuide(){
+ if(install.isInstalled())return;
+ const prior=$('modalroot').firstElementChild;
+ install.removeBanner();
+ await ensureSecondaryStyles();
+ if(install.isInstalled()||$('modalroot').firstElementChild!==prior)return;
+ const ios=install.isIOS(),android=/android/i.test(navigator.userAgent);
+ const title=ios?'iPhone / iPad':android?'Android':installText('Computador','Computer','Computadora');
+ const steps=ios?installText(
+  'No Safari, toque em <strong>Compartilhar</strong>. Escolha <strong>Adicionar à Tela de Início</strong> e confirme em <strong>Adicionar</strong>.',
+  'In Safari, tap <strong>Share</strong>. Choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.',
+  'En Safari, toca <strong>Compartir</strong>. Elige <strong>Añadir a pantalla de inicio</strong> y confirma con <strong>Añadir</strong>.'):
+  android?installText(
+   'Abra o menu <strong>⋮</strong> do Chrome. Selecione <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong> e confirme.',
+   'Open the Chrome <strong>⋮</strong> menu. Choose <strong>Install app</strong> or <strong>Add to Home screen</strong> and confirm.',
+   'Abre el menú <strong>⋮</strong> de Chrome. Elige <strong>Instalar aplicación</strong> o <strong>Añadir a pantalla de inicio</strong> y confirma.'):
+  installText('No Chrome ou Edge, use o ícone de instalação na barra de endereço ou a opção de instalar no menu do navegador.',
+   'In Chrome or Edge, use the install icon in the address bar or the install option in the browser menu.',
+   'En Chrome o Edge, usa el icono de instalación de la barra de direcciones o la opción de instalar del menú.');
+ const action=install.available()?'<button type="button" class="btn blue block" data-run-install>'+installText('Instalar SwapStay agora','Install SwapStay now','Instalar SwapStay ahora')+'</button>':'';
+ const next=installText('Abra pelo ícone do SwapStay, entre na sua conta e escolha <strong>Notificações</strong> para ativar os alertas neste aparelho.',
+  'Open the SwapStay icon, sign in and choose <strong>Notifications</strong> to enable alerts on this device.',
+  'Abre el icono de SwapStay, inicia sesión y elige <strong>Notificaciones</strong> para activar los avisos en este dispositivo.');
+ modal(installText('Instalar SwapStay','Install SwapStay','Instalar SwapStay'),'<div data-no-translate>'+action+
+  '<div class="install-guide-grid" style="grid-template-columns:1fr"><article class="install-guide-card"><b>'+title+'</b><p>'+steps+'</p></article></div><p class="muted">'+next+'</p></div>');
 }
-async function runInstallPrompt(){if(!deferredInstallPrompt){openInstallGuide();return}const promptEvent=deferredInstallPrompt;deferredInstallPrompt=null;try{await promptEvent.prompt();const choice=await promptEvent.userChoice;if(choice?.outcome!=='accepted')toast('Você pode instalar o SwapStay depois pelo menu do navegador.')}catch(error){console.warn('PWA install prompt',error);openInstallGuide()}}
+async function runInstallPrompt(){
+ const button=$('modalroot')?.querySelector('[data-run-install]');
+ if(button?.disabled)return;
+ if(button)button.disabled=true;
+ const outcome=await install.request();
+ if(!button?.isConnected||outcome==='pending')return;
+ if(outcome==='accepted'||outcome==='installed'){closeModal();return}
+ button.remove();
+ if(outcome==='dismissed')toast(installText('Você pode instalar mais tarde pelo menu do navegador.','You can install later in the browser menu.','Puedes instalar más tarde desde el menú del navegador.'));
+}
 function modal(title,body){$('modalroot').innerHTML='<div class="modalback" data-backdrop><section class="modal" role="dialog" aria-modal="true"><div class="modalhead"><h2>'+esc(title)+'</h2><button class="close" data-close aria-label="Fechar">×</button></div><div style="height:1px;background:#e2e9f2;margin:13px 0"></div>'+body+'</section></div>'}
 let mobileMenuScrollY=null;
 function lockMobileMenuScroll(){if(mobileMenuScrollY!==null)return;mobileMenuScrollY=window.scrollY||window.pageYOffset||0;document.documentElement.classList.add('ss-menu-open');document.body.classList.add('ss-menu-open');document.body.style.position='fixed';document.body.style.top='-'+mobileMenuScrollY+'px';document.body.style.left='0';document.body.style.right='0';document.body.style.width='100%';document.body.style.overflow='hidden'}
@@ -294,7 +323,7 @@ async function callApi(op,body,expectedOwner){
 function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261231-global-v17').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261231-global-v18').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 async function savePassword(){const module=await ensureAuthScreens();return module.savePassword()}
 async function forgot(){const module=await ensureAuthScreens();return module.forgot()}
@@ -916,9 +945,9 @@ function pickBrazilRegionalResorts(rows){
 async function shouldOfferDevicePush(owner){
  let timeout;
  const check=async()=>{
-  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
-  if(!window.isSecureContext||!navigator.serviceWorker)return false;
-  if(ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)return true;
+  if(!window.isSecureContext)return false;
+  if(install.isIOS()&&!install.isStandalone())return 'install';
+  if(!navigator.serviceWorker)return false;
   if(!window.PushManager||!window.Notification||Notification.permission==='denied')return false;
   if(Notification.permission==='default')return true;
   const reg=await navigator.serviceWorker.getRegistration('/');
@@ -942,7 +971,7 @@ async function home(){
    sb.from('swapstay_club_members').select('club_id').eq('user_id',user.id).limit(1)
   ]);
   if(user?.id!==homeOwner||page!=='home')return;
-  needsPushOptIn=pushResult.status==='fulfilled'&&pushResult.value===true;
+  needsPushOptIn=pushResult.status==='fulfilled'&&pushResult.value;
   if(joinedResult.status==='fulfilled'&&!joinedResult.value.error)showClubsWelcome=!(joinedResult.value.data||[]).length;else{showClubsWelcome=true;console.warn('Visibilidade de boas-vindas dos Clubs em modo seguro:',joinedResult.status==='rejected'?joinedResult.reason:joinedResult.value.error)}
   try{
    const consent=await sb.from('luma_personalization_consents').select('consented,revoked_at').eq('user_id',user.id).maybeSingle();
@@ -966,7 +995,10 @@ async function home(){
  const main=$('main');
  const homeParts=[
   ()=>'<section class="home-hero"><div class="home-hero-content"><span class="home-overline">COMPARTILHE A LIBERDADE · SINTA-SE EM CASA</span><h1>Viajar melhor.<br><em>Compartilhar possibilidades.</em></h1><p>Descubra resorts, encontre semanas para alugar ou trocar e conecte-se com uma comunidade que também ama viajar.</p><form id="homeSearchForm" class="home-search"><span>⌕</span><input id="homeSearchInput" aria-label="Buscar destino, cidade ou resort" placeholder="Descreva a viagem que você sonha: praia, serra, família, julho..."><button type="submit">Buscar destinos <b>→</b></button></form><div class="home-hero-links"><button data-page="explore">Explorar resorts e ofertas</button><button data-page="community">Conhecer a comunidade</button></div></div></section>',
-  ()=>needsPushOptIn?'<section class="home-clubs-welcome" role="region" aria-label="Ative notificações do SwapStay"><div class="home-clubs-welcome-icon" aria-hidden="true">🔔</div><div class="home-clubs-welcome-copy"><span class="home-overline">FIQUE POR DENTRO</span><h2>Receba avisos importantes sobre suas viagens.</h2><p>Ative as notificações neste dispositivo para acompanhar mensagens, pedidos e novidades mesmo quando não estiver com o SwapStay aberto.</p></div><button class="btn blue" data-page="notifications">Ativar notificações <b>→</b></button></section>':'',
+  ()=>needsPushOptIn==='install'?'<section class="home-clubs-welcome"><div class="home-clubs-welcome-copy"><span class="home-overline">SWAPSTAY</span><h2>'+
+   installText('Receba avisos no seu iPhone ou iPad','Get alerts on your iPhone or iPad','Recibe avisos en tu iPhone o iPad')+'</h2><p>'+
+   installText('Adicione o SwapStay à Tela de Início e abra pelo ícone antes de ativar as notificações.','Add SwapStay to your Home Screen and open the icon before turning on notifications.','Añade SwapStay a tu pantalla de inicio y ábrelo desde el icono antes de activar las notificaciones.')+
+   '</p></div><button class="btn blue" data-install-app>'+installText('Como instalar','How to install','Cómo instalar')+'</button></section>':needsPushOptIn?'<section class="home-clubs-welcome" role="region" aria-label="Ative notificações do SwapStay"><div class="home-clubs-welcome-icon" aria-hidden="true">🔔</div><div class="home-clubs-welcome-copy"><span class="home-overline">FIQUE POR DENTRO</span><h2>Receba avisos importantes sobre suas viagens.</h2><p>Ative as notificações neste dispositivo para acompanhar mensagens, pedidos e novidades mesmo quando não estiver com o SwapStay aberto.</p></div><button class="btn blue" data-page="notifications">Ativar notificações <b>→</b></button></section>':'',
   ()=>showClubsWelcome?'<section class="home-clubs-welcome" role="region" aria-labelledby="homeClubsTitle"><div class="home-clubs-welcome-icon" aria-hidden="true">✦</div><div class="home-clubs-welcome-copy"><span class="home-overline">SWAPSTAY CLUBS · SUA COMUNIDADE DE VIAGEM</span><h2 id="homeClubsTitle">Sua próxima viagem começa com boas conexões.</h2><p>Encontre pessoas que amam praia, montanha, viagens em família e novas experiências. Descubra conversas, dicas e encontros — mesmo quando não estiver viajando.</p></div><button class="btn blue" data-page="clubs">Conhecer os Clubs <b>→</b></button></section>':'',
   ()=>'<section class="home-trust-row"><div><b>✦ Descubra</b><span>Novos destinos e empreendimentos</span></div><div><b>⇄ Conecte</b><span>Aluguel e troca entre viajantes</span></div><div><b>♡ Compartilhe</b><span>Experiências e dicas de viagem</span></div></section>',
   ()=>{const featured=pickBrazilRegionalResorts(resortDirectory());const resortTiles=featured.map(r=>'<button class="home-destination" data-resort="'+r.id+'">'+stayPhoto(resortResponsiveImageUrl(r.cover_url),r.name,resortResponsiveImageAttrs(r.cover_url))+'<span class="home-destination-shade"></span><span class="home-destination-copy"><small>'+esc(r.featured_region||'Brasil')+' · '+esc([r.city,r.state].filter(Boolean).join(' · '))+'</small><b>'+esc(r.name)+'</b><em>Conhecer empreendimento →</em></span></button>').join('');return '<section class="home-section"><div class="home-section-heading"><div><span class="home-overline">INSPIRAÇÃO PARA VIAJAR</span><h2>Destinos em destaque</h2><p>Explore empreendimentos e conheça sua estrutura.</p></div><button class="home-text-link" data-page="explore">Ver todos os resorts <b>→</b></button></div><div class="home-destinations">'+(resortTiles||'<div class="card empty">O catálogo de destinos está sendo atualizado.</div>')+'</div></section>'},
@@ -1393,13 +1425,13 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261231-global-v17';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261231-global-v18';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261231-global-v17&retry='+secondaryRetries):import('/secondary-screens.js?v=20261231-global-v17')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261231-global-v18&retry='+secondaryRetries):import('/secondary-screens.js?v=20261231-global-v18')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
@@ -1699,7 +1731,7 @@ function ensureLumaStyles(){
 async function ensureLuma(){
  if(!lumaModulePromise)lumaModulePromise=(async()=>{
   await ensureLumaStyles();
-  const module=await import('/luma.js?v=20261231-global-v17');
+  const module=await import('/luma.js?v=20261231-global-v18');
   return module.initLuma({sb,toast,getUser:()=>user,getLanguage:()=>appLanguage});
  })().catch(error=>{lumaModulePromise=null;throw error});
  return lumaModulePromise;

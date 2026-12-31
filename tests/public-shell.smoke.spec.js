@@ -2712,3 +2712,143 @@ test('Explore interrupted connection keeps the cached view and ignores a late re
   await expect(page.locator('#exploresearch')).toHaveCount(0);
   expect(count).toBe(2);
 });
+
+async function installEvent(page){
+  await page.evaluate(()=>{
+    const event=new Event('beforeinstallprompt',{cancelable:true});
+    window.promptCount=0;
+    event.prompt=async()=>{window.promptCount++};
+    event.userChoice=new Promise(resolve=>{window.finishInstall=outcome=>resolve({outcome})});
+    window.dispatchEvent(event);
+  });
+  await expect(page.locator('#swapstay-install-invite')).toBeVisible({timeout:7000});
+}
+
+test('install flow consumes one native event even after two rapid touches or a second entry point',async({page})=>{
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+  await installEvent(page);
+  await page.evaluate(()=>{
+    const b=document.querySelector('[data-install-action]');b.click();b.click();
+  });
+  expect(await page.evaluate(()=>window.promptCount)).toBe(1);
+  await page.evaluate(()=>window.finishInstall('dismissed'));
+  await expect(page.locator('#swapstay-install-invite')).toHaveCount(0);
+  await page.locator('#installAppBtn').click();
+  await expect(page.locator('#modalroot .install-guide-card')).toBeVisible();
+  await expect(page.locator('[data-run-install]')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.promptCount)).toBe(1);
+});
+
+test('install flow switches from guide to installed state without keeping an invitation',async({page})=>{
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+  await installEvent(page);
+  await page.locator('#installAppBtn').click();
+  await expect(page.locator('[data-run-install]')).toBeVisible();
+  await expect(page.locator('#swapstay-install-invite')).toHaveCount(0);
+  await page.locator('[data-run-install]').click();
+  await page.evaluate(()=>{window.finishInstall('accepted');window.dispatchEvent(new Event('appinstalled'))});
+  await expect(page.locator('#installAppBtn')).toBeHidden();
+  await expect(page.locator('#modalroot [role=dialog]')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.promptCount)).toBe(1);
+});
+
+test('install flow recognizes iPad desktop mode before asking for permission',async({page})=>{
+  await pushFixture(page);
+  await page.evaluate(async()=>{
+    Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Safari/605.1'});
+    Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5});
+    await window.go('notifications');
+  });
+  await page.locator('.device-push [data-install-app]').click();
+  await expect(page.locator('#modalroot .install-guide-card')).toContainText('Adicionar à Tela de Início');
+  await expect(page.locator('#modalroot')).not.toContainText('Computador');
+  expect(await page.evaluate(()=>window.pushFixture.prompts)).toBe(0);
+});
+
+test('device push rechecks this phone on resume even when permission is unchanged',async({page})=>{
+  await pushFixture(page);
+  const panel=page.locator('.device-push');
+  await expect(panel).toHaveAttribute('data-state','active');
+  for(const [change,expected] of [[{expired:true},'expired'],[{expired:false,saved:false},'missing'],
+    [{saved:true,enabled:false},'paused'],[{enabled:true},'active']]){
+    await page.evaluate(patch=>{
+      Object.assign(window.pushFixture,patch);
+      document.dispatchEvent(new Event('visibilitychange'));
+    },change);
+    await expect(panel).toHaveAttribute('data-state',expected);
+  }
+  expect(await page.evaluate(()=>[window.pushFixture.prompts,window.pushFixture.api])).toEqual([0,[]]);
+});
+
+test('device push shows a missing enrollment when permission succeeded but registration failed',async({page})=>{
+  await pushFixture(page);
+  await page.evaluate(async()=>{
+    Object.assign(window.pushFixture,{permission:'default',saved:false,attached:false,rejectRegistration:true});
+    await window.go('notifications');
+  });
+  const panel=page.locator('.device-push');
+  await expect(panel).toHaveAttribute('data-state','permission');
+  await panel.locator('[data-enablepush]').click();
+  await expect(panel).toHaveAttribute('data-state','missing');
+  await expect(panel.locator('[data-local-display]')).toHaveCount(0);
+  await page.evaluate(()=>window.pushFixture.rejectRegistration=false);
+  await panel.locator('[data-enablepush]').click();
+  await expect(panel).toHaveAttribute('data-state','active');
+  expect(await page.evaluate(()=>window.pushFixture.prompts)).toBe(1);
+});
+
+test('install flow on standalone iOS hides installation and waits for the notification gesture',async({page})=>{
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'standalone',{configurable:true,value:true});
+    Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)'});
+  });
+  await pushFixture(page);
+  await expect(page.locator('#installAppBtn')).toBeHidden();
+  await page.evaluate(async()=>{
+    Object.assign(window.pushFixture,{permission:'default',attached:false,saved:false});
+    window.dispatchEvent(new Event('beforeinstallprompt',{cancelable:true}));
+    await window.go('notifications');
+  });
+  const panel=page.locator('.device-push');
+  await expect(panel).toHaveAttribute('data-state','permission');
+  expect(await page.evaluate(()=>window.pushFixture.prompts)).toBe(0);
+  await panel.locator('[data-enablepush]').click();
+  await expect(panel).toHaveAttribute('data-state','active');
+  expect(await page.evaluate(()=>window.pushFixture.prompts)).toBe(1);
+  await expect(page.locator('#swapstay-install-invite')).toHaveCount(0);
+});
+
+test('install flow on iPhone explains activation from home in the selected language',async({page})=>{
+  await pushFixture(page);
+  await page.setViewportSize({width:320,height:640});
+  await page.evaluate(async()=>{
+    Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)'});
+    window.appLanguage='es';
+    await window.go('home');
+  });
+  const action=page.locator('.home-clubs-welcome [data-install-app]');
+  await expect(action).toHaveText('Cómo instalar');
+  await action.click();
+  const dialog=page.locator('#modalroot [role=dialog]');
+  await expect(dialog).toContainText('Añadir a pantalla de inicio');
+  await expect(dialog).toContainText('Notificaciones');
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  expect(await page.evaluate(()=>window.pushFixture.prompts)).toBe(0);
+});
+
+test('install flow on Android offers manual steps if the browser prompt cannot open',async({page})=>{
+  await page.setViewportSize({width:360,height:700});
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (Linux; Android 14)'});
+    const event=new Event('beforeinstallprompt',{cancelable:true});
+    event.prompt=async()=>{throw Error('unavailable')};
+    window.dispatchEvent(event);
+  });
+  await page.locator('#swapstay-install-invite [data-install-action]').click({timeout:7000});
+  const dialog=page.locator('#modalroot [role=dialog]');
+  await expect(dialog).toContainText('Adicionar à tela inicial');
+  await expect(dialog).not.toContainText('iPhone');
+  await expect(dialog.locator('[data-run-install]')).toHaveCount(0);
+  await expect(page.locator('#installAppBtn')).toBeEnabled();
+});
