@@ -2049,3 +2049,155 @@ test('saving the same search once, retrying after a failure and changing account
  expect(await page.evaluate(()=>window.savedAttempts.map(row=>row.user_id))).toEqual(['traveler','traveler']);
  await expect(page.locator('#toast')).toHaveText('Outra conta');
 });
+
+async function savedSearchFixture(page,{width=360,count=2,fail=false,delay=false}={}){
+ await pushFixture(page);
+ await page.setViewportSize({width,height:780});
+ await page.evaluate(async({count,fail,delay})=>{
+  const earlier=window.sb.from;
+  const state=window.searchQA={fail,delay,writes:[],reads:[],rows:Array.from({length:count},(_,i)=>({
+   id:'search-'+i,user_id:'guest-a',query:i===0?'Aquiraz em julho':i===1?'São Paulo <img src=x> '+('abc'.repeat(20)):'Busca '+i,
+   active:i!==1,listing_type:i===0?'rental':'exchange',month:i===0?'07':null,updated_at:'2030-01-01T00:00:00Z'
+  }))};
+  window.sb.from=table=>{
+   if(table!=='saved_searches')return earlier(table);
+   const filters={};let mode='read',values;
+   const q={
+    select:()=>q,eq:(key,value)=>{filters[key]=value;return q},order:()=>q,
+    async range(first,last){
+     state.reads.push([first,last,filters.user_id]);
+     if(state.delay)await new Promise(resolve=>window.releaseSearchRead=resolve);
+     if(state.fail)throw new Error('offline');
+     return {data:state.rows.filter(row=>row.user_id===filters.user_id).slice(first,last+1).map(row=>({...row}))};
+    },
+    update:data=>{mode='update';values=data;return q},delete:()=>{mode='delete';return q},
+    async maybeSingle(){
+     state.writes.push({mode,filters,values});
+     if(state.delayWrite)await new Promise(resolve=>window.releaseSearchWrite=resolve);
+     if(state.rejectWrite)return {error:{message:'network'}};
+     const i=state.rows.findIndex(row=>Object.entries(filters).every(([key,value])=>row[key]===value));
+     if(i<0)return {data:null};
+     const row=state.rows[i];
+     if(mode==='delete')state.rows.splice(i,1);
+     else Object.assign(row,values);
+     return {data:mode==='delete'?{id:row.id}:{id:row.id,active:row.active,updated_at:row.updated_at}};
+    }
+   };return q;
+  };
+  await window.go('settings');
+ },{count,fail,delay});
+}
+
+test('saved alerts on a small phone pause, resume, cancel removal and reopen the right search',async({page})=>{
+ await savedSearchFixture(page,{width:320});
+ const root=page.locator('#savedSearchPreferenceList'),cards=root.locator('.ss-saved-search'),a=cards.first();
+ await expect(cards).toHaveCount(2);await expect(root.locator('img')).toHaveCount(0);
+ await expect(a).toContainText('Aluguel · julho');
+ await expect(a.locator('.ss-search-state')).toHaveText('Ativa');
+ await root.scrollIntoViewIfNeeded();
+ await page.screenshot({path:'artifacts/saved-alerts-phone.png'});
+ expect(await root.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().right<=innerWidth)).toBe(true);
+ await a.locator('[data-search-action="toggle"]').evaluate(b=>{b.click();b.click()});
+ await expect(a.locator('.ss-search-state')).toHaveText('Pausada');
+ expect(await page.evaluate(()=>window.searchQA.writes.length)).toBe(1);
+ await a.getByRole('button',{name:/Reativar/}).click();
+ await expect(a.locator('.ss-search-state')).toHaveText('Ativa');
+ await cards.nth(1).locator('[data-search-action="remove"]').click();
+ await expect(cards.nth(1).getByRole('button',{name:/Cancelar/})).toBeFocused();
+ await cards.nth(1).getByRole('button',{name:/Cancelar/}).click();
+ expect(await page.evaluate(()=>window.searchQA.writes.length)).toBe(2);
+ await cards.nth(1).locator('[data-search-action="remove"]').click();
+ await cards.nth(1).locator('[data-search-action="confirm"]').click();
+ await expect(cards).toHaveCount(1);
+ const result=await page.evaluate(()=>({state:window.searchQA,otherWrites:window.pushFixture.written}));
+ expect(result.state.rows[0]).toMatchObject({id:'search-0',active:true});
+ expect(result.state.writes[2]).toMatchObject({mode:'delete',filters:{user_id:'guest-a',id:'search-1',updated_at:'2030-01-01T00:00:00Z'}});
+ expect(result.otherWrites).toHaveLength(0);
+ await a.locator('[data-search-action="open"]').click();
+ await expect(page.locator('#exploresearch')).toHaveValue('Aquiraz em julho');
+ expect(await page.evaluate(()=>window.filterType)).toBe('Aluguel');
+});
+
+test('saved search retries leave notification preferences usable and reject stale writes',async({page})=>{
+ await savedSearchFixture(page,{fail:true});
+ const root=page.locator('#savedSearchPreferenceList'),retry=root.locator('[data-search-action="retry"]');
+ await expect(retry).toBeVisible();
+ const form=page.locator('#notificationPreferencesForm');
+ await expect(form).not.toHaveAttribute('inert','');
+ await expect(form.locator('[name=push_enabled]')).toBeChecked();
+ await form.evaluate(f=>f.requestSubmit());
+ await expect.poll(()=>page.evaluate(()=>window.pushFixture.written.length)).toBe(1);
+ await page.evaluate(()=>{window.searchQA.fail=false});await retry.click();
+ const first=root.locator('article').first();await expect(first).toHaveAttribute('data-active','true');
+ await page.evaluate(()=>{window.searchQA.rows[0].updated_at='2030-08-01T12:00:00Z'});
+ await first.locator('[data-search-action="toggle"]').click();
+ await expect(root.getByRole('status')).toContainText('Não foi possível confirmar');
+ await expect(first).toHaveAttribute('data-active','true');
+ await expect(first.locator('[data-search-action="toggle"]')).toBeDisabled();
+ await retry.click();
+ await page.evaluate(()=>{window.searchQA.rejectWrite=true});
+ await first.locator('[data-search-action="remove"]').click();
+ await first.locator('[data-search-action="confirm"]').click();
+ await expect(retry).toBeVisible();await expect(root.locator('article')).toHaveCount(2);
+ expect(await page.evaluate(()=>window.searchQA.rows.length)).toBe(2);
+});
+
+test('saved alert pagination can reach the 31st item and removal leaves an actionable empty list',async({page})=>{
+ await savedSearchFixture(page,{width:1280,count:31});
+ const root=page.locator('#savedSearchPreferenceList'),cards=root.locator('article');
+ await expect(cards).toHaveCount(8);
+ for(const size of [16,24,31]){
+  await root.locator('[data-search-action="more"]').click();
+  await expect(cards).toHaveCount(size);
+ }
+ await expect(cards.last()).toContainText('Busca 30');
+ await expect(root.locator('[data-search-action="more"]')).toHaveCount(0);
+ await page.evaluate(async()=>{window.searchQA.rows.length=1;await window.go('settings')});
+ await expect(cards).toHaveCount(1);
+ await root.locator('[data-search-action="remove"]').click();
+ await root.locator('[data-search-action="confirm"]').click();
+ await expect(cards).toHaveCount(0);
+ await root.locator('[data-search-action="explore"]').click();
+ await expect(page.locator('#exploresearch')).toHaveValue('');
+});
+
+test('saved alerts discard a late list or write when the account changes',async({page})=>{
+ await savedSearchFixture(page,{delay:true});
+ const root=page.locator('#savedSearchPreferenceList');
+ await page.evaluate(async()=>{
+  window.user={id:'guest-b'};window.releaseSearchRead();
+  await new Promise(r=>requestAnimationFrame(r));
+ });
+ await expect(root).not.toContainText('Aquiraz');
+ await page.evaluate(async()=>{
+  window.user={id:'guest-a'};Object.assign(window.searchQA,{delay:false,delayWrite:true});await window.go('settings');
+ });
+ await root.locator('[data-search-action="toggle"]').first().click();
+ await page.evaluate(()=>{window.user={id:'guest-b'};window.releaseSearchWrite()});
+ await expect(root).toBeEmpty();
+ expect(await page.evaluate(()=>window.searchQA.writes[0].filters.user_id)).toBe('guest-a');
+});
+
+test('a delayed settings profile cannot replace the next account or start loading its saved searches',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(()=>{
+  const from=window.sb.from;
+  window.pendingReads=[];
+  window.sb.from=table=>{
+   if(table==='saved_searches')window.pendingReads.push(table);
+   if(table!=='profiles')return from(table);
+   const q={select:()=>q,eq:()=>q,maybeSingle:()=>new Promise(resolve=>window.returnPriorProfile=resolve)};
+   return q;
+  };
+  window.staleSettings=window.go('settings');
+ });
+ await page.waitForFunction(()=>typeof window.returnPriorProfile==='function');
+ const result=await page.evaluate(async()=>{
+  window.user={id:'guest-b'};window.profile={id:'guest-b',full_name:'Second'};
+  window.returnPriorProfile({data:{id:'guest-a',full_name:'First'}});
+  await window.staleSettings;
+  return {profile:window.profile,reads:window.pendingReads};
+ });
+ expect(result).toEqual({profile:{id:'guest-b',full_name:'Second'},reads:[]});
+ await expect(page.locator('#savedSearchPreferenceList')).toHaveCount(0);
+});
