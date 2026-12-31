@@ -3,7 +3,19 @@ import { test, expect } from '@playwright/test';
 
 const baseURL = process.env.SWAPSTAY_BASE_URL || 'https://rent-share-preview2.pages.dev';
 
+const offlineQA = process.env.SWAPSTAY_OFFLINE_QA === '1' || (process.env.SWAPSTAY_OFFLINE_QA === undefined && ['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname));
+if (offlineQA && !['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname)) {
+  throw new Error('Offline QA requires a loopback SWAPSTAY_BASE_URL');
+}
+if (offlineQA) test.use({ serviceWorkers: 'block' });
+
 async function allowLocalSupabaseCors(page) {
+  if (offlineQA) {
+    // Later, more specific routes fulfill the simulated services first.
+    await page.route('**/*', route => new URL(route.request().url()).origin === new URL(baseURL).origin
+      ? route.continue() : route.abort('blockedbyclient'));
+    await page.routeWebSocket('**/*', socket => socket.close());
+  }
   const origin = new URL(baseURL).origin;
   const clubIds = [
     '11111111-1111-4111-8111-111111111111',
@@ -335,7 +347,8 @@ test('primary navigation renders crisp vector icons', async ({ page }) => {
 });
 
 
-test('Supabase CDN failures show a retry screen instead of a blank app', async ({ page }) => {
+test('Supabase SDK failures show a retry screen instead of a blank app', async ({ page }) => {
+  await page.route('**/assets/vendor/supabase-2.121.0.js', route => route.abort());
   await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/+esm', route => route.abort());
   await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0', route => route.abort());
   await page.route('https://unpkg.com/@supabase/supabase-js@2.121.0', route => route.abort());
@@ -443,6 +456,7 @@ test('capture mobile homepage CSS rule usage for safe stylesheet splitting', asy
 
 
 test('probe resized Tripadvisor image variants without changing production content', async ({ page }) => {
+  test.skip(offlineQA, 'External image diagnostic');
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
   const base = 'https://dynamic-media-cdn.tripadvisor.com/media/photo-o/23/38/8a/be/dom-pedro-laguna.jpg';
@@ -509,18 +523,24 @@ test('loads translation dictionaries only when the visitor selects another langu
 test('loads Luma panel styles only when the assistant is opened', async ({ page }) => {
   const styleRequests = [];
   page.on('request', request => {
-    if (request.url().endsWith('/luma.20261227.css')) styleRequests.push(request.url());
+    if (new URL(request.url()).pathname.endsWith('/luma.20261227.css')) styleRequests.push(request.url());
   });
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await enterPublicApp(page);
   await expect(page.locator('#swapAiLauncher')).toBeVisible({ timeout: 20000 });
   expect(styleRequests).toHaveLength(0);
-  const stylesheetResponse = page.waitForResponse(response => response.url().endsWith('/luma.20261227.css') && response.status() === 200);
+  const stylesheetResponse = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/luma.20261227.css') && response.status() === 200);
   await page.locator('#swapAiLauncher').click();
   await stylesheetResponse;
   await expect(page.locator('#swapAiPanel')).toBeVisible({ timeout: 20000 });
   expect(styleRequests).toHaveLength(1);
   expect(await page.locator('link[data-swapstay-luma-styles]').count()).toBe(1);
+  await expect(page.locator('#swapAiLauncher')).toHaveAttribute('aria-expanded','true');
+  await expect(page.locator('#swapAiMessages')).toHaveAttribute('role','log');
+  await page.locator('#swapAiInput').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#swapAiLauncher')).toBeFocused();
+  await expect(page.locator('#swapAiLauncher')).toHaveAttribute('aria-expanded','false');
 });
 
 
@@ -593,6 +613,7 @@ test('optimized resort thumbnails retain a working original-image fallback', asy
   expect(tripAdvisor.attrs).toContain('output=webp');
   expect(tripAdvisor.attrs).toContain('220w');
   expect(tripAdvisor.attrs).toContain('360w');
+  if (offlineQA) return;
   try {
     const probe = await page.request.get('https://wsrv.nl/?url=dynamic-media-cdn.tripadvisor.com%2Fmedia%2Fphoto-o%2F23%2F38%2F8a%2Fbe%2Fdom-pedro-laguna.jpg&w=360&h=260&fit=cover&output=webp&q=45', { timeout: 15000 });
     const body = await probe.body();
@@ -1062,4 +1083,831 @@ test('CPF duplicate protection, group owner access and public Places results',as
   await page.locator('#cpfRegistrationForm button').click();
   await expect(page.locator('#cpfRegistrationForm')).toHaveCount(0);
   expect(await page.evaluate(()=>window.saves)).toBe(2);
+});
+
+test('public group directory includes other owners, search and results past page one',async({page})=>{
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await enterPublicApp(page);
+  await page.waitForFunction(()=>!!window.go);
+  await page.evaluate(async()=>{
+    await window.__swapstayEnsureSecondaryScreens();
+    const groups=Array.from({length:29},(_,i)=>({id:String(i),name:'Destino '+i,description:'Turma',creator_id:'b',visibility:i===0?'private':'public',join_policy:'open'}));
+    const from=window.sb.from.bind(window.sb);
+    window.sb.from=name=>{
+      if(name!=='swapstay_custom_groups')return from(name);
+      let rows=groups;
+      const query={
+        select(){return this},order(){return this},
+        eq(k,v){rows=rows.filter(x=>x[k]===v);return this},
+        or(filter){rows=rows.filter(g=>g.name.includes(filter.split('*')[1]));return this},
+        range(a,b){return {data:rows.slice(a,b+1)}}
+      };return query
+    };
+    await window.go('clubs');
+  });
+  const cards=page.locator('#ssCustomGroupResults .ss-custom-group-card');
+  await expect(cards).toHaveCount(24);
+  await page.getByRole('button',{name:'Ver mais grupos'}).click();
+  await expect(cards).toHaveCount(28);
+  await expect(page.locator('#ssCustomGroupResults')).not.toContainText('Destino 0');
+  await page.locator('#groupPublicFilter').fill('Destino 27');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('Destino 27');
+});
+
+test('profile editor handles duplicate usernames, private fields and small viewports',async({page})=>{
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await enterPublicApp(page);
+  await page.waitForFunction(()=>!!window.go);
+  await page.evaluate(async()=>{
+    await window.__swapstayEnsureSecondaryScreens();
+    window.user={id:'a'};window.profile={id:'a',username:'lucia',full_name:'Lucia',bio:'Serra'};
+    window.sb.from=()=>{let name='';const q={select:()=>q,eq:(k,v)=>{name=v;return q},neq:()=>q,limit:()=>({data:name==='ocupado'?[{id:'b'}]:[]})};return q};
+    const button=document.createElement('button');button.setAttribute('data-editprofile','');document.body.append(button);button.click();
+  });
+  const form=page.locator('#profileform'),handle=form.locator('#profileUsername');
+  await expect(form).toBeVisible();
+  await expect(form.locator('[name=cpf],[type=password],[name=phone]')).toHaveCount(0);
+  await handle.fill('ocupado');await expect(form.locator('#handleStatus')).toContainText('em uso');
+  expect(await handle.evaluate(x=>x.checkValidity())).toBe(false);
+  await handle.fill('NOVA');await expect(form.locator('#handleStatus')).toContainText('disponível');
+  await expect(handle).toHaveValue('nova');
+  await form.locator('#profileBio').fill('Recife');await expect(form.locator('#profileBioCount')).toHaveText('6/500');
+  for(const [width,height] of [[1440,900],[390,844],[320,568],[568,320]]){
+    await page.setViewportSize({width,height});
+    await expect(form.locator('[type=submit]')).toBeInViewport({ratio:0.97});
+    expect(await form.evaluate(f=>f.scrollWidth<=f.clientWidth+1)).toBeTruthy();
+  }
+});
+test('host can prepare a one-night apartment for both modes and keep week-only flow separate',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ // Exercise the staged API only against the service doubles below.
+ await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='stay_categories'});
+ await page.waitForFunction(()=>!!window.go);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'aa'};window.profile={id:'aa',account_roles:['host']};
+  window.sb.rpc=async()=>({data:[]});
+  window.sb.from=t=>{
+   const data=t==='stay_categories'?[{code:'apartment',pt:'Apartamento',en:'Apartment',es:'Departamento',minimum_nights:1},{code:'multiproperty',pt:'Multipropriedade',minimum_nights:7}]:[];
+   const q=new Proxy({},{get(o,k){if(k==='then')return done=>done({data,error:null});return (...args)=>{if(k==='insert')window.newStay=args[0];if(k==='single')return {data:{id:'save1'}};return q}}});return q;
+  };
+  window.sb.storage.from=()=>({upload:async()=>({error:null}),getPublicUrl:()=>({data:{publicUrl:'https://example.invalid/room.png'}})});
+  await window.go('explore');
+ });
+ await page.locator('#community-stays button').filter({hasText:'Anunciar hospedagem'}).click();
+ const form=page.locator('#stay-editor');
+ for(const [code,label] of [['en','Apartment'],['es','Departamento'],['pt','Apartamento']]){
+  await page.evaluate(code=>translateSwapStay(code,false,document.getElementById('stay-editor')),code);
+  await expect(form.locator('[name=property_type] option:checked')).toHaveText(label);
+  await expect(form.locator('[name=property_type]')).toHaveValue('apartment');
+ }
+ await form.locator('[name=title]').fill('Casa da Serra');
+ await form.locator('[name=city]').fill('Gramado');await form.locator('[name=country]').fill('Brasil');
+ await form.locator('[name=offer_mode]').selectOption('both');
+ await form.locator('[name=nightly_rate]').fill('99.90');
+ await form.locator('[name=available_from]').fill('2030-01-05');await form.locator('[name=available_to]').fill('2030-01-06');
+ await form.locator('[name=photo]').setInputFiles('apple-touch-icon.png');await form.locator('[name=rights]').check();
+ await form.locator('[type=submit]').click();
+ await expect.poll(()=>page.evaluate(()=>window.newStay)).toMatchObject({property_type:'apartment',offer_mode:'both',nightly_rate:99.9,min_nights:1,owner_id:'aa'});
+});
+test('catalog defers later cards, labels illustrations and handles unavailable photos',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.waitForFunction(()=>!!window.go);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.searchText='Roma';
+  window.resorts=Array.from({length:50},(_,i)=>({id:String(i),name:'Stay '+i,city:'Roma',is_catalog:true,cover_url:i===0?'https://example.invalid/no-image.jpg':null}));
+  await window.go('explore');
+ });
+ const grid=page.locator('.explore-resort-grid'),cards=grid.locator('.resort-card');
+ await expect(cards).toHaveCount(24);
+ await cards.first().scrollIntoViewIfNeeded();
+ await expect(cards.first().locator('.ss-landscape')).toContainText('Imagem ilustrativa');
+ await page.locator('.ss-more-stays').click();
+ await expect(cards).toHaveCount(48);
+ await page.locator('.ss-more-stays').click();
+ await expect(cards).toHaveCount(50);
+ await expect(page.locator('.ss-more-stays')).toHaveCount(0);
+});
+
+test('account erasure requires typed confirmation and matching fresh credentials',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ // Exercise the staged API only against the service doubles below.
+ await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='erase-account'});
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'a'};window.profile={id:'a',username:'tester',full_name:'QA'};
+  window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
+  window.sb.auth.getUser=async()=>({data:{user:{id:'a',email:'qa@example.test'}}});
+  window.sb.from=()=>{const q=new Proxy({},{get:(_,key)=>key==='then'?done=>done({data:[],count:0}):()=>q});return q};
+  await window.go('settings');
+  window.supabase.createClient=()=>({auth:{
+   signInWithPassword:async({password})=>({data:{session:{user:{id:password==='test-a'?'a':'b'},access_token:'fresh-test'}}}),
+   signOut:async()=>({})
+  }});
+ });
+ const requests=[];
+ let review=false;
+ await page.route('**/functions/v1/erase-account',async r=>{
+  if(r.request().method()==='POST')requests.push(r.request().postDataJSON());
+  await r.fulfill({status:r.request().method()==='POST'?(review?202:409):200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,apikey'},json:{code:review?'files_review':'groups'}});
+ });
+ await page.locator('#eraseAccount').click();
+ const form=page.locator('#eraseForm'),submit=form.locator('[type=submit]');
+ await expect(submit).toBeDisabled();await form.locator('[type=password]').fill('test-b');
+ await expect(submit).toBeDisabled();await form.locator('#eraseWord').fill('EXCLUIR');
+ await submit.click();await expect(form.locator('[role=alert]')).toContainText('senha');
+ expect(requests).toHaveLength(0);await form.locator('[type=password]').fill('test-a');
+ await form.evaluate(f=>{f.requestSubmit();f.requestSubmit()});
+ await expect(form.locator('[role=alert]')).toContainText('grupos');
+ expect(requests).toEqual([{confirm:'EXCLUIR'}]);
+ await expect(form.locator('[type=password]')).toHaveValue('');
+ await expect(submit).toBeDisabled();
+ review=true;
+ await page.setViewportSize({width:360,height:640});
+ await form.locator('[type=password]').fill('test-a');
+ await submit.click();
+ await expect(form.locator('[role=alert]')).toContainText('Sua conta e suas fotos continuam disponíveis');
+ await expect(form.locator('[role=alert]')).toBeInViewport();
+ await expect(submit).toBeDisabled();
+ await expect(form.locator('#eraseWord')).toHaveValue('');
+ await expect(form.locator('[type=password]')).toHaveValue('');
+ expect(await page.evaluate(()=>[window.user?.id,sessionStorage.getItem('ss-erased')])).toEqual(['a',null]);
+ expect(requests).toHaveLength(2);
+ await form.locator('[data-close]').click();await expect(form).toHaveCount(0);
+});
+
+test('usage metrics require account consent and a matching session, even during changes',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const result=await page.evaluate(async()=>{
+  const sent=[],fetchOriginal=window.fetch;
+  window.fetch=(url,init)=>{
+   if(String(url).endsWith('/functions/v1/luma-analytics')){
+    sent.push(JSON.parse(init.body));return Promise.resolve(new Response('{}'));
+   }
+   return fetchOriginal(url,init);
+  };
+  localStorage.setItem('swapstay:metrics','yes'); // obsolete shared preference
+  const click=()=>window.ssTravelMetric('br-booking-search','Booking.com');
+  let owner='a';
+  const session=()=>({data:{session:{user:{id:owner},access_token:'synthetic'}}});
+  window.sb.auth.getSession=async()=>session();
+  window.user={id:'a'};await click();
+  const before=sent.length;
+  window.ssSetMetrics('a',true);await click();
+  window.user={id:'b'};owner='b';await click();
+  const switched=sent.length;
+  window.ssSetMetrics('b',true);await click();
+  owner='a';await click();
+  let resume;
+  window.sb.auth.getSession=()=>new Promise(resolve=>{resume=resolve});
+  const request=click();window.ssSetMetrics('b',false);
+  owner='b';resume(session());await request;
+  Object.defineProperty(navigator,'globalPrivacyControl',{value:true,configurable:true});
+  window.sb.auth.getSession=async()=>session();window.ssSetMetrics('b',true);await click();
+  return {before,switched,sent,allowed:window.ssMetricsAllowed()};
+ });
+ expect(result.before).toBe(0);expect(result.switched).toBe(1);
+ expect(result.sent).toHaveLength(2);expect(result.allowed).toBe(false);
+ expect(result.sent[0].session_id).not.toEqual(result.sent[1].session_id);
+ for(const event of result.sent)expect(event.metadata).toEqual({service:'br-booking-search',brand:'Booking.com'});
+});
+
+test('tab resume restores only the current account and page and excludes private fields',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const result=await page.evaluate(()=>{
+  const key='swapstay:resume-snapshot:v1';
+  window.user={id:'a'};window.page='explore';
+  document.querySelector('#main').innerHTML='<input id="destination" value="Recife"><input id="phone" value="protected"><input id="pass" type="password" value="protected">';
+  window.dispatchEvent(new Event('pagehide'));
+  const snap=JSON.parse(sessionStorage.getItem(key));
+  const field=document.querySelector('#destination');field.value='';
+  function restore(id,page){
+   window.user={id};window.page=page;
+   window.dispatchEvent(new Event('ss-account-change'));
+   window.__swapstayRestoreSnapshot();return field.value;
+  }
+  const other=restore('b','explore'),otherPage=restore('a','home'),same=restore('a','explore');
+  window.page='chatroom';window.dispatchEvent(new Event('pagehide'));
+  return {saved:snap.fields.map(x=>x.id),other,otherPage,same,privateFields:JSON.parse(sessionStorage.getItem(key)).fields};
+ });
+ expect(result).toEqual({saved:['destination'],other:'',otherPage:'',same:'Recife',privateFields:[]});
+});
+
+test('activity tracking respects consent and never saves search or social location text',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const rows=await page.evaluate(async()=>{
+  const rows=[];window.user={id:'a'};
+  window.sb.from=table=>({insert:async row=>{rows.push([table,row])}});
+  await window.track('view_listing','not authorized');
+  window.ssSetMetrics('a',true);
+  await window.track('search','private text');
+  await window.track('post_like','private location');
+  window.user={id:'b'};await window.track('search','different account');
+  return rows;
+ });
+ expect(rows).toHaveLength(2);
+ for(const [table,row] of rows){
+  expect(table).toEqual('user_events');expect(row.user_id).toBe('a');expect(row.destination).toBeNull();
+ }
+});
+
+test('logout disconnects just this browser and clears private tab state',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const loggedOut=page.waitForURL(/login=1/,{waitUntil:'commit'});
+ await page.evaluate(()=>{
+  window.user={id:'a'};
+  const state=['swapstay-active-chat','swapstay-selected-listing','swapstay-selected-resort','swapstay-search-text','swapstay:resume-snapshot:v1','swapstay_luma_visitor_history'];
+  for(const key of state)sessionStorage.setItem(key,'sensitive');
+  localStorage.setItem('swapstay:bookings:v1:a','old');
+  localStorage.setItem('swapstay:bookings:v1:b','other');
+  const filters=[];
+  const sub={endpoint:'https://test.invalid/device',unsubscribe:async()=>{sessionStorage.setItem('qa.unsubscribed','yes');return true}};
+  Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{getRegistration:async()=>({pushManager:{getSubscription:async()=>sub}})}});
+  window.sb.from=table=>({delete(){return this},eq(k,v){filters.push([table,k,v]);return this}});
+  window.sb.auth.signOut=async()=>{sessionStorage.setItem('qa.filters',JSON.stringify(filters));return {}};
+  void window.signOut();
+ });
+ await loggedOut;
+ await page.waitForLoadState('domcontentloaded');
+ const after=await page.evaluate(()=>({
+   calls:JSON.parse(sessionStorage.getItem('qa.filters')),detached:sessionStorage.getItem('qa.unsubscribed'),
+   sensitive:Object.values(sessionStorage).includes('sensitive'),
+   a:localStorage.getItem('swapstay:bookings:v1:a'),b:localStorage.getItem('swapstay:bookings:v1:b')
+ }));
+ expect(after).toEqual({calls:[['push_subscriptions','user_id','a'],['push_subscriptions','endpoint','https://test.invalid/device']],detached:'yes',sensitive:false,a:null,b:'other'});
+});
+
+test('first screen keeps the account menu aligned before and after lazy navigation',async({page})=>{
+ await page.setViewportSize({width:1366,height:768});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const header=page.locator('#app>.top');
+ await expect(header.locator('#accountbtn')).toBeVisible();
+ await expect(page.locator('link[href*="secondary.20261227"]')).toHaveCount(0);
+ await page.evaluate(()=>window.dispatchEvent(new Event('beforeinstallprompt',{cancelable:true})));
+ const close=page.locator('[data-install-close]');
+ await expect(close).toBeVisible({timeout:8000});
+ const check=async width=>{
+  await page.setViewportSize({width,height:768});
+  const layout=await header.evaluate(el=>{
+   const bounds=el.getBoundingClientRect();
+   const items=Array.from(el.querySelectorAll('.row>*')).map(i=>i.getBoundingClientRect()).filter(r=>r.width);
+   const centers=items.map(r=>r.y+r.height/2);
+   return {height:bounds.height,edge:Math.max(...items.map(r=>r.right)),logo:el.querySelector('img').width,
+    delta:Math.max(...centers)-Math.min(...centers),overflow:el.scrollWidth-el.clientWidth};
+  });
+  expect(layout.delta).toBeLessThan(2);expect(layout.height).toBeLessThan(96);
+  expect(layout.overflow).toBeLessThanOrEqual(1);expect(layout.edge).toBeLessThanOrEqual(width);
+  expect(layout.logo).toBeGreaterThanOrEqual(80);
+  return layout.height;
+ };
+ const desktop=await check(1366);
+ for(const width of [1366,1024,768,390,320]){
+  await check(width);
+  await close.click({trial:true,timeout:1800});
+  if(offlineQA&&[1366,390,320].includes(width))await page.screenshot({path:'artifacts/header-'+width+'.png'});
+ }
+ await close.click();await expect(close).toHaveCount(0);
+ await page.setViewportSize({width:1366,height:768});
+ await page.locator('#accountbtn').click();
+ await expect(page.locator('#auth')).toBeVisible();
+ await page.locator('#closeauth').click();
+ await expect(page.locator('#auth')).toBeHidden();
+ await page.locator('.home-hero [data-page="explore"]').first().click();
+ await expect(page.locator('.explore-resort-grid')).toBeVisible();
+ expect(await check(1366)).toBe(desktop);
+});
+
+test('the catalog serves the ten credited photos locally without inventing inventory',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(()=>window.go('explore'));
+ const guides=page.locator('.explore-resort-grid [data-resort^="guide-"]');
+ await expect(guides).toHaveCount(10);
+ expect(await guides.locator('img').evaluateAll(async images=>Promise.all(images.map(async img=>{
+  img.loading='eager';await img.decode();
+  return new URL(img.src).origin===location.origin&&img.naturalWidth>0;
+ })))).toEqual(Array(10).fill(true));
+ if(offlineQA)await page.screenshot({path:'artifacts/guides.png'});
+ await guides.first().click();
+ await expect(page.locator('.ss-photo-credit')).toHaveAttribute('href',/^\/creditos\.html#.+/);
+ await expect(page.locator('#main')).not.toContainText('Entre na sua conta para consultar semanas');
+ await expect(page.locator('#main [data-listing]')).toHaveCount(0);
+});
+test('photo fallback stays within the selected property and skips duplicates',async({page})=>{
+ const image='https://example.invalid/gallery/';
+ await page.route(image+'**',r=>r.request().url()===image+'ok.png'
+  ?r.fulfill({path:'apple-touch-icon.png',contentType:'image/png'}):r.fulfill({status:404,body:''}));
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async src=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.searchText='Ficticia';
+  window.resorts=[{id:'one',name:'Pousada Ficticia',city:'Ficticia',is_catalog:true,cover_url:src+'bad.jpg',
+   gallery_urls:[src+'bad.jpg',src+'again.jpg',src+'again.jpg',null,src+'ok.png']},
+   {id:'two',name:'Hotel Ficticia',city:'Ficticia',is_catalog:true,gallery_urls:[src+'ok.png']},
+   {id:'three',name:'Casa Ficticia',city:'Ficticia',is_catalog:true}];
+  await window.go('explore');
+ },image);
+ const grid=page.locator('.explore-resort-grid');
+ for(const id of ['one','two']){
+  const photo=grid.locator('[data-resort="'+id+'"] img');
+  await photo.scrollIntoViewIfNeeded();await expect(photo).toHaveAttribute('src',image+'ok.png');
+  await expect.poll(()=>photo.evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+ }
+ await expect(grid.locator('[data-resort="three"] .ss-landscape')).toBeVisible();
+ await grid.locator('[data-resort="one"]').click();
+ await expect(page.locator('.resort-detail-card img')).toHaveAttribute('src',image+'ok.png');
+});
+
+test('a catalog import takes over its guide without losing the local photo or credits',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  const record={id:'catalog-qa',name:'Hotel Unique',city:'Sao Paulo',country:'Brasil',is_catalog:true,
+    cover_url:'https://rent-share-preview2.pages.dev/assets/stays/unique.jpg'};
+  window.resorts=[record];
+  window.searchText='Hotel Unique';
+  await window.go('explore');
+ });
+ const grid=page.locator('.explore-resort-grid');
+ await expect(grid.locator('[data-resort="guide-unique"]')).toHaveCount(0);
+ const card=grid.locator('[data-resort="catalog-qa"]');
+ await expect(card.locator('img')).toHaveAttribute('src',new URL('/assets/stays/unique.jpg',baseURL).href);
+ await card.click();
+ await expect(page.locator('.ss-photo-credit')).toHaveAttribute('href','/creditos.html#unique');
+ await expect(page.locator('#main')).toContainText('Semanas para aluguel e troca');
+ await expect(page.locator('.resort-gallery img')).toHaveCount(0);
+});
+
+test('reviewed catalog pairs keep both offer IDs, old links and the richer photo',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.resorts=[
+   {id:'old',name:'Salinas Exclusive Resort',city:'Salinopolis',country:'BR',is_catalog:true},
+   {id:'new',name:'Salinas Exclusive Resort',city:'Salinópolis',country:'Brasil',is_catalog:true,cover_url:'https://example.invalid/salinas.jpg'}
+  ];
+  window.searchText='Salinas Exclusive';
+  await window.go('explore');
+ });
+ const grid=page.locator('.explore-resort-grid');
+ await expect(grid.locator('.resort-card')).toHaveCount(1);
+ await expect(grid.locator('[data-resort="new"]')).toBeVisible();
+ const initial=await page.evaluate(()=>JSON.stringify(window.resorts));
+ await page.evaluate(async()=>{
+  window.user={id:'tester'};window.profile={id:'tester',full_name:'Teste'};
+  window.sb.rpc=async name=>({data:name==='marketplace_listings'?['old','new','other'].map((id,i)=>({
+   resort_id:id,listing_id:'offer-'+id,title:'Semana '+i,listing_type:'exchange',
+   owner_id:'host',start_date:'2030-06-01',end_date:'2030-06-08'
+  })):[]});
+  window.selectedResortId='old';
+  await window.go('resort');
+ });
+ await expect(page.locator('.resort-detail-card h1')).toHaveText('Salinas Exclusive Resort');
+ for(const id of ['old','new'])await expect(page.locator('[data-listing="offer-'+id+'"]').first()).toBeVisible();
+ await expect(page.locator('[data-listing="offer-other"]')).toHaveCount(0);
+ expect(await page.evaluate(()=>JSON.stringify(window.resorts))).toBe(initial);
+});
+
+test('new property photos stay on matching catalog rows and every local credit opens',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  const row={name:'Marriott’s Grande Vista',city:'Orlando',country:'USA',is_catalog:true};
+  window.resorts=[{...row,id:'match'}, {...row,id:'elsewhere',country:'BR'}];
+  window.searchText='Grande Vista';await window.go('explore');
+ });
+ const grid=page.locator('.explore-resort-grid'),card=grid.locator('[data-resort="match"]');
+ await expect(card.locator('img')).toHaveAttribute('src',/\/assets\/stays\/grande-vista\.jpg$/);
+ await expect(grid.locator('[data-resort="elsewhere"] .ss-landscape')).toBeVisible();
+ await card.click();
+ await expect(page.locator('.ss-photo-credit')).toHaveCount(2);
+ await expect(page.locator('.ss-photo-credit').first()).toContainText('Arquivo 2015');
+ await expect(page.locator('.resort-gallery img')).toHaveCount(1);
+ await page.goto(new URL('/creditos.html',baseURL).href);
+ const articles=page.locator('article');
+ expect(await articles.count()).toBeGreaterThanOrEqual(39);
+ const missing=await articles.evaluateAll(async list=>{
+  const result=await Promise.all(list.map(async a=>{
+   const img=a.querySelector('img');img.loading='eager';
+   try{await img.decode()}catch{return a.id}
+   return img.naturalWidth>0&&img.src.endsWith('/'+a.id+'.jpg')&&a.querySelector('a[href^="https://commons.wikimedia.org/"]')?null:a.id;
+  }));
+  return result.filter(Boolean);
+ });
+ expect(missing).toEqual([]);
+});
+
+test('recovery button requests an email once and keeps its cooldown on reopening',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.locator('[data-authopen]:visible').first().click();
+ await page.evaluate(()=>{
+  window.recoveryAttempts=0;
+  window.sb.auth.resetPasswordForEmail=async()=>{
+   window.recoveryAttempts++;return {error:{status:429,message:'Please wait 30 seconds'}};
+  };
+ });
+ const button=page.locator('#forgot');
+ await button.click();
+ await expect(page.locator('#authmsg')).toContainText(/e-mail/i,{timeout:2200});
+ await page.locator('#authemail').fill('user@example.invalid');
+ await button.evaluate(b=>{b.click();b.click()});
+ await expect.poll(()=>page.evaluate(()=>window.recoveryAttempts),{timeout:2400}).toBe(1);
+ await expect(button).toBeDisabled();
+ await expect(page.locator('#authmsg')).toContainText('30');
+ await page.evaluate(()=>window.openAuth());
+ await expect(button).toBeDisabled();
+ await expect(page.locator('#sendotp')).toBeDisabled();
+});
+
+test('recovery retries a failed request and displays a neutral success message',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.locator('[data-authopen]:visible').first().click();
+ await page.evaluate(()=>{
+  window.sent=[];
+  window.sb.auth.resetPasswordForEmail=async(email,config)=>{
+   window.sent.push([email,config.redirectTo]);
+   if(window.sent.length===1)throw new Error('network');
+   return {error:null};
+  };
+ });
+ const button=page.locator('#forgot');
+ await page.locator('#authemail').fill('USER@EXAMPLE.INVALID');
+ await button.click();
+ await expect(page.locator('#authmsg')).toContainText('conexão');
+ await expect(button).toBeEnabled();
+ await button.click();
+ await expect(page.locator('#authmsg')).toContainText('Se houver uma conta');
+ await expect(button).toBeDisabled();
+ const sent=await page.evaluate(()=>window.sent);
+ expect(sent).toHaveLength(2);
+ expect(sent[1][0]).toBe('user@example.invalid');
+ // Keep the configured Auth return address even from a temporary preview.
+ expect(sent[1][1]).toBe('https://rent-share-preview2.pages.dev/');
+ await expect(page.locator('#authmsg')).toHaveClass(/success/);
+});
+
+test('avatar preview requires a decoded photo and never uploads on selection',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'a'};window.profile={id:'a',username:'lucia',full_name:'Lucia'};
+  const b=document.createElement('button');b.dataset.editprofile='';document.body.append(b);b.click();
+ });
+ const file=page.locator('#profileAvatarFile'),status=page.locator('#profilePhotoStatus');
+ const writes=[];
+ page.on('request',r=>{if(r.url().includes('/storage/v1/')&&r.method()==='POST')writes.push(r.url())});
+ for(const bytes of [Buffer.from('invalid'),Buffer.from([137,80,78,71,13,10,26,10])]){
+  await file.setInputFiles({name:'foto.png',mimeType:'image/png',buffer:bytes});
+  await expect(file).toHaveValue('');
+  await expect(status).toContainText('válida');
+ }
+ await file.setInputFiles('apple-touch-icon.png');
+ await expect(status).toContainText('Prévia pronta');
+ await expect(page.locator('#profileEditPreview')).toHaveAttribute('src',/^blob:/);
+ expect(writes).toHaveLength(0);
+});
+
+test('week rental confirms cents and year, refreshes a changed offer and requires a new decision',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ // Exercise the staged API only against the service doubles below.
+ await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='rent_listing_quoted'});
+ const listing={listing_id:'33333333-3333-4333-8333-333333333333',owner_id:'host',title:'Férias no sul',listing_type:'rental',
+  start_date:'2030-03-01',end_date:'2030-03-08',currency:'BRL',price:987.65};
+ const dialogs=[],requests=[];
+ let accept=false;
+ page.on('dialog',async d=>{dialogs.push(d.message());if(accept)await d.accept();else await d.dismiss()});
+ await page.route('**/functions/v1/rent-share-api?op=*',async r=>{
+  const post=r.request().method()==='POST';
+  if(post)requests.push({op:new URL(r.request().url()).searchParams.get('op'),body:r.request().postDataJSON()});
+  await r.fulfill({status:!post?200:requests.length===1?409:200,
+   headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,apikey'},
+   json:requests.length<=1?{error:'rental_quote_changed'}:{booking:{listing_id:listing.listing_id,renter_id:'guest',status:'pending'}}});
+ });
+ await page.evaluate(async l=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};window.profile={id:'guest',full_name:'Viajante'};window.market=[l];
+  window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
+  window.sb.rpc=async fn=>({data:fn==='marketplace_listings'?[{...l,price:990.05}]:[]});
+  window.tripRoutes=[];
+  Object.defineProperty(window,'go',{value:async name=>window.tripRoutes.push(name)});
+ },listing);
+ const request=()=>page.evaluate(id=>window.rentListing(id),listing.listing_id);
+ await request();
+ expect(requests).toHaveLength(0);
+ expect(dialogs[0]).toContain('987,65');expect(dialogs[0]).toContain('2030');
+ accept=true;
+ await page.evaluate(id=>Promise.all([window.rentListing(id),window.rentListing(id)]),listing.listing_id);
+ await expect(page.locator('#toast')).toContainText('oferta mudou');
+ expect(requests).toEqual([{op:'rent_listing_quoted',body:{listing_id:listing.listing_id,renter_id:'guest',price:987.65,currency:'BRL',start_date:listing.start_date,end_date:listing.end_date}}]);
+ expect(await page.evaluate(()=>window.tripRoutes)).not.toContain('trips');
+ await request();
+ expect(dialogs).toHaveLength(3);
+ expect(dialogs[2]).toContain('990,05');
+ expect(requests).toHaveLength(2);
+ expect(requests[1].body.price).toBe(990.05);
+ await expect(page.locator('#toast')).toContainText('Solicitação enviada');
+ expect(await page.evaluate(()=>window.tripRoutes)).toContain('trips');
+});
+
+test('rental cannot silently switch to an unquoted operation or claim an uncertain result',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ // Exercise the staged API only against the service doubles below.
+ await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='rent_listing_quoted'});
+ const id='33333333-3333-4333-8333-333333333333';
+ page.on('dialog',d=>d.accept());
+ const ops=[];
+ await page.route('**/functions/v1/rent-share-api?op=*',async r=>{
+  const post=r.request().method()==='POST';
+  if(post)ops.push(new URL(r.request().url()).searchParams.get('op'));
+  await r.fulfill({status:post&&ops.length===1?404:200,
+   headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,apikey'},
+   json:ops.length===1?{error:'unknown_operation'}:{}});
+ });
+ await page.evaluate(async id=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};
+  window.market=[{listing_id:id,owner_id:'host',listing_type:'rental',price:1299,currency:'BRL',start_date:'2030-10-01',end_date:'2030-10-08'}];
+  window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
+ },id);
+ await page.evaluate(id=>window.rentListing(id),id);
+ await expect(page.locator('#toast')).toContainText('indisponível');
+ expect(ops).toEqual(['rent_listing_quoted']);
+ await page.evaluate(id=>window.rentListing(id),id);
+ await expect(page.locator('#toast')).toContainText('Não foi possível confirmar o resultado');
+ expect(ops).toEqual(['rent_listing_quoted','rent_listing_quoted']);
+});
+
+async function pushFixture(page){
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest-a'};window.profile={id:'guest-a',username:'teste',full_name:'Viajante'};
+  window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
+  const state=window.pushFixture={permission:'granted',attached:true,saved:true,enabled:true,expired:false,
+   prompts:0,shows:[],written:[],api:[],unread:true,failRead:false};
+  const endpoint='https://example.invalid/device-A';
+  const sub={endpoint,get expirationTime(){return state.expired?1:null},
+   toJSON:()=>({endpoint,keys:{auth:'fixture',p256dh:'fixture'}}),
+   unsubscribe:async()=>{state.attached=false;return true}};
+  const reg={active:true,pushManager:{getSubscription:async()=>state.attached?sub:null,
+   subscribe:async()=>{state.attached=true;state.expired=false;return sub}},
+   showNotification:async(title,options)=>{
+    if(state.rejectDisplay)throw new Error('blocked');
+    state.shows.push([title,options]);
+   }};
+  Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{getRegistration:async()=>reg,register:async()=>reg,ready:Promise.resolve(reg)}});
+  Object.defineProperty(window,'PushManager',{configurable:true,value:class{}});
+  Object.defineProperty(window,'Notification',{configurable:true,value:{
+   get permission(){return state.permission},requestPermission:async()=>{state.prompts++;return state.permission='granted'}
+  }});
+  const original=window.fetch;
+  window.fetch=async(url,options)=>{
+   if(String(url).includes('/functions/v1/push-')){
+    state.api.push(String(url).split('/').pop());
+    if(String(url).includes('public-key'))return Response.json({publicKey:'AQID'});
+    if(String(url).includes('push-register')){
+     if(JSON.parse(options.body).permission_state!=='granted')return Response.json({registered:false});
+     if(state.rejectRegistration)return Response.json({registered:false},{status:503});
+     state.saved=true;state.enabled=true;return Response.json({registered:true,push_enabled:true});
+    }
+    throw new Error('unexpected push request');
+   }
+   return original(url,options);
+  };
+  window.sb.from=table=>{
+   const filters={},result=()=>{
+    if(table==='push_subscriptions'&&state.failRead)return {error:{message:'offline'}};
+    if(table==='push_subscriptions')return {data:state.saved&&filters.user_id==='guest-a'&&filters.endpoint===endpoint?{id:'fixture'}:null};
+    if(table==='notification_preferences')return {data:{push_enabled:state.enabled,push_consent_at:'2026-12-01T00:00:00Z'}};
+    if(table==='notifications'&&state.unread)return {data:[{id:'n',user_id:'guest-a',message:'Alerta de teste',type:'booking',created_at:new Date().toISOString()}]};
+    if(['luma_contact_preferences','profiles'].includes(table))return {data:null};
+    return {data:[],count:0};
+   };
+   const q=new Proxy({},{get:(_,key)=>{
+    if(key==='then')return done=>done(result());
+    if(key==='eq')return (name,value)=>{filters[name]=value;return q};
+    if(['upsert','delete','update'].includes(key))return row=>{
+     state.written.push([table,key,row,filters]);
+     if(table==='notifications')state.unread=false;
+     if(table==='push_subscriptions')state.saved=false;
+     return q;
+    };
+    return ()=>q;
+   }});
+   return q;
+  };
+  window.sb.rpc=async()=>({data:[]});
+  await window.go('notifications');
+ });
+}
+
+test('device push shows a local test only by choice and scopes disabling to this endpoint',async({page})=>{
+ await pushFixture(page);
+ const panel=page.locator('.device-push');
+ await expect(panel).toHaveAttribute('data-state','active');
+ for(const width of [320,390,780,1366]){
+  await page.setViewportSize({width,height:820});
+  expect(await panel.evaluate(x=>x.scrollWidth<=x.clientWidth+1&&x.getBoundingClientRect().right<=innerWidth)).toBe(true);
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.screenshot({path:'artifacts/push-panel.png'});
+ expect(await page.evaluate(()=>window.pushFixture.shows.length)).toBe(0);
+ await panel.locator('[data-local-display]').click();
+ await expect(panel).toContainText('servidor não foi testado');
+ const state=await page.evaluate(()=>window.pushFixture);
+ expect(state.shows).toHaveLength(1);expect(state.shows[0][1].data).toEqual({url:'/?openNotifications=1'});
+ expect(state.api).toEqual([]);expect(state.written).toEqual([]);
+ await page.evaluate(()=>window.pushFixture.rejectDisplay=true);
+ await panel.locator('[data-local-display]').click();
+ await expect(panel).toContainText('Não foi possível confirmar');
+ await panel.locator('[data-disablepush]').click();
+ await expect(panel).toHaveAttribute('data-state','missing');
+ expect(await page.evaluate(()=>window.pushFixture.written)).toEqual([['push_subscriptions','delete',undefined,{user_id:'guest-a',endpoint:'https://example.invalid/device-A'}]]);
+ await page.locator('[data-readall]').click();
+ await expect(page.locator('[data-readall]')).toHaveCount(0);
+ await expect(page.locator('.notifications-toolbar')).toContainText('em dia');
+});
+
+test('device push separates blocked, expired, paused, missing and unavailable states',async({page})=>{
+ await pushFixture(page);
+ const panel=page.locator('.device-push');
+ for(const [change,expected] of [[{permission:'denied'},'denied'],[{permission:'default'},'permission'],
+  [{permission:'granted',expired:true},'expired'],[{expired:false,failRead:true},'unknown'],
+  [{failRead:false,enabled:false},'paused'],[{saved:false,enabled:true},'missing']]){
+  await page.evaluate(async patch=>{Object.assign(window.pushFixture,patch);await window.go('notifications')},change);
+  await expect(panel).toHaveAttribute('data-state',expected);
+  await expect(panel.locator('[data-local-display]')).toHaveCount(0);
+ }
+ expect(await page.evaluate(()=>[window.pushFixture.prompts,window.pushFixture.api])).toEqual([0,[]]);
+ await panel.locator('[data-enablepush]').evaluate(b=>{b.click();b.click()});
+ await expect(panel).toHaveAttribute('data-state','active');
+ expect(await page.evaluate(()=>window.pushFixture.api)).toEqual(['push-dispatch?action=public-key','push-register']);
+});
+
+test('device push preferences do not request permission or enroll a second device when saving other settings',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(async()=>{Object.assign(window.pushFixture,{permission:'default',attached:false,saved:false});await window.go('notifications')});
+ await page.locator('[data-open-push-settings]').click();
+ const form=page.locator('#notificationPreferencesForm');
+ await expect(form).toBeVisible();await expect(form.locator('[name=push_enabled]')).toBeChecked();
+ await form.evaluate(f=>f.requestSubmit());
+ await expect.poll(()=>page.evaluate(()=>window.pushFixture.written.length)).toBe(1);
+ const state=await page.evaluate(()=>window.pushFixture);
+ expect(state.prompts).toBe(0);expect(state.api).toEqual([]);
+ expect(state.written[0][2].push_consent_at).toBe('2026-12-01T00:00:00Z');
+});
+
+test('device push points iPhone users to installation before any permission prompt',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(async()=>{
+  Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)'});
+  await window.go('notifications');
+ });
+ const panel=page.locator('.device-push');
+ await expect(panel).toHaveAttribute('data-state','install');
+ await panel.locator('[data-install-app]').click();
+ await expect(page.locator('#modalroot')).toContainText('Adicionar à Tela de Início');
+ expect(await page.evaluate(()=>window.pushFixture.prompts)).toBe(0);
+});
+
+test('device push stays unregistered after a rejected registration and can retry',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(async()=>{
+  Object.assign(window.pushFixture,{saved:false,attached:false,rejectRegistration:true});
+  await window.go('notifications');
+ });
+ const panel=page.locator('.device-push');
+ await panel.locator('[data-enablepush]').click();
+ await expect(page.locator('#toast')).toContainText('503');
+ await expect(panel).toHaveAttribute('data-state','missing');
+ await expect(panel.locator('[data-local-display]')).toHaveCount(0);
+ await page.evaluate(()=>window.pushFixture.rejectRegistration=false);
+ await panel.locator('[data-enablepush]').click();
+ await expect(panel).toHaveAttribute('data-state','active');
+});
+
+test('device push checks this browser from home and ignores the previous account on a delayed load',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(()=>window.go('home'));
+ const invitation=page.locator('.home-clubs-welcome [data-page="notifications"]');
+ await expect(page.locator('#homeSearchInput')).toBeVisible();
+ await expect(invitation).toHaveCount(0);
+ await page.evaluate(async()=>{window.pushFixture.attached=false;await window.go('home')});
+ await expect(invitation).toBeVisible();
+ await invitation.click();
+ await expect(page.locator('.device-push')).toHaveAttribute('data-state','missing');
+ await page.evaluate(async()=>{
+  const original=window.sb.from;
+  window.sb.from=table=>{
+   if(table!=='notifications')return original(table);
+   const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>new Promise(resolve=>window.finishOldRead=resolve)};
+   return q;
+  };
+  window.delayedRead=window.renderNotifications();
+ });
+ await page.waitForFunction(()=>window.finishOldRead);
+ await page.evaluate(async()=>{
+  window.user={id:'guest-b'};
+  document.querySelector('#main').textContent='Nova conta';
+  window.finishOldRead({data:[{message:'antiga',created_at:new Date().toISOString()}]});
+  await window.delayedRead;
+ });
+ await expect(page.locator('#main')).toHaveText('Nova conta');
+});
+
+test('device push respects denial and updates when the permission is changed outside the app',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(async()=>{
+  const state=window.pushFixture;
+  Object.assign(state,{permission:'default',attached:false,saved:false});
+  window.Notification.requestPermission=async()=>{state.prompts++;return state.permission='denied'};
+  await window.go('notifications');
+ });
+ const panel=page.locator('.device-push');
+ await panel.locator('[data-enablepush]').click();
+ await expect(panel).toHaveAttribute('data-state','denied');
+ await expect(panel.locator('[data-enablepush]')).toHaveCount(0);
+ await page.evaluate(()=>{window.pushFixture.permission='granted';document.dispatchEvent(new Event('visibilitychange'))});
+ await expect(panel).toHaveAttribute('data-state','missing');
+ expect(await page.evaluate(()=>window.pushFixture.prompts)).toBe(1);
+ expect(await page.evaluate(()=>window.pushFixture.api)).toEqual(['push-register']);
+ await panel.locator('[data-enablepush]').click();
+ await expect(panel).toHaveAttribute('data-state','active');
+ await page.evaluate(()=>{window.pushFixture.permission='denied';document.dispatchEvent(new Event('visibilitychange'))});
+ await expect(panel).toHaveAttribute('data-state','denied');
+ await expect(panel.locator('[data-local-display]')).toHaveCount(0);
+ expect(await page.evaluate(()=>window.pushFixture.prompts)).toBe(1);
+});
+
+test('bell shows recent activity first and opens the device panel only through the full list',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(()=>window.go('home'));
+ const bell=page.locator('header [data-page="notifications"]:visible').first();
+ await bell.click();
+ const recent=page.locator('#swapstayNoticePopover');
+ await expect(recent).toBeVisible();
+ await expect(page.locator('.device-push')).toHaveCount(0);
+ await recent.locator('.swapstay-notice-all').click();
+ await expect(page.locator('.device-push')).toHaveAttribute('data-state','active');
+ await expect(recent).toHaveCount(0);
+ expect(await page.evaluate(()=>[window.pushFixture.prompts,window.pushFixture.api,window.pushFixture.shows])).toEqual([0,[],[]]);
+});
+
+test('current service contract hides unavailable settings and avoids absent catalog tables',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const result=await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'a'};window.profile={id:'a',username:'tester',full_name:'QA'};
+  window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
+  window.sb.auth.getUser=async()=>({data:{user:{id:'a',email:'qa@example.test'}}});
+  const reads=[];
+  window.sb.from=table=>{reads.push(table);const q=new Proxy({},{get:(_,key)=>key==='then'?done=>done({data:[],count:0}):()=>q});return q};
+  await window.go('settings');
+  const stays=await import('/stays.js');
+  return {types:await stays.getTypes(window.sb),reads};
+ });
+ expect(result.types).toEqual([]);
+ expect(result.reads).not.toContain('stay_categories');
+ await expect(page.locator('#ssMetrics')).toHaveCount(1);
+ await expect(page.locator('#eraseAccount')).toHaveCount(0);
+});
+
+test('current service contract rechecks the week and session before a single rental request',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const listing={listing_id:'33333333-3333-4333-8333-333333333333',week_id:'w',resort_id:'r',owner_id:'host',listing_type:'rental',
+  start_date:'2030-03-01',end_date:'2030-03-08',currency:'BRL',price:987.65};
+ const requests=[],dialogs=[];
+ page.on('dialog',async d=>{dialogs.push(d.message());await d.accept()});
+ await page.route('**/functions/v1/rent-share-api?op=*',async r=>{
+  if(r.request().method()==='POST')requests.push({op:new URL(r.request().url()).searchParams.get('op'),body:r.request().postDataJSON()});
+  await r.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,apikey'},
+   json:{booking:{listing_id:listing.listing_id,renter_id:'guest',status:'pending',amount:990.05,start_date:listing.start_date,end_date:listing.end_date}}});
+ });
+ await page.evaluate(async l=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};window.profile={id:'guest',full_name:'Viajante'};window.market=[l];
+  window.sb.auth.getSession=async()=>({data:{session:{user:{id:window.qaSession},access_token:'mock'}}});
+  window.sb.rpc=async fn=>fn!=='marketplace_listings'?{data:[]}:window.qaUnavailable?{error:{}}:{data:[{...l,price:990.05}]};
+  window.tripRoutes=[];window.qaSession='guest';window.qaUnavailable=true;
+  Object.defineProperty(window,'go',{value:async name=>window.tripRoutes.push(name)});
+ },listing);
+ const request=()=>page.evaluate(id=>window.rentListing(id),listing.listing_id);
+ await request();
+ await page.evaluate(()=>{window.qaUnavailable=false});
+ await request();
+ await expect(page.locator('#toast')).toContainText('oferta mudou');
+ await page.evaluate(()=>{window.qaSession='other'});
+ await request();
+ expect(requests).toHaveLength(0);
+ await page.evaluate(()=>{window.qaSession='guest'});
+ await page.evaluate(id=>Promise.all([window.rentListing(id),window.rentListing(id)]),listing.listing_id);
+ expect(dialogs).toHaveLength(4);
+ expect(dialogs[1]).toContain('987,65');expect(dialogs[3]).toContain('990,05');
+ expect(requests).toEqual([{op:'rent_listing',body:{listing_id:listing.listing_id}}]);
+ await expect(page.locator('#toast')).toContainText('Solicitação enviada');
+ expect(await page.evaluate(()=>window.tripRoutes)).toContain('trips');
 });

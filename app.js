@@ -46,6 +46,7 @@ async function translateSwapStay(lang,save=true,root=document.body){
  const dictionary=await loadTranslations();
  if(!dictionary){appLanguage='pt';document.documentElement.lang='pt-BR';return}
  const escapeRegExp=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ const translated=new Map();
  const reverse=Object.create(null);
  const preferred=Object.entries(dictionary[appLanguage]||{});
  const otherLanguage=appLanguage==='en'?'es':'en';
@@ -61,11 +62,15 @@ async function translateSwapStay(lang,save=true,root=document.body){
  };
  const translateValue=raw=>{
   if(!raw||appLanguage==='pt'&& !/[A-Za-z]/.test(raw))return raw;
+  if(translated.has(raw))return translated.get(raw);
+  const key=String(raw).trim();
+  const exact=dictionary[appLanguage]?.[key];
+  if(exact)return String(raw).replace(key,()=>exact);
   let canonical=String(raw);
   for(const [localized,key] of reverseEntries)canonical=replacePhrase(canonical,localized,key);
   let result=canonical;
   for(const [key,value] of sourceEntries)result=replacePhrase(result,key,value);
-  return result;
+  translated.set(raw,result);return result;
  };
  const translateNode=node=>{if(node&&node.nodeValue){const next=translateValue(node.nodeValue);if(next!==node.nodeValue)node.nodeValue=next}};
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -76,6 +81,11 @@ async function translateSwapStay(lang,save=true,root=document.body){
   translateNode(node);
  }
  root.querySelectorAll('[placeholder],[aria-label],[title],[alt],option,input[type="button"],input[type="submit"],input[type="reset"]').forEach(el=>{
+  if(el.matches('option[data-stay-pt]')){
+   const label=el.getAttribute('data-stay-'+appLanguage)||el.dataset.stayPt;
+   if(el.textContent!==label)el.textContent=label;
+   return;
+  }
   if(el.closest('[data-no-translate]'))return;
   for(const attr of ['placeholder','aria-label','title','alt']){
    if(el.hasAttribute(attr)){const raw=el.getAttribute(attr),next=translateValue(raw);if(next!==raw)el.setAttribute(attr,next)}
@@ -119,7 +129,7 @@ function initLanguage(){
 let user=null,profile=null,isLumaAdmin=false,page='home',authMode='login',searchText='',filterType='Todos',selectedResortId=null,selectedListing=null,market=[],resorts=[],weeks=[],posts=[],notifications=[],unreadNotificationCount=0,unreadMessageCount=0,notificationChannel=null,messageChannel=null,socialRefreshTimer=null,bookings=[],exchanges=[],conversations=[],activeChat=null,chatChannel=null,chatReconnectTimer=null,chatReconnectAttempts=0,socialChannel=null,storyTimer=null,storyQueue=[],storyIndex=0,selectedPostFiles=[],activeDailyChallenge=null,savedListingIds=[],authCallbackMessage='',chatTab='messages',requestTab='received',requestChannel=null;
 const navs=[['home','home','Início'],['traveler','plane','Central do viajante'],['dashboard','layout-dashboard','Painel'],['profile','user-round','Meu perfil'],['clubs','users-round','Club'],['mygroups','users-round','Meus Grupos'],['community','message-circle','Feed'],['socialsearch','search','Pesquisar'],['explore','compass','Explorar destinos'],['stays','briefcase-business','Serviços de Viagem'],['saved','heart','Salvos'],['weeks','calendar-days','Semanas'],['trips','luggage','Minhas viagens'],['chat','messages-square','Chat'],['notifications','bell','Avisos'],['help','circle-help','Ajuda e Luma'],['executive','chart-no-axes-combined','Painel Executivo']];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function money(n){const locale=appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR';return Number(n||0).toLocaleString(locale,{style:'currency',currency:'BRL',maximumFractionDigits:0})}
+function money(n){const locale=appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR';return Number(n||0).toLocaleString(locale,{style:'currency',currency:'BRL',minimumFractionDigits:Number.isInteger(Number(n))?0:2,maximumFractionDigits:2})}
 function date(s){if(!s)return translations[appLanguage]?.['Data a combinar']||'Data a combinar';let d=new Date(s+'T12:00:00');const locale=appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR';return isNaN(d)?esc(s):d.toLocaleDateString(locale,{day:'2-digit',month:'short'})}
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(window._toast);window._toast=setTimeout(()=>$('toast').classList.add('hidden'),6000)}
 let loadingTasks=0;
@@ -204,7 +214,7 @@ function err(e){
  toast(match?match[1]:(raw||'Ocorreu um erro. Tente novamente.'));
 }
 const nativeAddEventListener=EventTarget.prototype.addEventListener;
-EventTarget.prototype.addEventListener=function(type,listener,options){if(type==='submit'&&this instanceof HTMLFormElement&&this.id!=='authform'&&this.id!=='sendform'&&this.id!=='cpfRegistrationForm'&&this.id!=='ssCustomGroupForm'&&typeof listener==='function'){const form=this;const wrapped=async function(event){if(form.dataset.busySubmit==='1'){event.preventDefault();return}form.dataset.busySubmit='1';const button=form.querySelector('button[type="submit"],button:not([type])');const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Processando…'}startLoading('Salvando informações…');try{return await listener.call(this,event)}finally{if(button){button.disabled=false;button.textContent=previous||'Enviar'}delete form.dataset.busySubmit;finishLoading()}};return nativeAddEventListener.call(this,type,wrapped,options)}return nativeAddEventListener.call(this,type,listener,options)}
+EventTarget.prototype.addEventListener=function(type,listener,options){if(type==='submit'&&this instanceof HTMLFormElement&&this.id!=='authform'&&this.id!=='eraseForm'&&this.id!=='sendform'&&this.id!=='cpfRegistrationForm'&&this.id!=='ssCustomGroupForm'&&typeof listener==='function'){const form=this;const wrapped=async function(event){if(form.dataset.busySubmit==='1'){event.preventDefault();return}form.dataset.busySubmit='1';const button=form.querySelector('button[type="submit"],button:not([type])');const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Processando…'}startLoading('Salvando informações…');try{return await listener.call(this,event)}finally{if(button){button.disabled=false;button.textContent=previous||'Enviar'}delete form.dataset.busySubmit;finishLoading()}};return nativeAddEventListener.call(this,type,wrapped,options)}return nativeAddEventListener.call(this,type,listener,options)}
 function head(t,s,extra){return '<div class="head"><div><h1>'+t+'</h1><div class="muted small">'+(s||'')+'</div></div>'+(extra||'')+'</div>'}
 function navIcon(name){const p={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plane:'<path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/>', 'layout-dashboard':'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>', 'user-round':'<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>', 'users-round':'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', 'message-circle':'<path d="M21 11.5a8.5 8.5 0 0 1-12.7 7.4L3 21l2.1-5.3A8.5 8.5 0 1 1 21 11.5Z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>', 'briefcase-business':'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>',heart:'<path d="M20.8 8.7c0 5.5-8.8 11.3-8.8 11.3S3.2 14.2 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z"/>','calendar-days':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',luggage:'<rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2M8 21v-3M16 21v-3M8 11v6M16 11v6"/>','messages-square':'<path d="M21 15a3 3 0 0 1-3 3H8l-5 3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/><path d="M8 9h8M8 13h5"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',star:'<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>','circle-help':'<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.7c-1.2 1.2-1.9 1.4-1.9 3M12 17h.01"/>','chart-no-axes-combined':'<path d="M3 3v18h18M7 14l4-4 4 3 6-7"/><path d="M17 6h4v4"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};return '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(p[name]||p['circle-help'])+'</svg>'}
 function navMarkup(){return navs.filter(n=>n[0]!=='executive'||isLumaAdmin).map(n=>'<button class="navbtn '+(page===n[0]?'active':'')+'" data-page="'+n[0]+'" '+(page===n[0]?'aria-current="page"':'')+'><span>'+navIcon(n[1])+'</span>'+n[2]+(n[0]==='notifications'&&unreadNotificationCount?'<i class="nav-unread-count">'+(unreadNotificationCount>99?'99+':unreadNotificationCount)+'</i>':'')+(n[0]==='chat'&&unreadMessageCount?'<i class="nav-unread-count">'+(unreadMessageCount>99?'99+':unreadMessageCount)+'</i>':'')+'</button>').join('')}
@@ -234,23 +244,37 @@ function openMobileNavigationMenu(){
  const root=$('modalroot');root.querySelector('.modalback')?.classList.add('ss-mobile-menu-backdrop');root.querySelector('.modal')?.classList.add('ss-mobile-menu-modal');const trigger=$('bottom')?.querySelector('[data-mobile-more]');if(trigger)trigger.setAttribute('aria-expanded','true');
 }
 function closeModal(){$('modalroot').innerHTML='';unlockMobileMenuScroll();const trigger=$('bottom')?.querySelector('[data-mobile-more]');if(trigger)trigger.setAttribute('aria-expanded','false')}
-async function callApi(op,body){
+// The static build declares the service contract deployed alongside it.
+// An unsuccessful request must never trigger a second, less strict operation.
+function supportsService(name){
+ const services=document.head.querySelector('meta[name="swapstay-services"]')?.content||'';
+ return services.split(/\s+/).includes(name);
+}
+async function callApi(op,body,expectedOwner){
+ const checkSession=session=>{
+  if(expectedOwner&&(session?.user?.id!==expectedOwner||user?.id!==expectedOwner))throw new Error('account_changed');
+ };
  const getAccessToken=async()=>{
   const current=await sb.auth.getSession();
   if(current.error)throw new Error('Não foi possível validar sua sessão por uma instabilidade de conexão. Seus dados foram preservados; tente novamente.');
   let token=current.data.session?.access_token;
+  if(token)checkSession(current.data.session);
   if(!token){
    const refreshed=await sb.auth.refreshSession();
    if(refreshed.error){
     if(/network|fetch|timeout|failed to fetch/i.test(refreshed.error.message||''))throw new Error('A conexão está instável. Não saímos da sua conta; tente novamente em instantes.');
     throw new Error('Sua sessão expirou. Entre novamente para continuar.');
    }
+   checkSession(refreshed.data.session);
    token=refreshed.data.session?.access_token;
   }
   if(!token)throw new Error('Sua sessão expirou. Entre novamente para continuar.');
   return token;
  };
- const send=async token=>fetch(SUPA_URL+'/functions/v1/rent-share-api?op='+encodeURIComponent(op),{method:'POST',headers:{Authorization:'Bearer '+token,apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+ const send=async token=>{
+  if(expectedOwner&&user?.id!==expectedOwner)throw new Error('account_changed');
+  return fetch(SUPA_URL+'/functions/v1/rent-share-api?op='+encodeURIComponent(op),{method:'POST',headers:{Authorization:'Bearer '+token,apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+ };
  let token=await getAccessToken(),response=await send(token);
  if(response.status===401){
   const refreshed=await sb.auth.refreshSession();
@@ -258,6 +282,7 @@ async function callApi(op,body){
    if(/network|fetch|timeout|failed to fetch/i.test(refreshed.error.message||''))throw new Error('A conexão está instável. Não saímos da sua conta; tente novamente em instantes.');
    throw new Error('Sua sessão expirou. Entre novamente para continuar.');
   }
+  checkSession(refreshed.data.session);
   token=refreshed.data.session?.access_token;
   if(!token)throw new Error('Sua sessão expirou. Entre novamente para continuar.');
   response=await send(token);
@@ -266,10 +291,10 @@ async function callApi(op,body){
  if(!response.ok)throw new Error(data.error||'Não foi possível concluir a operação.');
  return data;
 }
-function authMsg(s){const el=$('authmsg');el.textContent=s||'';const success=/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
+function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=flows2').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261230-global-v10').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 async function savePassword(){const module=await ensureAuthScreens();return module.savePassword()}
 async function forgot(){const module=await ensureAuthScreens();return module.forgot()}
@@ -285,7 +310,10 @@ function boot(){
  if(bootPromise)return bootPromise;
  startLoading('Conectando ao SwapStay…','Verificando sua sessão e carregando seus dados');
  bootPromise=(async()=>{
-  let ss=null;try{ss=await sb.auth.getSession();if(ss.error)throw ss.error;sessionLookupFailed=false}catch(sessionError){sessionLookupFailed=true;throw sessionError}user=ss.data.session&&ss.data.session.user;
+  let ss=null;try{ss=await sb.auth.getSession();if(ss.error)throw ss.error;sessionLookupFailed=false}catch(sessionError){sessionLookupFailed=true;throw sessionError}const previous=user?.id;
+  user=ss.data.session&&ss.data.session.user;
+  if(previous!==user?.id)window.dispatchEvent(new Event('ss-account-change'));
+  bindTabToAccount(user?.id);
   isLumaAdmin=false;
   if(!user){
    profile={full_name:'viajante',id:null};
@@ -488,9 +516,16 @@ function wireLocationFields(form){
 }
 
 async function loadBase(options={}){
- const catalogCacheKey='swapstay:public-resort-catalog:v2';let hasCatalogCache=false;
+ const catalogCacheKey='swapstay:public-resort-catalog:v3';let hasCatalogCache=false;
  try{const cached=JSON.parse(localStorage.getItem(catalogCacheKey)||'null');if(Array.isArray(cached?.rows)&&cached.rows.length&&Date.now()-Number(cached.savedAt||0)<7*86400000){resorts=cached.rows;hasCatalogCache=true}}catch(cacheError){}
- const refreshPublicCatalog=async()=>{const result=await sb.from('resorts').select('id,name,city,state,country,description,cover_url,created_at,model,operational_status,website_url,source_url,is_catalog,address,amenities,differentiators,gallery_urls,rating,review_count,rating_source,details_verified_at,latitude,longitude').order('name');if(result.error)throw new Error('Falha ao carregar resorts: '+result.error.message);resorts=result.data||[];const cacheRows=resorts;const saveCatalogCache=()=>{if(cacheRows!==resorts)return;try{localStorage.setItem(catalogCacheKey,JSON.stringify({savedAt:Date.now(),rows:cacheRows}))}catch(storageError){}};const scheduleAfterLoad=()=>setTimeout(()=>{if('requestIdleCallback'in window)requestIdleCallback(saveCatalogCache,{timeout:15000});else setTimeout(saveCatalogCache,5000)},5000);if(document.readyState==='complete')scheduleAfterLoad();else window.addEventListener('load',scheduleAfterLoad,{once:true});return resorts};
+ const refreshPublicCatalog=async()=>{
+  const rows=[];
+  for(let start=0;;start+=750){
+   const result=await sb.from('resorts').select('id,name,city,state,country,description,cover_url,created_at,model,operational_status,website_url,source_url,is_catalog,address,amenities,differentiators,gallery_urls,rating,review_count,rating_source,details_verified_at,latitude,longitude').order('name').order('id').range(start,start+749);
+   if(result.error)throw new Error('Falha ao carregar resorts: '+result.error.message);
+   rows.push(...(result.data||[]));if((result.data||[]).length<750)break;
+  }
+  resorts=rows;const cacheRows=resorts;const saveCatalogCache=()=>{if(cacheRows!==resorts)return;try{localStorage.setItem(catalogCacheKey,JSON.stringify({savedAt:Date.now(),rows:cacheRows}))}catch(storageError){}};const scheduleAfterLoad=()=>setTimeout(()=>{if('requestIdleCallback'in window)requestIdleCallback(saveCatalogCache,{timeout:15000});else setTimeout(saveCatalogCache,5000)},5000);if(document.readyState==='complete')scheduleAfterLoad();else window.addEventListener('load',scheduleAfterLoad,{once:true});return resorts};
  if(hasCatalogCache){refreshPublicCatalog().then(()=>{if(page==='home')home().catch(error=>console.warn('Atualização da página inicial adiada:',error));else if(page==='explore')explore().catch(error=>console.warn('Atualização da exploração adiada:',error));else if(page==='resort')resortDetails().catch(error=>console.warn('Atualização do empreendimento adiada:',error))}).catch(error=>console.warn('Catálogo público em cache mantido temporariamente:',error))}else if(options.deferCatalog&&!new URLSearchParams(location.search).get('openResort')){refreshPublicCatalog().then(()=>{if(page==='home')home().catch(error=>console.warn('Atualização da página inicial adiada:',error));else if(page==='explore')explore().catch(error=>console.warn('Atualização da exploração adiada:',error));else if(page==='resort')resortDetails().catch(error=>console.warn('Atualização do empreendimento adiada:',error))}).catch(error=>{console.warn('Catálogo indisponível; o restante do SwapStay continuará acessível:',error);resorts=[]})}else{try{await refreshPublicCatalog()}catch(error){console.warn('Catálogo indisponível; o restante do SwapStay continuará acessível:',error);resorts=[]}}
  weeks=[];market=[];notifications=[];savedListingIds=[];if(user){const settled=await Promise.allSettled([sb.from('weeks').select('id,ownership_id,start_date,end_date,status,ownerships(id,resort_id,resorts(id,name,city,state,cover_url))').order('start_date'),sb.rpc('marketplace_listings'),sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(100),sb.from('saved_listings').select('listing_id').eq('user_id',user.id)]);const [w,m,n,s]=settled.map((x,i)=>x.status==='fulfilled'?x.value:(console.warn('Módulo inicial indisponível:', ['semanas','marketplace','notificações','favoritos'][i],x.reason),{data:[],error:x.reason}));for(const [label,result] of [['semanas',w],['marketplace',m],['notificações',n],['favoritos',s]])if(result.error)console.warn('Carregamento parcial:',label,result.error);weeks=w.data||[];market=(m.data||[]).filter(l=>l.owner_id!==user.id);notifications=n.data||[];savedListingIds=(s.data||[]).map(x=>x.listing_id)}}async function refreshMarket(){const r=await sb.rpc('marketplace_listings');if(r.error)throw r.error;market=(r.data||[]).filter(l=>!user||l.owner_id!==user.id)}async function toggleSavedListing(id){const exists=savedListingIds.includes(id);const r=exists?await sb.from('saved_listings').delete().eq('user_id',user.id).eq('listing_id',id):await sb.from('saved_listings').insert({user_id:user.id,listing_id:id});if(r.error)throw r.error;savedListingIds=exists?savedListingIds.filter(x=>x!==id):[...savedListingIds,id];toast(exists?'Oferta removida dos salvos.':'Oferta salva.');if(page==='saved')await savedPage();else if(page==='explore')await explore();else if(page==='home')await home();else if(page==='details')await details()}async function savedPage(){
  await refreshMarket();
@@ -515,7 +550,15 @@ async function loadBase(options={}){
  }).join('');
  $('main').innerHTML=head('Salvos','Suas ofertas e publicações favoritas ficam guardadas na sua conta.')+'<section class="saved-section"><h2>Ofertas salvas</h2><div class="grid">'+(list.map(listingCard).join('')||'<div class="card empty">Você ainda não salvou ofertas. Explore o catálogo e toque em ♡ Salvar.</div>')+'</div></section><section class="saved-section"><h2>Publicações salvas</h2><div class="saved-social-grid">'+(postCards||'<div class="card empty">Você ainda não salvou publicações. Toque em ☆ Salvar no feed para guardá-las aqui.</div>')+'</div></section>';
 }
-async function track(type,destination,resortId,metadata={}){if(!user)return;try{await sb.from('user_events').insert({user_id:user.id,event_type:type,destination:destination||null,resort_id:resortId||null,metadata:{source:'mobile_web',...metadata}})}catch(e){console.warn('Falha ao registrar atividade:',e)}}
+async function track(type,destination,resortId,metadata={}){
+ if(!user?.id||!window.ssMetricsAllowed?.())return;
+ // Never persist a search string or a free-form social location.
+ const city=['view_resort','view_listing'].includes(type)?destination:null;
+ try{
+  await sb.from('user_events').insert({user_id:user.id,event_type:type,destination:city||null,
+   resort_id:resortId||null,metadata:{source:'mobile_web',...metadata}});
+ }catch{console.warn('Falha ao registrar atividade.')}
+}
 async function saveFeedPreferences(){if(!user)return;const split=id=>($(id)?.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,30);const preferences={destinations:split('feedprefdest'),interests:split('feedprefinterest'),resorts:split('feedprefresort')};const r=await sb.from('user_preferences').upsert({user_id:user.id,preferences,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;await track('feed_preferences_updated');toast('Preferências salvas. Seu feed será recalculado.');await go('community')}
 
 
@@ -529,11 +572,210 @@ async function go(p){if(page==='trips'&&p!=='trips')window.__swapstayCleanupTrip
 
 
 
+// Source and attribution checked against 20261230042016_verified_catalog_assets.sql in tests/global/catalog.mjs.
+const localStays=[
+ {"name":"Disney’s Grand Floridian Resort & Spa","city":"Lake Buena Vista","state":"Flórida","country":"Estados Unidos","model":"Resort","description":"Na região de Orlando, às margens da Seven Seas Lagoon.","cover_url":"/assets/stays/gran-floridian.jpg","website_url":"https://disneyworld.disney.go.com/pt-br/resorts/grand-floridian-resort-and-spa/","source_url":"https://commons.wikimedia.org/wiki/File:Disneygrandfloridian.jpg"},
+ {"name":"Ritz Paris","city":"Paris","state":"Île-de-France","country":"França","model":"Hotel","description":"Hotel na Place Vendôme, no centro de Paris.","cover_url":"/assets/stays/ritz-paris.jpg","website_url":null,"source_url":"https://commons.wikimedia.org/wiki/File:Place_Vend%C3%B4me_-_H%C3%B4tel_Ritz_%28Paris%29.jpg"},
+ {"name":"Copacabana Palace, A Belmond Hotel","city":"Rio de Janeiro","state":"RJ","country":"Brasil","model":"Hotel","description":"Em frente à praia de Copacabana, na Avenida Atlântica.","cover_url":"/assets/stays/copacabana.jpg","website_url":"https://www.belmond.com/pt-br/hotels/south-america/brazil/copacabana-palace-rio-de-janeiro","source_url":"https://commons.wikimedia.org/wiki/File:Copacabanapalace.jpg"},
+ {"name":"Hotel Adlon Kempinski Berlin","city":"Berlim","state":"Berlim","country":"Alemanha","model":"Hotel","description":"Junto ao Portão de Brandemburgo, no centro de Berlim.","cover_url":"/assets/stays/adlon.jpg","website_url":"https://www.kempinski.com/pt/hotel-adlon","source_url":"https://commons.wikimedia.org/wiki/File:Hotel_Adlon%2C_Berlin%2C_June_2011.jpg"},
+ {"name":"Hotel das Cataratas, A Belmond Hotel","city":"Foz do Iguaçu","state":"PR","country":"Brasil","model":"Hotel","description":"Dentro do Parque Nacional do Iguaçu.","cover_url":"/assets/stays/cataratas.jpg","website_url":"https://www.belmond.com/pt-br/hotels/south-america/brazil/hotel-das-cataratas-iguassu-falls/location","source_url":"https://commons.wikimedia.org/wiki/File:Hotel_das_Cataratas_Foz_de_Igua%C3%A7u_09_2009_AR_7277.jpg"},
+ {"name":"Fairmont Chateau Lake Louise","city":"Lake Louise","state":"Alberta","country":"Canadá","model":"Hotel","description":"No Parque Nacional Banff, às margens do Lake Louise.","cover_url":"/assets/stays/lake-louise.jpg","website_url":"https://www.fairmont.com/en/hotels/lake-louise/fairmont-chateau-lake-louise.html","source_url":"https://commons.wikimedia.org/wiki/File:Fairmont_Chateau_Lake_Louise_Through_the_Trees_01.jpg"},
+ {"name":"Pestana Palace Lisboa","city":"Lisboa","state":"Lisboa","country":"Portugal","model":"Hotel","description":"Hotel em um palácio com jardins em Lisboa.","cover_url":"/assets/stays/pestana.jpg","website_url":null,"source_url":"https://commons.wikimedia.org/wiki/File:Pestana_Palace_Lisbon.jpg"},
+ {"name":"Jumeirah Burj Al Arab","city":"Dubai","state":"Dubai","country":"Emirados Árabes Unidos","model":"Hotel","description":"Edifício em forma de vela na costa de Dubai.","cover_url":"/assets/stays/burj.jpg","website_url":"https://www.jumeirah.com/pt/stay/dubai/jumeirah-burj-al-arab-a-jumeirah-icon","source_url":"https://commons.wikimedia.org/wiki/File:Burj_Al_Arab%2C_Dubai.jpg"},
+ {"name":"Hôtel de Paris Monte-Carlo","city":"Monte Carlo","state":"Monte Carlo","country":"Mônaco","model":"Hotel","description":"Hotel na Place du Casino, em Monte Carlo.","cover_url":"/assets/stays/monte-carlo.jpg","website_url":null,"source_url":"https://commons.wikimedia.org/wiki/File:Hotel_de_Paris_%C3%A0_Monaco.JPG"},
+ {"name":"Hotel Unique","city":"São Paulo","state":"SP","country":"Brasil","model":"Hotel","description":"Na região do Jardim Paulista, próximo ao Parque Ibirapuera.","cover_url":"/assets/stays/unique.jpg","website_url":"https://www.hotelunique.com/","source_url":"https://commons.wikimedia.org/wiki/File:Hotel_Unique_-_S%C3%A3o_Paulo.jpg"}
+];
+// These are directory pages only. Never add display identifiers to inventory,
+// owner forms, the public data cache, or requests to the booking service.
+// Additional licensed photos only apply to existing directory records.
+const catalogPhotography=[
+ {"name":"Taua Grande Hotel Araxa","city":"Araxá","country":"BR","files":["araxa"]},
+ {"name":"Wish Hotel da Bahía by GJP","city":"Salvador","country":"BR","files":["wish-bahia","wish-bahia-2"]},
+ {"name":"Wish Hotel da Bahía by GJP LG","city":"Salvador","country":"BR","files":["wish-bahia","wish-bahia-2"]},
+ {"name":"Somerpointe Resort - Tahiti Village","city":"Las Vegas","country":"USA","files":["tahiti-village"]},
+ {"name":"The Grandview at Las Vegas","city":"Las Vegas","country":"USA","files":["grandview"]},
+ {"name":"Marriott's Grand Chateau","city":"Las Vegas","country":"USA","files":["grand-chateau","grand-chateau-2"]},
+ {"name":"Marriott's MountainSide","city":"Park City","country":"USA","files":["mountainside","mountainside-2"]},
+ {"name":"Flamingo, a Hilton Grand Vacations Club","city":"Las Vegas","country":"USA","files":["flamingo"]},
+ {"name":"The Westin Lagunamar Ocean Resort","city":"Cancun","country":"Mexico","files":["lagunamar"]},
+ {"name":"Club Wyndham Grand Desert","city":"Las Vegas","country":"USA","files":["grand-desert"]},
+ {"name":"Marriott's BeachPlace Towers","city":"Fort Lauderdale","country":"USA","files":["beachplace"]},
+ {"name":"Marriott's Grande Vista","city":"Orlando","country":"USA","files":["grande-vista","grande-vista-2"]},
+ {"name":"Marriott's Ko Olina Beach Club","city":"Kapolei","country":"USA","files":["ko-olina","ko-olina-2"]},
+ {"name":"Acqua Beach Park Resort","city":"Aquiraz","country":"Brasil","files":["acqua-beach-park"]},
+ {"name":"Beach Park Acqua","city":"AQUIRAZ","country":"BR","files":["acqua-beach-park"]},
+ {"name":"Oceani Beach Park Resort","city":"Aquiraz","country":"Brasil","files":["oceani-beach-park"]},
+ {"name":"Oceani Beach Park Hotel","city":"AQUIRAZ","country":"BR","files":["oceani-beach-park"]},
+ {"name":"Oceani Resort","city":"Aquiraz","country":"BR","files":["oceani-beach-park"]},
+ {"name":"Suites Beach Park Resort","city":"Aquiraz","country":"Brasil","files":["suites-beach-park"]},
+ {"name":"Beach Park Suites Resort","city":"Aquiraz","country":"BR","files":["suites-beach-park"]},
+ {"name":"Royal Holiday- Rio Othon Palace","city":"Río de Janeiro","country":"BR","files":["rio-othon","rio-othon-2","rio-othon-3"]},
+ {"name":"Castelo de Itaipava","city":"Petrópolis","country":"BR","files":["itaipava"]},
+ {"name":"Costão do Santinho Resort, Golf & Spa","city":"Florianópolis","country":"Brasil","files":["santinho"]},
+ {"name":"Costao do Santinho Resort Golf & Spa","city":"Florianopolis","country":"BR","files":["santinho"]},
+ {"name":"Costao do Santinho Resort, Golf & Spa (DB81)","city":"Florianopolis","country":"BR","files":["santinho"]},
+ {"name":"Marriott's Marbella Beach Resort","city":"Marbella","country":"Spain","files":["marbella","marbella-2"]},
+ {"name":"Marriott's Village d'Ile-de-France","city":"Bailly-Romainvilliers","country":"France","files":["ville-france"]},
+ {"name":"Massanutten Resort","city":"McGaheysville","country":"USA","files":["massanutten"]}
+];
+const catalogPath=slug=>'/assets/stays/'+slug+'.jpg';
+const localStayPaths=new Set([...localStays.map(row=>row.cover_url),...catalogPhotography.flatMap(row=>row.files.map(catalogPath))]);
+function safeStayUrl(raw){
+ if(typeof raw!=='string'||!raw.trim())return '';
+ try{
+  const u=new URL(raw,localStayPaths.has(raw)?location.origin:undefined);
+  if(u.username||u.password)return '';
+  if((u.origin===location.origin||u.origin==='https://rent-share-preview2.pages.dev')&&localStayPaths.has(u.pathname))
+   return new URL(u.pathname,location.origin).href;
+  return u.protocol==='https:'?u.href:'';
+ }catch{return ''}
+}
+const stayKey=row=>[row.name,row.city].map(t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/['’]/g,'').trim().toLowerCase()).join('|');
+const stayCountry=row=>{
+ const country=String(row.country||'').toLowerCase().trim();
+ if(['br','brasil','brazil'].includes(country))return 'br';
+ if(['us','usa','estados unidos','united states'].includes(country))return 'us';
+ return country==='méxico'?'mexico':country;
+};
+const locationKey=row=>stayCountry(row)+'|'+stayKey(row);
+const knownStays=new Map(localStays.map(row=>[locationKey(row),row]));
+const additionalPhotos=new Map(catalogPhotography.map(row=>[locationKey(row),row.files.map(catalogPath)]));
+// Only these reviewed Brazilian pairs may share a display card. Never combine
+// the source records, memberships, prices, owner forms or booking identifiers.
+const reviewedCatalogPairs=new Set([
+ "acqua beach park resort|aquiraz",
+ "adagio rio de janeiro ipanema|rio de janeiro",
+ "aldeia do mar|itacare",
+ "aquan prime resort|foz do iguacu",
+ "barretos country hotel & acquapark|barretos",
+ "blue tree park lins|lins",
+ "bourbon atibaia convention & spa resort|atibaia",
+ "brasil tropical residence|fortaleza",
+ "buzios beach resort|armacao dos buzios",
+ "carnaubinha praia resort|luis correia",
+ "castelmar hotel|florianopolis",
+ "diroma exclusive|caldas novas",
+ "hot beach suites|olimpia",
+ "hotel turismo rio quente resorts|rio quente",
+ "jurere beach village|florianopolis",
+ "manhattan beach riviera|aquiraz",
+ "mar hotel recife|recife",
+ "maracajau piramide|maxaranguape",
+ "morro das pedras clube hotel|florianopolis",
+ "porto seguro praia resort|porto seguro",
+ "praia brava hotel|florianopolis",
+ "praias brancas|florianopolis",
+ "pratagy beach resort wyndham|maceio",
+ "prive thermas hotel|caldas novas",
+ "resort do lago|caldas novas",
+ "rio quente cristal resort|rio quente",
+ "salinas exclusive resort|salinopolis",
+ "salinas park resort|salinopolis",
+ "sauipe class|mata de sao joao",
+ "sauipe club|mata de sao joao",
+ "sauipe fun|mata de sao joao",
+ "sauipe pousadas|mata de sao joao",
+ "suites beach park resort|aquiraz",
+ "wellness beach park resort|aquiraz",
+ "wish natal by gjp|natal",
+ "wyndham gramado termas resort & spa|gramado",
+ "wyndham olimpia royal hotels|olimpia",
+ "zagaia eco resort hotel|bonito"
+]);
+function sameCatalogPair(a,b){
+ if(!a.id||!b.id||a.id===b.id)return false;
+ for(const key of ['state','address','website_url']){
+  const value=row=>String(row[key]||'').trim().replace(/\/$/,'');
+  if(value(a)&&value(b)&&value(a)!==value(b))return false;
+ }
+ for(const key of ['latitude','longitude']){
+  if(a[key]!=null&&b[key]!=null&&Math.abs(Number(a[key])-Number(b[key]))>.002)return false;
+ }
+ return true;
+}
+function stayImages(row,known){
+ const gallery=Array.isArray(row.gallery_urls)?row.gallery_urls:[];
+ const additions=row.is_catalog===true?additionalPhotos.get(locationKey(row))||[]:[];
+ return [...new Set([row.cover_url,...gallery,known?.cover_url,...additions].map(safeStayUrl).filter(Boolean))];
+}
+const photoIndexByCatalog=new WeakMap();
+function resortDirectory(){
+ const included=new Set(),pairs=new Map(),rows=[];
+ for(const row of resorts){
+  const known=row.is_catalog===true?knownStays.get(locationKey(row)):null;
+  if(known)included.add(known);
+  const photos=stayImages(row,known);
+  const card={...row,cover_url:photos[0]||'',gallery_urls:photos.slice(1)};
+  rows.push(card);
+  if(row.is_catalog!==true||stayCountry(row)!=='br')continue;
+  const key=stayKey(row);
+  if(!reviewedCatalogPairs.has(key))continue;
+  if(!pairs.has(key))pairs.set(key,[]);
+  pairs.get(key).push(card);
+ }
+ const hidden=new Set();
+ for(const group of pairs.values()){
+  if(group.length!==2||!sameCatalogPair(...group))continue;
+  const rank=r=>(r.cover_url?8:0)+(r.details_verified_at?4:0)+(r.website_url?2:0)+(r.description?1:0);
+  const [lead,alias]=group.sort((a,b)=>rank(b)-rank(a));
+  lead.directoryIds=[lead.id,alias.id];
+  const images=[...new Set([lead.cover_url,...lead.gallery_urls,alias.cover_url,...alias.gallery_urls].filter(Boolean))];
+  lead.cover_url=images[0]||'';
+  lead.gallery_urls=images.slice(1);
+  hidden.add(alias);
+ }
+ for(const stay of localStays){
+  const src=safeStayUrl(stay.cover_url);
+  if(included.has(stay)||rows.some(row=>row.cover_url===src||(stay.website_url&&stay.website_url===row.website_url)))continue;
+  rows.push({...stay,id:'guide-'+stay.cover_url.split('/').pop().slice(0,-4),is_catalog:true,guideOnly:true,
+    cover_url:src,gallery_urls:[],operational_status:'Consulte o estabelecimento'});
+ }
+ const visible=hidden.size?rows.filter(row=>!hidden.has(row)):rows;
+ const byId=new Map();
+ for(const row of visible)for(const id of row.directoryIds||[row.id])byId.set(id,row);
+ photoIndexByCatalog.set(resorts,byId);
+ return visible;
+}
+function stayVisual(){
+ return '<span class="ss-landscape" role="img" aria-label="Paisagem ilustrativa"><small>Imagem ilustrativa</small></span>';
+}
+function stayPhoto(url,label,extra=''){
+ const src=safeStayUrl(url);if(!src)return stayVisual();
+ return '<img data-stay-image loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(src)+'" alt="'+esc(label)+'" '+extra+'>';
+}
+// Preserve the thumbnail retry before falling back to an explicitly labeled illustration.
+document.addEventListener('error',event=>{
+ const img=event.target;
+ if(!(img instanceof HTMLImageElement)||!img.matches('[data-stay-image],.resort-gallery img,.ss-place img,.home-destination img,.host-property-gallery img,.clubs-flash-photo img,.social-result-place img'))return;
+ if(img.dataset.fallbackSrc&&img.onerror&&!img.dataset.retried){img.dataset.retried='1';return}
+ const tile=img.closest('.resort-gallery a');
+ if(tile){
+  const gallery=tile.closest('.resort-gallery');
+  tile.remove();
+  if(!gallery.childElementCount)gallery.closest('section')?.remove();
+  return;
+ }
+ const id=img.closest('[data-resort]')?.dataset.resort||img.dataset.stay;
+ if(id&&!photoIndexByCatalog.has(resorts))resortDirectory();
+ const row=id&&photoIndexByCatalog.get(resorts)?.get(id);
+ if(row){
+  const candidates=[row.cover_url,...row.gallery_urls].filter(Boolean);
+  // Always advance, even if the cover or a gallery entry is repeated.
+  const at=Math.max(Number(img.dataset.photoIndex||0),candidates.indexOf(img.src)+1);
+  const next=candidates[at];
+  if(next&&next!==img.src){
+   img.dataset.photoIndex=String(at+1);
+   img.removeAttribute('srcset');img.removeAttribute('sizes');img.onerror=null;img.src=next;
+   return;
+  }
+ }
+ img.outerHTML=stayVisual();
+},true);
 function listingCard(l){
- const img=l.cover_url||'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=640&q=75';
+ const img=l.cover_url||l.image_urls?.[0];
  const saved=savedListingIds.includes(l.listing_id);
  const kind=l.listing_type==='exchange'?'Troca':'Aluguel';
- return '<article class="card listing market-card"><button class="market-card-photo" data-listing="'+l.listing_id+'" aria-label="Ver oferta de '+esc(l.title||l.resort_name)+'"><img loading="lazy" src="'+esc(img)+'" alt="Foto de '+esc(l.resort_name||l.title)+'"><span class="market-kind '+(l.listing_type==='exchange'?'exchange':'')+'">'+kind+'</span></button><div class="content"><h3>'+esc(l.title||l.resort_name)+'</h3>'+(l.resort_id?'<button class="market-resort-link" data-resort="'+l.resort_id+'">⌖ '+esc(l.resort_name||'Conhecer resort')+' · Ver informações →</button>':'<div class="market-location">⌖ '+esc([l.city,l.state].filter(Boolean).join(', ')||'Localização a confirmar')+'</div>')+'<div class="market-date">▦ '+date(l.start_date)+' – '+date(l.end_date)+'</div><p class="muted small">'+esc(l.description||'Consulte os detalhes desta oportunidade.')+'</p><div class="market-card-bottom"><div><small>'+(l.listing_type==='rental'?'Valor anunciado':'Modalidade')+'</small><strong>'+(l.listing_type==='rental'?money(l.price):'Proposta de troca')+'</strong></div><button class="btn light sm" data-save-listing="'+l.listing_id+'" aria-label="'+(saved?'Remover dos salvos':'Salvar oferta')+'">'+(saved?'♥ Salvo':'♡ Salvar')+'</button></div>'+(l.listing_type==='exchange'?'<p class="muted small">Confirme as regras e a elegibilidade de troca do empreendimento antes de enviar sua proposta.</p><button class="btn blue block market-exchange-cta" data-interest-exchange="'+l.listing_id+'">⇄ Quero trocar</button>':'<button class="btn green block" data-rent="'+l.listing_id+'">⌂ Quero locar</button><button class="btn light block" data-listing="'+l.listing_id+'">Ver oportunidade <span>→</span></button>')+'</div></article>'
+ return '<article class="card listing market-card"><button class="market-card-photo" data-listing="'+l.listing_id+'" aria-label="Ver oferta de '+esc(l.title||l.resort_name)+'">'+stayPhoto(img,l.resort_name||l.title)+'<span class="market-kind '+(l.listing_type==='exchange'?'exchange':'')+'">'+kind+'</span></button><div class="content"><h3>'+esc(l.title||l.resort_name)+'</h3>'+(l.resort_id?'<button class="market-resort-link" data-resort="'+l.resort_id+'">⌖ '+esc(l.resort_name||'Conhecer resort')+' · Ver informações →</button>':'<div class="market-location">⌖ '+esc([l.city,l.state].filter(Boolean).join(', ')||'Localização a confirmar')+'</div>')+'<div class="market-date">▦ '+date(l.start_date)+' – '+date(l.end_date)+'</div><p class="muted small">'+esc(l.description||'Consulte os detalhes desta oportunidade.')+'</p><div class="market-card-bottom"><div><small>'+(l.listing_type==='rental'?'Valor anunciado':'Modalidade')+'</small><strong>'+(l.listing_type==='rental'?money(l.price):'Proposta de troca')+'</strong></div><button class="btn light sm" data-save-listing="'+l.listing_id+'" aria-label="'+(saved?'Remover dos salvos':'Salvar oferta')+'">'+(saved?'♥ Salvo':'♡ Salvar')+'</button></div>'+(l.listing_type==='exchange'?'<p class="muted small">Confirme as regras e a elegibilidade de troca do empreendimento antes de enviar sua proposta.</p><button class="btn blue block market-exchange-cta" data-interest-exchange="'+l.listing_id+'">⇄ Quero trocar</button>':'<button class="btn green block" data-rent="'+l.listing_id+'">⌂ Quero locar</button><button class="btn light block" data-listing="'+l.listing_id+'">Ver oportunidade <span>→</span></button>')+'</div></article>'
 }
 
 function resortImageProxyUrl(raw,width,height,quality=70){
@@ -588,16 +830,38 @@ function pickBrazilRegionalResorts(rows){
  }
  const used=new Set();return chosen.map((item,index)=>{if(!item||used.has(item.id))return null;used.add(item.id);return {...item,featured_region:regions[index].name}}).filter(Boolean);
 }
+// One account may have several devices. An enrollment elsewhere cannot
+// substitute for a subscription in this browser.
+async function shouldOfferDevicePush(owner){
+ let timeout;
+ const check=async()=>{
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  if(!window.isSecureContext||!navigator.serviceWorker)return false;
+  if(ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)return true;
+  if(!window.PushManager||!window.Notification||Notification.permission==='denied')return false;
+  if(Notification.permission==='default')return true;
+  const reg=await navigator.serviceWorker.getRegistration('/');
+  const sub=await reg?.pushManager?.getSubscription();
+  if(!reg?.active||!sub?.endpoint||(sub.expirationTime!=null&&sub.expirationTime<=Date.now()))return true;
+  if(user?.id!==owner)return false;
+  const result=await sb.from('push_subscriptions').select('id').eq('user_id',owner).eq('endpoint',sub.endpoint).maybeSingle();
+  return !result.error&&!result.data?.id;
+ };
+ try{return await Promise.race([check(),new Promise(resolve=>{timeout=setTimeout(()=>resolve(false),1500)})])}
+ finally{clearTimeout(timeout)}
+}
 async function home(){
  if(user){try{await refreshMarket()}catch(error){console.warn('Marketplace indisponível ao montar a página inicial; mantendo dados já carregados:',error)}}
 
  let needsPushOptIn=false,showClubsWelcome=!user,personalizedResorts=[],personalizedClubs=[];
  if(user){
+  const homeOwner=user.id;
   const [pushResult,joinedResult]=await Promise.allSettled([
-   sb.from('push_subscriptions').select('id',{count:'exact',head:true}).eq('user_id',user.id),
+   shouldOfferDevicePush(homeOwner),
    sb.from('swapstay_club_members').select('club_id').eq('user_id',user.id).limit(1)
   ]);
-  if(pushResult.status==='fulfilled'&&!pushResult.value.error)needsPushOptIn=!(pushResult.value.count||0);else console.warn('Status de push indisponível:',pushResult.status==='rejected'?pushResult.reason:pushResult.value.error);
+  if(user?.id!==homeOwner||page!=='home')return;
+  needsPushOptIn=pushResult.status==='fulfilled'&&pushResult.value===true;
   if(joinedResult.status==='fulfilled'&&!joinedResult.value.error)showClubsWelcome=!(joinedResult.value.data||[]).length;else{showClubsWelcome=true;console.warn('Visibilidade de boas-vindas dos Clubs em modo seguro:',joinedResult.status==='rejected'?joinedResult.reason:joinedResult.value.error)}
   try{
    const consent=await sb.from('luma_personalization_consents').select('consented,revoked_at').eq('user_id',user.id).maybeSingle();
@@ -607,7 +871,7 @@ async function home(){
     const raw=pref.data?.travel_preferences||{},travel=raw.travel||raw;
     const signals=[travel.climate_preference,travel.dream_destination,travel.stay_style,travel.preferred_season,...(Array.isArray(travel.interests)?travel.interests:[])].filter(Boolean).map(normalizeTravelSearch);
     if(signals.length){
-     personalizedResorts=resorts.slice().map(r=>{const blob=normalizeTravelSearch([r.name,r.city,r.state,r.description,r.model,(r.amenities||[]).join(' '),(r.differentiators||[]).join(' ')].join(' '));const score=signals.reduce((n,s)=>n+(s&&blob.includes(s)?2:0),0)+(/praia|mar/.test(signals.join(' '))&&/praia|mar|litoral/.test(blob)?2:0)+(/frio|montanha|serra/.test(signals.join(' '))&&/frio|montanha|serra|gramado/.test(blob)?2:0);return {resort:r,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.resort);
+     personalizedResorts=resortDirectory().filter(r=>!r.guideOnly).map(r=>{const blob=normalizeTravelSearch([r.name,r.city,r.state,r.description,r.model,(r.amenities||[]).join(' '),(r.differentiators||[]).join(' ')].join(' '));const score=signals.reduce((n,s)=>n+(s&&blob.includes(s)?2:0),0)+(/praia|mar/.test(signals.join(' '))&&/praia|mar|litoral/.test(blob)?2:0)+(/frio|montanha|serra/.test(signals.join(' '))&&/frio|montanha|serra|gramado/.test(blob)?2:0);return {resort:r,score}}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.resort);
      const [clubResult,memberResult]=await Promise.allSettled([
       sb.from('swapstay_clubs').select('id,name,description,slug,emoji').eq('is_active',true).order('sort_order'),
       sb.from('swapstay_club_members').select('club_id').eq('user_id',user.id)
@@ -624,8 +888,8 @@ async function home(){
   ()=>needsPushOptIn?'<section class="home-clubs-welcome" role="region" aria-label="Ative notificações do SwapStay"><div class="home-clubs-welcome-icon" aria-hidden="true">🔔</div><div class="home-clubs-welcome-copy"><span class="home-overline">FIQUE POR DENTRO</span><h2>Receba avisos importantes sobre suas viagens.</h2><p>Ative as notificações neste dispositivo para acompanhar mensagens, pedidos e novidades mesmo quando não estiver com o SwapStay aberto.</p></div><button class="btn blue" data-page="notifications">Ativar notificações <b>→</b></button></section>':'',
   ()=>showClubsWelcome?'<section class="home-clubs-welcome" role="region" aria-labelledby="homeClubsTitle"><div class="home-clubs-welcome-icon" aria-hidden="true">✦</div><div class="home-clubs-welcome-copy"><span class="home-overline">SWAPSTAY CLUBS · SUA COMUNIDADE DE VIAGEM</span><h2 id="homeClubsTitle">Sua próxima viagem começa com boas conexões.</h2><p>Encontre pessoas que amam praia, montanha, viagens em família e novas experiências. Descubra conversas, dicas e encontros — mesmo quando não estiver viajando.</p></div><button class="btn blue" data-page="clubs">Conhecer os Clubs <b>→</b></button></section>':'',
   ()=>'<section class="home-trust-row"><div><b>✦ Descubra</b><span>Novos destinos e empreendimentos</span></div><div><b>⇄ Conecte</b><span>Aluguel e troca entre viajantes</span></div><div><b>♡ Compartilhe</b><span>Experiências e dicas de viagem</span></div></section>',
-  ()=>{const featured=pickBrazilRegionalResorts(Array.isArray(resorts)?resorts:[]);const resortTiles=featured.map(r=>'<button class="home-destination" data-resort="'+r.id+'"><img loading="lazy" src="'+esc(resortResponsiveImageUrl(r.cover_url)||'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=640&q=75')+'" '+resortResponsiveImageAttrs(r.cover_url)+' alt="'+esc(r.name)+'"><span class="home-destination-shade"></span><span class="home-destination-copy"><small>'+esc(r.featured_region||'Brasil')+' · '+esc([r.city,r.state].filter(Boolean).join(' · '))+'</small><b>'+esc(r.name)+'</b><em>Conhecer empreendimento →</em></span></button>').join('');return '<section class="home-section"><div class="home-section-heading"><div><span class="home-overline">INSPIRAÇÃO PARA VIAJAR</span><h2>Destinos em destaque</h2><p>Explore empreendimentos e conheça sua estrutura.</p></div><button class="home-text-link" data-page="explore">Ver todos os resorts <b>→</b></button></div><div class="home-destinations">'+(resortTiles||'<div class="card empty">O catálogo de destinos está sendo atualizado.</div>')+'</div></section>'},
-  ()=>personalizedResorts.length?'<section class="home-section"><div class="home-section-heading"><div><span class="home-overline">SELEÇÃO DA LUMA · COM SUA AUTORIZAÇÃO</span><h2>Destinos que combinam com seu jeito de viajar</h2><p>Recomendações baseadas nas preferências que você autorizou salvar.</p></div></div><div class="home-destinations">'+personalizedResorts.map(r=>'<button class="home-destination" data-resort="'+r.id+'"><img loading="lazy" src="'+esc(resortResponsiveImageUrl(r.cover_url)||'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=640&q=75')+'" '+resortResponsiveImageAttrs(r.cover_url)+' alt="'+esc(r.name)+'"><span class="home-destination-shade"></span><span class="home-destination-copy"><small>'+esc([r.city,r.state].filter(Boolean).join(' · '))+'</small><b>'+esc(r.name)+'</b><em>Ver por que combina →</em></span></button>').join('')+'</div></section>':'',
+  ()=>{const featured=pickBrazilRegionalResorts(resortDirectory());const resortTiles=featured.map(r=>'<button class="home-destination" data-resort="'+r.id+'">'+stayPhoto(resortResponsiveImageUrl(r.cover_url),r.name,resortResponsiveImageAttrs(r.cover_url))+'<span class="home-destination-shade"></span><span class="home-destination-copy"><small>'+esc(r.featured_region||'Brasil')+' · '+esc([r.city,r.state].filter(Boolean).join(' · '))+'</small><b>'+esc(r.name)+'</b><em>Conhecer empreendimento →</em></span></button>').join('');return '<section class="home-section"><div class="home-section-heading"><div><span class="home-overline">INSPIRAÇÃO PARA VIAJAR</span><h2>Destinos em destaque</h2><p>Explore empreendimentos e conheça sua estrutura.</p></div><button class="home-text-link" data-page="explore">Ver todos os resorts <b>→</b></button></div><div class="home-destinations">'+(resortTiles||'<div class="card empty">O catálogo de destinos está sendo atualizado.</div>')+'</div></section>'},
+  ()=>personalizedResorts.length?'<section class="home-section"><div class="home-section-heading"><div><span class="home-overline">SELEÇÃO DA LUMA · COM SUA AUTORIZAÇÃO</span><h2>Destinos que combinam com seu jeito de viajar</h2><p>Recomendações baseadas nas preferências que você autorizou salvar.</p></div></div><div class="home-destinations">'+personalizedResorts.map(r=>'<button class="home-destination" data-resort="'+r.id+'">'+stayPhoto(resortResponsiveImageUrl(r.cover_url),r.name,resortResponsiveImageAttrs(r.cover_url))+'<span class="home-destination-shade"></span><span class="home-destination-copy"><small>'+esc([r.city,r.state].filter(Boolean).join(' · '))+'</small><b>'+esc(r.name)+'</b><em>Ver por que combina →</em></span></button>').join('')+'</div></section>':'',
   ()=>personalizedClubs.length?'<section class="home-section"><div class="home-section-heading"><div><span class="home-overline">LUMA · CLUBS QUE PODEM COMBINAR</span><h2>Encontre viajantes com afinidades parecidas</h2><p>Sugestões baseadas nos interesses que você autorizou. Participar é sempre opcional.</p></div><button class="home-text-link" data-page="community">Explorar Clubs →</button></div><div class="grid">'+personalizedClubs.map(c=>'<article class="card" style="padding:16px"><div style="font-size:25px">'+esc(c.emoji||'✈️')+'</div><b>'+esc(c.name)+'</b><p class="muted small">'+esc(c.description||'Conheça viajantes com interesses em comum.')+'</p><button class="btn light sm" data-page="community">Conhecer comunidade →</button></article>').join('')+'</div></section>':'',
   ()=>'<section class="home-market-section"><div class="home-section-heading"><div><span class="home-overline">OPORTUNIDADES DA COMUNIDADE</span><h2>Semanas anunciadas</h2><p>Encontre oportunidades reais publicadas por proprietários.</p></div><button class="home-text-link" data-page="explore">Ver ofertas <b>→</b></button></div>'+(user?'<div class="home-market-meta">'+market.length+' oferta(s) disponível(is) no momento</div><div class="grid home-offers">'+(market.map(listingCard).join('')||'<div class="card empty">Ainda não há ofertas ativas. Volte em breve para conferir novidades.</div>')+'</div>':'<div class="home-join-card"><div><span class="home-overline">FAÇA PARTE DO SWAPSTAY</span><h3>As melhores oportunidades começam com uma conexão.</h3><p>Entre para consultar semanas anunciadas, salvar ofertas e conversar com proprietários.</p></div><button class="btn blue" data-authopen>Entrar ou criar conta <b>→</b></button></div>')+'</section>',
   ()=>'<section class="home-community-banner"><div><span class="home-overline">MAIS QUE UMA PLATAFORMA DE VIAGENS</span><h2>Uma comunidade para quem vive novas experiências.</h2><p>Compartilhe momentos, acompanhe viajantes e descubra ideias para sua próxima viagem.</p><button class="btn light" data-page="community">Acessar o feed <b>→</b></button></div><div class="home-community-symbol">◎</div></section>',
@@ -787,68 +1051,142 @@ async function initNotificationRealtime(){
 
 
 
+async function verifyAvatar(file){
+ const invalid=()=>new Error('Escolha uma foto JPG, PNG ou WEBP válida de até 8 MB.');
+ if(!file.size||file.size>8*1024*1024)throw invalid();
+ const head=new Uint8Array(await file.slice(0,12).arrayBuffer());
+ const at=(i,...bytes)=>bytes.every((value,k)=>head[i+k]===value);
+ const mime=at(0,255,216,255)?'image/jpeg':
+  at(0,137,80,78,71,13,10,26,10)?'image/png':
+  at(0,82,73,70,70)&&at(8,87,69,66,80)?'image/webp':'';
+ if(!mime||mime!==file.type)throw invalid();
+ const temp=URL.createObjectURL(file),img=new Image();
+ try{
+  img.src=temp;await img.decode();
+  if(!img.naturalWidth||!img.naturalHeight)throw invalid();
+ }catch{throw invalid()}finally{URL.revokeObjectURL(temp)}
+}
 async function editProfile(){await ensureSecondaryStyles();
- const currentAvatar=profile.avatar_url||'';
+ if(!user?.id||profile?.id!==user.id)return;
+ const ownerId=user.id;
+ const currentAvatar=/^https:\/\//i.test(profile.avatar_url||'')?profile.avatar_url:'';
  const initials=(profile.full_name||profile.username||'S').trim().slice(0,1).toUpperCase();
  modal('Editar perfil',`
  <form id="profileform" class="profile-edit-form">
-  <div class="profile-edit-hero">
-   <div class="profile-edit-avatar-wrap">
-    <img id="profileEditPreview" class="profile-edit-avatar" src="${esc(currentAvatar)}" alt="Prévia da foto de perfil" ${currentAvatar?'':'hidden'}>
-    <div id="profileEditInitial" class="profile-edit-avatar profile-edit-initial" ${currentAvatar?'hidden':''}>${esc(initials)}</div>
-   </div>
-   <div class="profile-edit-identity"><span class="profile-edit-kicker">SUA CONTA SWAPSTAY</span><strong>${esc(profile.full_name||'Seu nome')}</strong><small>@${esc(profile.username||'usuario')}</small><p>Atualize suas informações e deixe seu perfil com a sua identidade.</p></div>
+  <div class="ss-editor-body">
+   <section class="ss-portrait">
+    <div class="ss-portrait-frame">
+     <img id="profileEditPreview" class="profile-edit-avatar" ${currentAvatar?'src="'+esc(currentAvatar)+'"':'hidden'} referrerpolicy="no-referrer" alt="Prévia da foto de perfil">
+     <div id="profileEditInitial" class="profile-edit-avatar profile-edit-initial" ${currentAvatar?'hidden':''}>${esc(initials)}</div>
+    </div>
+    <div><b data-no-translate>${esc(profile.full_name||profile.username||'')}</b>
+     <div class="ss-picture-tools">
+      <button type="button" id="choosePortrait">Alterar foto</button>
+      <input hidden id="profileAvatarFile" type="file" name="avatar_file" accept="image/jpeg,image/png,image/webp">
+      <label><input type="checkbox" name="remove_avatar" value="yes"> Remover foto</label>
+     </div>
+     <div id="profilePhotoStatus" class="ss-hint" role="status">JPG, PNG ou WEBP · até 8 MB.</div>
+    </div>
+   </section>
+   <details class="ss-url"><summary>Usar link da foto</summary><input class="input" id="profileAvatarUrl" type="url" name="avatar_url" maxlength="1000" value="${esc(currentAvatar)}" aria-label="Link da foto" placeholder="https://..."></details>
+   <label class="label" for="profileFullName">Nome de exibição</label>
+   <input class="input" id="profileFullName" name="full_name" maxlength="100" autocomplete="name" required value="${esc(profile.full_name||'')}">
+   <label class="label" for="profileUsername">Nome de usuário</label>
+   <div class="ss-handle"><span aria-hidden="true">@</span><input class="input" id="profileUsername" name="username" maxlength="30" autocapitalize="none" spellcheck="false" autocomplete="username" aria-describedby="handleStatus" required pattern="[a-zA-Z0-9._]{3,30}" value="${esc(profile.username||'')}"></div>
+   <small class="ss-hint" id="handleStatus" role="status">Seu @ deve ser único, de 3 a 30 caracteres.</small>
+   <div class="ss-bio-line"><label class="label" for="profileBio">Biografia</label><small id="profileBioCount">${(profile.bio||'').length}/500</small></div>
+   <textarea class="input" id="profileBio" name="bio" maxlength="500" rows="3" aria-describedby="profileBioCount" placeholder="Conte um pouco sobre suas viagens">${esc(profile.bio||'')}</textarea>
+   <details class="ss-locale" ${profile.city||profile.state?'open':''}><summary>Localização pública (opcional)</summary>
+    <div class="formgrid">
+     <div><label class="label" for="profileCity">Cidade</label><input class="input" id="profileCity" name="city" maxlength="80" autocomplete="address-level2" value="${esc(profile.city||'')}"></div>
+     <div><label class="label" for="profileState">Estado / Região</label><input class="input" id="profileState" name="state" maxlength="80" autocomplete="address-level1" value="${esc(profile.state||'')}"></div>
+    </div>
+    <label class="label" for="profileCountry">País</label><input class="input" id="profileCountry" name="country" maxlength="80" autocomplete="country-name" value="${esc(profile.country||'')}">
+   </details>
+   <p id="ssEditError" role="alert" hidden></p>
   </div>
-  <section class="profile-edit-section"><div class="profile-edit-section-title"><span>01</span><div><b>Informações pessoais</b><small>Como as pessoas encontram você.</small></div></div>
-   <div class="formgrid">
-    <div><label class="label" for="profileFullName">Nome completo</label><input class="input" id="profileFullName" name="full_name" maxlength="100" autocomplete="name" required value="${esc(profile.full_name||'')}"></div>
-    <div><label class="label" for="profileUsername">Nome de usuário</label><input class="input" id="profileUsername" name="username" maxlength="30" autocomplete="username" required pattern="[a-zA-Z0-9._]{3,30}" value="${esc(profile.username||'')}" placeholder="seu.usuario"><small class="profile-field-hint">Seu @ deve ser único, de 3 a 30 caracteres.</small></div>
-   </div>
-   <label class="label" for="profileBio">Sobre você</label><textarea class="input" id="profileBio" name="bio" maxlength="500" rows="4" placeholder="Conte um pouco sobre você e suas experiências de viagem...">${esc(profile.bio||'')}</textarea><div class="profile-char-count"><span>Uma breve apresentação para a comunidade.</span><b id="profileBioCount">${(profile.bio||'').length}/500</b></div>
-  </section>
-  <section class="profile-edit-section"><div class="profile-edit-section-title"><span>02</span><div><b>Foto de perfil</b><small>Uma imagem ajuda as pessoas a reconhecerem você.</small></div></div>
-   <div class="profile-photo-controls"><label class="btn light profile-upload-label" for="profileAvatarFile">Escolher foto</label><input class="profile-file-input" id="profileAvatarFile" type="file" name="avatar_file" accept="image/jpeg,image/png,image/webp"><span class="profile-field-hint">JPG, PNG ou WEBP · até 8 MB.</span></div><div id="profilePhotoStatus" class="profile-photo-status" role="status" aria-live="polite">${currentAvatar?'Foto atual carregada.':'Nenhuma foto selecionada.'}</div>
-   <label class="label" for="profileAvatarUrl">Ou informe uma URL de imagem</label><input class="input" id="profileAvatarUrl" type="url" name="avatar_url" maxlength="1000" value="${esc(currentAvatar)}" placeholder="https://...">
-   <label class="profile-remove-photo"><input type="checkbox" name="remove_avatar" value="yes"> Remover minha foto atual</label>
-  </section>
-  <section class="profile-edit-section"><div class="profile-edit-section-title"><span>03</span><div><b>Localização</b><small>Ajude a comunidade a descobrir de onde você é.</small></div></div>
-   <div class="formgrid">
-    <div><label class="label" for="profileCity">Cidade</label><input class="input" id="profileCity" name="city" maxlength="80" autocomplete="address-level2" value="${esc(profile.city||'')}" placeholder="Digite para buscar cidades"></div>
-    <div><label class="label" for="profileState">Estado / Região</label><input class="input" id="profileState" name="state" maxlength="80" autocomplete="address-level1" value="${esc(profile.state||'')}" placeholder="Estado ou região"></div>
-   </div>
-   <label class="label" for="profileCountry">País</label><input class="input" id="profileCountry" name="country" maxlength="80" autocomplete="country-name" value="${esc(profile.country||'Brasil')}" placeholder="Digite para sugerir países">
-  </section>
   <div class="profile-edit-actions"><button type="button" class="btn light" data-close>Cancelar</button><button type="submit" class="btn blue">Salvar alterações</button></div>
  </form>`);
  const form=$('profileform'),preview=$('profileEditPreview'),initial=$('profileEditInitial'),fileInput=$('profileAvatarFile'),urlInput=$('profileAvatarUrl'),bio=$('profileBio'),count=$('profileBioCount'),photoStatus=$('profilePhotoStatus'),saveButton=form.querySelector('button[type="submit"]');let previewObjectUrl=null;const setPhotoStatus=(message,state='')=>{photoStatus.textContent=message;photoStatus.dataset.state=state};
+ const handle=$('profileUsername'),hint=$('handleStatus'),errorLine=$('ssEditError');
+ let timer,version=0;
+ $('choosePortrait').onclick=()=>fileInput.click();
+ const cleanup=()=>{clearTimeout(timer);if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl)};
+ const observer=new MutationObserver(()=>{if(!form.isConnected){observer.disconnect();cleanup()}});
+ observer.observe($('modalroot'),{childList:true});
+ handle.oninput=()=>{
+  clearTimeout(timer);const seq=++version;
+  handle.value=handle.value.replace(/^@/,'').toLowerCase();
+  const value=handle.value;
+  handle.setCustomValidity('');hint.dataset.state='';
+  if(!/^[a-z0-9._]{3,30}$/.test(value)||value===profile.username){hint.textContent='Seu @ deve ser único, de 3 a 30 caracteres.';return}
+  hint.textContent='Verificando disponibilidade…';
+  timer=setTimeout(async()=>{
+   try{
+    const result=await sb.from('profiles').select('id').eq('username',value).neq('id',ownerId).limit(1);
+    if(result.error)throw result.error;
+    if(seq!==version||!form.isConnected||ownerId!==user?.id)return;
+    const taken=!!result.data?.length;
+    hint.textContent=taken?'Esse nome de usuário já está em uso.':'Nome de usuário disponível.';
+    handle.setCustomValidity(taken?hint.textContent:'');hint.dataset.state=taken?'error':'ok';
+   }catch{if(seq===version)hint.textContent='Vamos verificar ao salvar.'}
+  },350);
+ };
  wireLocationFields(form);
  const setPreview=(url,keepObjectUrl=false)=>{if(!keepObjectUrl&&previewObjectUrl){URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=null}if(url){preview.src=url;preview.hidden=false;initial.hidden=true;preview.onerror=()=>{preview.hidden=true;initial.hidden=false}}else{preview.removeAttribute('src');preview.hidden=true;initial.hidden=false}};
- fileInput.addEventListener('change',()=>{const file=fileInput.files&&fileInput.files[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024){toast('Escolha uma imagem JPG, PNG ou WEBP de até 8 MB.');fileInput.value='';setPhotoStatus('Arquivo inválido. Escolha JPG, PNG ou WEBP de até 8 MB.','error');return}if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);previewObjectUrl=URL.createObjectURL(file);urlInput.value='';setPreview(previewObjectUrl,true);form.elements.remove_avatar.checked=false;setPhotoStatus('Prévia pronta. A foto ainda não foi enviada — clique em Salvar alterações.','selected')});
- urlInput.addEventListener('input',()=>{if(urlInput.value.trim()){fileInput.value='';setPreview(urlInput.value.trim());setPhotoStatus('URL informada. A imagem será validada ao salvar.','selected')}else setPhotoStatus(currentAvatar?'Foto atual carregada.':'Nenhuma foto selecionada.')});
+ let checkingPhoto=null;
+ const checkPhoto=file=>{
+  if(checkingPhoto?.file!==file)checkingPhoto={file,task:verifyAvatar(file)};
+  return checkingPhoto.task;
+ };
+ fileInput.addEventListener('change',async()=>{
+  const file=fileInput.files?.[0];if(!file)return;
+  setPhotoStatus('Verificando foto…','selected');
+  const current=()=>form.isConnected&&user?.id===ownerId&&fileInput.files?.[0]===file;
+  try{await checkPhoto(file)}catch(error){
+   if(!current())return;
+   fileInput.value='';checkingPhoto=null;
+   setPreview(urlInput.value.trim()||currentAvatar);
+   setPhotoStatus(error.message,'error');return;
+  }
+  if(!current())return;
+  if(previewObjectUrl)URL.revokeObjectURL(previewObjectUrl);
+  previewObjectUrl=URL.createObjectURL(file);urlInput.value='';
+  setPreview(previewObjectUrl,true);form.elements.remove_avatar.checked=false;
+  setPhotoStatus('Prévia pronta. Toque em Salvar alterações para publicar a foto.','selected');
+ });
+ urlInput.addEventListener('input',()=>{if(urlInput.value.trim()){if(!/^https:\/\//i.test(urlInput.value.trim()))return;form.elements.remove_avatar.checked=false;fileInput.value='';setPreview(urlInput.value.trim());setPhotoStatus('URL informada. A imagem será validada ao salvar.','selected')}else setPhotoStatus(currentAvatar?'Foto atual carregada.':'Nenhuma foto selecionada.')});
  form.elements.remove_avatar.addEventListener('change',()=>{if(form.elements.remove_avatar.checked){fileInput.value='';urlInput.value='';setPreview('');setPhotoStatus('A foto será removida ao salvar.','selected')}else{setPreview(currentAvatar);setPhotoStatus(currentAvatar?'Foto atual carregada.':'Nenhuma foto selecionada.')}});
  bio.addEventListener('input',()=>{count.textContent=bio.value.length+'/500'});
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(form.dataset.saving==='true')return;form.dataset.saving='true';saveButton.disabled=true;saveButton.textContent='Salvando…';
-  const data=new FormData(form),file=data.get('avatar_file'),username=String(data.get('username')||'').trim().replace(/^@/,'').replace(/\s+/g,'').toLowerCase();
+  errorLine.hidden=true;
+  const data=new FormData(form),username=String(data.get('username')||'').trim().replace(/^@/,'').replace(/\s+/g,'').toLowerCase();
   if(!/^[a-zA-Z0-9._]{3,30}$/.test(username)){toast('Use de 3 a 30 caracteres no nome de usuário: letras, números, ponto ou underline.');form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações';return}
   let avatarUrl=form.elements.remove_avatar.checked?null:(String(data.get('avatar_url')||'').trim()||currentAvatar||null),uploadedPath=null;
-  if(avatarUrl&&!/^https?:\/\//i.test(avatarUrl)){toast('A URL da foto precisa começar com http:// ou https://.');form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações';return}
+  if(avatarUrl&&!/^https:\/\//i.test(avatarUrl)){toast('A URL da foto precisa começar com https://.');form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações';return}
   try{
-   if(file&&file.size){
-    if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Use uma foto JPG, PNG ou WEBP.');
-    if(file.size>8*1024*1024)throw new Error('A foto de perfil precisa ter até 8 MB.');
-    uploadedPath=user.id+'/avatars/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');
+   if(!form.isConnected||ownerId!==user?.id)throw new Error('Sua sessão mudou. Entre novamente.');
+   if(!String(data.get('full_name')||'').trim())throw new Error('Informe seu nome.');
+   if(fileInput.files?.length){
+    const chosen=fileInput.files[0];
+    await checkPhoto(chosen);
+    if(!form.isConnected||ownerId!==user?.id||fileInput.files?.[0]!==chosen)throw new Error('A seleção mudou. Confira sua foto e salve novamente.');
+    uploadedPath=user.id+'/avatars/'+crypto.randomUUID()+'-'+chosen.name.replace(/[^a-zA-Z0-9._-]+/g,'_');
     setPhotoStatus('Enviando sua foto… não feche esta janela.','uploading');
-    const upload=await uploadFileWithProgress('listing-images',uploadedPath,file);
+    const upload=await uploadFileWithProgress('listing-images',uploadedPath,chosen);
     if(upload.error)throw new Error('Não foi possível enviar sua foto: '+upload.error.message);
+    if(!form.isConnected||ownerId!==user?.id||fileInput.files?.[0]!==chosen)throw new Error('A seleção mudou. Confira sua foto e salve novamente.');
     avatarUrl=sb.storage.from('listing-images').getPublicUrl(uploadedPath).data.publicUrl;
     setPhotoStatus('Upload concluído. Salvando a foto no seu perfil…','uploading');
    }
-   const values={full_name:String(data.get('full_name')||'').trim(),username,avatar_url:avatarUrl,city:String(data.get('city')||'').trim(),state:String(data.get('state')||'').trim(),country:String(data.get('country')||'').trim()||'BR',bio:String(data.get('bio')||'').trim(),updated_at:new Date().toISOString()};
-   const saved=await sb.from('profiles').update(values).eq('id',user.id).select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').single();
+   const values={full_name:String(data.get('full_name')||'').trim(),username,avatar_url:avatarUrl,city:String(data.get('city')||'').trim(),state:String(data.get('state')||'').trim(),country:String(data.get('country')||'').trim(),bio:String(data.get('bio')||'').trim(),updated_at:new Date().toISOString()};
+   const saved=await sb.from('profiles').update(values).eq('id',ownerId).select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').single();
    if(saved.error){if(saved.error.code==='23505')throw new Error('Esse @ já está sendo usado. Escolha outro nome de usuário.');if(saved.error.code==='23514')throw new Error('Use de 3 a 30 caracteres: letras, números, ponto ou underline.');throw saved.error}
+   uploadedPath=null;
+   if(user?.id!==ownerId||!form.isConnected)return;
    profile={...profile,...saved.data};if(avatarUrl){setPhotoStatus('Foto salva e publicada no seu perfil!','success')}else setPhotoStatus('Foto removida do perfil.','success');closeModal();toast(avatarUrl?'Perfil atualizado. Foto confirmada!':'Perfil atualizado com sucesso.');await go('profile');
-  }catch(error){if(uploadedPath)await sb.storage.from('listing-images').remove([uploadedPath]).catch(()=>{});setPhotoStatus('Não foi possível salvar. '+(error.message||'Tente novamente.'),'error');err(error)}finally{form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações'}
+  }catch(error){if(uploadedPath)await sb.storage.from('listing-images').remove([uploadedPath]).catch(()=>{});errorLine.hidden=false;errorLine.textContent=error.code?'Não foi possível salvar. Tente novamente.':error.message;errorLine.scrollIntoView({block:'nearest'})}finally{form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações'}
  });
 }
 
@@ -902,6 +1240,7 @@ const lazyScreenBridge = {
   get authMsg(){return authMsg},
   get authSubmit(){return authSubmit},
   get boot(){return boot},
+  get supportsService(){return supportsService},
   get callApi(){return callApi},
   get closeAuth(){return closeAuth},
   get closeModal(){return closeModal},
@@ -928,6 +1267,10 @@ const lazyScreenBridge = {
   get pickBrazilRegionalResorts(){return pickBrazilRegionalResorts},
   get refreshMarket(){return refreshMarket},
   get resortResponsiveImageUrl(){return resortResponsiveImageUrl},
+  get resortDirectory(){return resortDirectory},
+  get stayVisual(){return stayVisual},
+  get stayPhoto(){return stayPhoto},
+  get safeStayUrl(){return safeStayUrl},
   get resortResponsiveImageAttrs(){return resortResponsiveImageAttrs},
   get revealApp(){return revealApp},
   get runInstallPrompt(){return runInstallPrompt},
@@ -936,6 +1279,7 @@ const lazyScreenBridge = {
   get sendOtp(){return sendOtp},
   get setAuthMode(){return setAuthMode},
   get signOut(){return signOut},
+  get returnToLogin(){return returnToLogin},
   get startLoading(){return startLoading},
   get updateLoading(){return updateLoading},
   get toast(){return toast},
@@ -964,35 +1308,77 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261229-social-v5';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261230-global-v10';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261229-social-v5&retry='+secondaryRetries):import('/secondary-screens.js?v=20261229-social-v5')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261230-global-v10&retry='+secondaryRetries):import('/secondary-screens.js?v=20261230-global-v10')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
 function openAuth(message){$('auth').classList.remove('hidden');if(message)authMsg(message)}function closeAuth(){$('auth').classList.add('hidden')}let signingOut=false;
+try{
+ const notice=sessionStorage.getItem('ss-erased');
+ if(notice){sessionStorage.removeItem('ss-erased');setTimeout(()=>toast(notice),750)}
+}catch{}
+function clearTabState(){
+ try{
+  for(const k of ['swapstay:resume-snapshot:v1','swapstay-current-page','swapstay-public-profile',
+    'swapstay-selected-listing','swapstay-selected-resort','swapstay-active-chat','swapstay-search-text',
+    'ss_luma_sid','swapstay_luma_visitor_history','swapstay_luma_visitor_session','swapstay-tab-owner']){
+   sessionStorage.removeItem(k);
+  }
+ }catch{}
+}
+function bindTabToAccount(id){
+ try{
+  const owner=id||'guest';
+  if(sessionStorage.getItem('swapstay-tab-owner')!==owner)clearTabState();
+  sessionStorage.setItem('swapstay-tab-owner',owner);
+ }catch{}
+}
+function clearAccountUI(){
+ window.__ssSignedOut=true;
+ window.dispatchEvent(new Event('ss-account-change'));
+ clearTabState();
+ try{if(user?.id)localStorage.removeItem('swapstay:bookings:v1:'+user.id)}catch{}
+ user=null;profile=null;isLumaAdmin=false;
+ $('swapAiPanel')?.classList.remove('open');
+ $('swapAiMessages')?.replaceChildren();
+ $('swapstayNoticePopover')?.remove();
+ $('main').replaceChildren();$('modalroot').replaceChildren();
+ $('app').classList.add('hidden');
+}
 function returnToLogin(){
  if(window.__ssSignedOut)return;
- window.__ssSignedOut=true;
- user=null;profile=null;isLumaAdmin=false;
- try{
-  sessionStorage.removeItem('swapstay:resume-snapshot:v1');
-  sessionStorage.removeItem('swapstay-current-page');
-  for(const key of Object.keys(localStorage))if(key.startsWith('swapstay:bookings:v1:'))localStorage.removeItem(key);
- }catch{}
- $('main').replaceChildren();$('modalroot').replaceChildren();
- $('app').classList.add('hidden');$('authpass').value='';
+ clearAccountUI();
+ $('authpass').value='';
  setAuthMode('login');openAuth();
  location.replace(location.pathname+'?login=1');
+}
+async function detachBrowserPush(owner){
+ if(!owner||!navigator.serviceWorker)return;
+ const reg=await navigator.serviceWorker.getRegistration('/');
+ const sub=await reg?.pushManager?.getSubscription();
+ if(!sub||owner!==user?.id||!signingOut)return;
+ const remove=sb.from('push_subscriptions').delete().eq('user_id',owner).eq('endpoint',sub.endpoint);
+ const results=await Promise.allSettled([remove,sub.unsubscribe()]);
+ if((results[0].status==='rejected'||results[0].value?.error)&&
+    (results[1].status==='rejected'||!results[1].value))throw new Error('push');
 }
 async function signOut(){
  if(signingOut)return;
  signingOut=true;
  try{
+  // A disconnected push provider must not prevent a user from signing out.
+  const owner=user?.id;
+  let timer;
+  try{
+   await Promise.race([detachBrowserPush(owner),new Promise(resolve=>{timer=setTimeout(resolve,2500)})]);
+  }catch{console.warn('Não foi possível confirmar a desativação do push.')}finally{clearTimeout(timer)}
+  if(user?.id!==owner||window.__ssSignedOut)return;
   const {error}=await sb.auth.signOut();
   if(error)throw error;
   returnToLogin();
@@ -1000,24 +1386,15 @@ async function signOut(){
 }
 window.addEventListener('pageshow',e=>{if(e.persisted&&user){$('app').classList.add('hidden');location.reload()}});
 async function openPushSettingsPanel(){
- if(!user){toast('Entre na sua conta para ativar as notificações.');return}
- if(!('Notification' in window)){toast('Este navegador não oferece suporte a notificações push.');return}
- let permission=Notification.permission;
- if(permission==='denied'){
-  toast('As notificações estão bloqueadas no navegador. Altere a permissão deste site nas configurações do Chrome e tente novamente.');
-  return
- }
- if(permission==='default'){
-  permission=await requestNotificationPermissionSafely();
- }
- if(permission==='granted'){
-  try{await enablePushNotifications();toast('Notificações ativadas neste dispositivo.')}
-  catch(error){toast(error.message||'Não foi possível ativar as notificações neste dispositivo.')}
-  return
- }
- if(permission==='denied'){
-  toast('O navegador bloqueou as notificações. Libere a permissão deste site nas configurações do Chrome.');
- }
+ const owner=user?.id;
+ if(!owner){openAuth();return}
+ await go('settings');
+ if(owner!==user?.id||page!=='settings')return;
+ const prefs=$('notificationPreferencesForm');
+ if(!prefs)return;
+ prefs.tabIndex=-1;
+ prefs.focus({preventScroll:true});
+ prefs.scrollIntoView({block:'center',behavior:'instant'});
 }
 
 document.addEventListener('click',e=>{
@@ -1027,7 +1404,7 @@ document.addEventListener('click',e=>{
  openPushSettingsPanel().catch(()=>toast('Não foi possível abrir o painel. Recarregue a página e tente novamente.'));
 },true);
 
-/* Instagram-style notification popover: header bell never navigates away. */
+/* SwapStay notification popover: header bell never navigates away. */
 let swapstayNoticePopoverOpen=false;
 function closeSwapstayNoticePopover(){
  const panel=$('swapstayNoticePopover');
@@ -1046,7 +1423,7 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSwapstayNoticePopover()});
 
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const busy=!!(b.dataset.notificationOpenchat||b.dataset.notificationExchanges||b.dataset.notificationRentals||b.dataset.follow||b.dataset.msgrequestaccept||b.dataset.msgrequestdecline||b.dataset.chatmain||b.dataset.chatrequesttab||b.dataset.postdelete||b.dataset.postmenu||b.dataset.profilepostmenu||b.dataset.profiledelete||b.dataset.profilestorydelete||b.dataset.storymenu||b.dataset.storyedit||b.dataset.storydeleteconfirm||b.dataset.storydelete||b.id==='forgot'||b.id==='savepassword'||b.id==='sendotp'||b.id==='verifyotp'||b.id==='signout'||b.dataset.listing||b.dataset.resort||b.dataset.saveListing||b.dataset.interestRent||b.dataset.interestExchange||b.dataset.rent||b.dataset.confirmexchange||b.dataset.weekstatus||b.dataset.contact||b.dataset.createstory||b.dataset.story||b.dataset.publishquick||b.dataset.like||b.dataset.postsave||b.dataset.postreport||b.dataset.follow||b.dataset.messageuser||b.dataset.respond||b.dataset.rentalrespond||b.dataset.cancelexchange||b.dataset.openchat||b.dataset.readnotice||b.dataset.readall||b.hasAttribute('data-enablepush')||b.hasAttribute('data-disablepush')||b.dataset.verification||b.dataset.reload||b.dataset.findmatches);const oldButtonText=b.textContent;if(busy){b.disabled=true;b.setAttribute('aria-busy','true')}try{
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const busy=!!(b.dataset.notificationOpenchat||b.dataset.notificationExchanges||b.dataset.notificationRentals||b.dataset.follow||b.dataset.msgrequestaccept||b.dataset.msgrequestdecline||b.dataset.chatmain||b.dataset.chatrequesttab||b.dataset.postdelete||b.dataset.postmenu||b.dataset.profilepostmenu||b.dataset.profiledelete||b.dataset.profilestorydelete||b.dataset.storymenu||b.dataset.storyedit||b.dataset.storydeleteconfirm||b.dataset.storydelete||b.id==='savepassword'||b.id==='verifyotp'||b.id==='signout'||b.dataset.listing||b.dataset.resort||b.dataset.saveListing||b.dataset.interestRent||b.dataset.interestExchange||b.dataset.rent||b.dataset.confirmexchange||b.dataset.weekstatus||b.dataset.contact||b.dataset.createstory||b.dataset.story||b.dataset.publishquick||b.dataset.like||b.dataset.postsave||b.dataset.postreport||b.dataset.follow||b.dataset.messageuser||b.dataset.respond||b.dataset.rentalrespond||b.dataset.cancelexchange||b.dataset.openchat||b.dataset.readnotice||b.hasAttribute('data-readall')||b.hasAttribute('data-enablepush')||b.hasAttribute('data-disablepush')||b.dataset.verification||b.dataset.reload||b.dataset.findmatches);const oldButtonText=b.textContent;if(busy){b.disabled=true;b.setAttribute('aria-busy','true')}try{
 if(b.hasAttribute('data-mobile-more-page')){const targetPage=b.dataset.page;closeModal();if(targetPage)await go(targetPage);return}if(b.hasAttribute('data-mobile-more')){openMobileNavigationMenu();return}if(b.id==='accountbtn'){openAuth();return}if(b.id==='closeauth'){closeAuth();return}if(b.hasAttribute('data-authopen')){openAuth('Entre ou crie sua conta para participar da comunidade.');return}if(b.hasAttribute('data-newpost')){if(!user){openAuth('Entre ou crie uma conta para publicar.');return}if(page==='community'&&$('quickpost')){$('quickpost').scrollIntoView({block:'center',behavior:'smooth'});$('quickpost').focus();return}await openPostComposerModal();return}if(b.dataset.page){await go(b.dataset.page);return}
 if(b.dataset.authmode){setAuthMode(b.dataset.authmode);return}
 if(b.dataset.oauth){await oauth(b.dataset.oauth);return}
@@ -1056,7 +1433,7 @@ if(b.id==='savepassword'){await savePassword();return}
 if(b.id==='sendotp'){await sendOtp();return}
 if(b.id==='verifyotp'){await verifyOtp();return}
 if(b.id==='signout'){await signOut();return}
-if(b.dataset.homesearch){searchText=$('homesearch').value.trim();filterType='Todos';await track('search',searchText);await go('explore');return}
+if(b.dataset.homesearch){searchText=$('homesearch').value.trim();filterType='Todos';await track('search');await go('explore');return}
 if(b.dataset.filter){filterType=b.dataset.filter;await go('explore');return}
 if(b.dataset.listing){selectedListing=b.dataset.listing;await go('details');return}if(b.dataset.publicprofile){await publicProfileModal(b.dataset.publicprofile);return}if(b.dataset.hostProperty){await hostPropertyDetails(b.dataset.hostProperty);return}if(b.dataset.resort){selectedResortId=b.dataset.resort;await go('resort');return}if(b.dataset.saveListing){await toggleSavedListing(b.dataset.saveListing);return}
 if(b.dataset.interestRent){await sendListingInterest(b.dataset.interestRent,'rent');return}if(b.dataset.interestExchange){await sendListingInterest(b.dataset.interestExchange,'exchange');return}if(b.dataset.rent){await rentListing(b.dataset.rent);return}
@@ -1095,7 +1472,7 @@ if(b.dataset.cancelrental){await cancelRental(b.dataset.cancelrental);return}
 if(b.dataset.cancelexchange){await cancelExchange(b.dataset.cancelexchange);return}
 if(b.dataset.openchat){activeChat=b.dataset.openchat;await go('chatroom');return}if(b.dataset.chatmain){chatTab=b.dataset.chatmain;await chats();return}if(b.dataset.chatrequesttab){requestTab=b.dataset.chatrequesttab;chatTab='requests';await chats();return}if(b.dataset.msgrequestaccept){await respondExchange(b.dataset.msgrequestaccept,'accepted',b.dataset.requester);return}if(b.dataset.msgrequestdecline){await respondExchange(b.dataset.msgrequestdecline,'rejected',b.dataset.requester);return}
 if(b.dataset.notificationOpenchat){activeChat=b.dataset.notificationOpenchat;await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).eq('conversation_id',activeChat).eq('type','message').is('read_at',null);await refreshUnreadMessageCount();await go('chatroom');return}if(b.dataset.notificationExchanges){await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).eq('type','exchange_request').is('read_at',null);const c=await sb.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('read_at',null);if(!c.error)unreadNotificationCount=c.count||0;chatTab='requests';requestTab='received';drawNav();await go('chat');return}if(b.dataset.notificationRentals){await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).eq('type','rental_request').is('read_at',null);const c=await sb.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('read_at',null);if(!c.error)unreadNotificationCount=c.count||0;drawNav();await go('trips');return}if(b.dataset.readnotice){await markRead(b.dataset.readnotice);return}
-if(b.hasAttribute("data-install-app")){openInstallGuide();return}if(b.hasAttribute("data-run-install")){await runInstallPrompt();return}if(b.hasAttribute('data-enablepush')){await enablePushNotifications();return}if(b.hasAttribute('data-disablepush')){await disablePushNotifications();return}if(b.dataset.readall){const r=await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).is('read_at',null);if(r.error)throw r.error;unreadNotificationCount=0;drawNav();await renderNotifications();return}
+if(b.hasAttribute("data-install-app")){openInstallGuide();return}if(b.hasAttribute("data-run-install")){await runInstallPrompt();return}if(b.hasAttribute('data-enablepush')){await enablePushNotifications();return}if(b.hasAttribute('data-disablepush')){await disablePushNotifications();return}if(b.hasAttribute('data-readall')){const owner=user?.id;if(!owner)return;const r=await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',owner).is('read_at',null);if(owner!==user?.id)return;if(r.error)throw r.error;unreadNotificationCount=0;drawNav();if(page==='notifications')await renderNotifications();return}
 if(b.dataset.profilepost){await openPostDetail(b.dataset.profilepost);return}
 if(b.hasAttribute('data-editprofile')){editProfile();return}
 if(b.dataset.verification){await verification();return}
@@ -1107,7 +1484,15 @@ $('authform').addEventListener('submit',authSubmit);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeStoryViewer();closeModal();closeAuth()}if(e.target.id==='homesearch'&&e.key==='Enter'){searchText=e.target.value.trim();go('explore')}});
 window.addEventListener('online',()=>toast('Conexão restabelecida. Seus dados serão atualizados.'));
 window.addEventListener('offline',()=>toast('Você está offline. Clubs e histórico salvo continuam disponíveis para consulta.'));
-sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){returnToLogin()}else if(event==='PASSWORD_RECOVERY'){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('recoverywrap').classList.remove('hidden');$('newpassword').focus();authMsg('Link validado. Defina sua nova senha abaixo.')}else if(event==='SIGNED_IN'&&session){boot().catch(err)}});
+sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){returnToLogin()}else if(event==='PASSWORD_RECOVERY'){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('recoverywrap').classList.remove('hidden');$('newpassword').focus();authMsg('Link validado. Defina sua nova senha abaixo.')}else if(event==='SIGNED_IN'&&session){
+ const changed=session.user?.id!==user?.id;
+ if(changed&&user?.id){
+  // Never keep the other account's DOM, cached state or conversations on screen.
+  clearAccountUI();
+  location.replace(location.pathname);return;
+ }
+ boot().then(()=>{if(changed&&session.user?.id===user?.id)window.dispatchEvent(new Event('ss-login'))}).catch(err)
+}});
 wireLocationFields($('authform'));setAuthMode('login');
 const callbackParams=new URLSearchParams(location.hash.slice(1));
 const callbackQuery=new URLSearchParams(location.search);
@@ -1125,13 +1510,14 @@ const lumaImageSrc=(location.hostname==='localhost'||location.hostname==='127.0.
 aiLaunch.innerHTML='<img src="'+esc(lumaImageSrc)+'" data-fallback-src="'+lumaImageFallback+'" onerror="if(this.dataset.fallbackSrc){this.onerror=null;this.src=this.dataset.fallbackSrc}" width="88" height="150" loading="eager" decoding="async" fetchpriority="low" alt="Luma"><span></span>';document.body.appendChild(aiLaunch);
 aiLaunch.setAttribute('aria-label','Abrir conversa com a Luma');
 aiLaunch.setAttribute('title','Conversar com a Luma');
+aiLaunch.setAttribute('aria-expanded','false');aiLaunch.setAttribute('aria-haspopup','dialog');
 
 /* LUMA COMPACT LAUNCHER — rosto circular com mensagem contextual no hover */
 const lumaCompactLauncherCss=document.createElement('style');
 lumaCompactLauncherCss.id='swapstay-luma-compact-launcher-v1';
 lumaCompactLauncherCss.textContent=`
 #swapAiLauncher{position:fixed!important;right:22px!important;bottom:24px!important;z-index:190!important;width:58px!important;height:58px!important;min-width:58px!important;min-height:58px!important;padding:3px!important;display:grid!important;place-items:center!important;gap:0!important;border:2px solid #ffffff!important;border-radius:50%!important;background:#10264a!important;box-shadow:0 8px 26px #07173545,0 0 0 1px #ffffff70!important;overflow:visible!important;cursor:pointer!important;touch-action:manipulation!important;transition:transform .18s ease,box-shadow .18s ease!important}
-#swapAiLauncher>img{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:50%!important;object-fit:cover!important;object-position:center 20%!important;padding:0!important;background:#17345f!important}
+#swapAiLauncher>img{display:block!important;position:absolute!important;inset:0!important;min-width:0!important;min-height:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:50%!important;object-fit:cover!important;object-position:center 20%!important;padding:0!important;background:#17345f!important}
 #swapAiLauncher>span{display:none!important}
 #swapAiLauncher:after{content:attr(data-tooltip);position:absolute;right:calc(100% + 12px);top:50%;transform:translate(5px,-50%);width:max-content;max-width:min(280px,calc(100vw - 112px));white-space:normal;text-align:left;line-height:1.4;font-size:12px;font-weight:700;color:#fff;background:#10264a;padding:11px 14px;border:1px solid #ffffff25;border-radius:13px;box-shadow:0 10px 28px #07173535;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,transform .18s ease,visibility .18s ease}
 #swapAiLauncher:before{content:"";position:absolute;right:calc(100% + 6px);top:50%;width:9px;height:9px;background:#10264a;border-right:1px solid #ffffff25;border-top:1px solid #ffffff25;transform:translateY(-50%) rotate(45deg);opacity:0;visibility:hidden;transition:opacity .18s ease}
@@ -1213,7 +1599,7 @@ document.head.appendChild(lumaCompactLauncherCss);
 let lumaModulePromise=null,lumaStylesPromise=null,lumaOpening=false;
 function ensureLumaStyles(){
  if(!lumaStylesPromise)lumaStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/luma.20261227.css';link.dataset.swapstayLumaStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/luma.20261227.css?v=20261230';link.dataset.swapstayLumaStyles='true';
   link.onload=()=>resolve();link.onerror=()=>{lumaStylesPromise=null;link.remove();console.warn('Estilos da Luma indisponíveis; usando estilos internos.');resolve()};
   document.head.appendChild(link);
  });

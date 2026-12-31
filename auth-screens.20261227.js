@@ -6,15 +6,83 @@ export async function authSubmit(e){e.preventDefault();const button=$('authsubmi
 
 
 export async function savePassword(){const password=$('newpassword').value;if(!strongPass(password)){authMsg('Use 8+ caracteres, com maiúscula, minúscula, número e símbolo.');return}const b=$('savepassword');b.disabled=true;try{const r=await sb.auth.updateUser({password});if(r.error)throw r.error;$('recoverywrap').classList.add('hidden');authMsg('Senha atualizada. Sua conta está pronta para uso.');await boot()}catch(e){authMsg(e.message||'Não foi possível atualizar a senha.')}finally{b.disabled=false}}
-export async function forgot(){const email=$('authemail').value.trim().toLowerCase();if(!email){authMsg('Digite seu e-mail no campo acima e depois clique em “Esqueci minha senha”.');$('authemail').focus();return}const b=$('forgot');if(b.disabled)return;b.disabled=true;const old=b.textContent;b.textContent='Solicitando...';authMsg('Solicitando recuperação de senha...');try{const r=await sb.auth.resetPasswordForEmail(email,{redirectTo:authRedirect()});if(r.error)throw r.error;authMsg('Solicitação aceita pelo Supabase. O link de recuperação foi enviado; confira Entrada, Spam e Promoções. Aguarde pelo menos 60 segundos antes de solicitar outro.');b.textContent='E-mail solicitado';let left=60;const timer=setInterval(()=>{left--;if(left<=0){clearInterval(timer);b.disabled=false;b.textContent=old}else b.textContent='Aguarde '+left+'s'},1000)}catch(e){const m=e.message||'Não foi possível solicitar a recuperação.';const n=Number((m.match(/(\\d+)\\s*seconds?/i)||[])[1]||60);if(m.includes('429')||/rate limit|security purposes/i.test(m)){authMsg('O Supabase limitou temporariamente os envios. Aguarde '+n+' segundos e use o último e-mail solicitado.');b.textContent='Aguarde '+n+'s';let left=n;const timer=setInterval(()=>{left--;if(left<=0){clearInterval(timer);b.disabled=false;b.textContent=old}else b.textContent='Aguarde '+left+'s'},1000)}else{authMsg(m);b.disabled=false;b.textContent=old}}}
+// The auth module owns these buttons, including the wait after a successful
+// request. The global click handler must never re-enable them prematurely.
+function recoveryText(pt,en,es){
+ return ({pt,en,es})[appLanguage]||pt;
+}
+function retryDelay(error){
+ const message=String(error?.message||'');
+ if(Number(error?.status)!==429&&!/rate.limit|security purposes|429/i.test(message))return 0;
+ const seconds=Number(message.match(/(\d+)\s*(?:seconds?|segundos?)/i)?.[1]);
+ return seconds>0&&seconds<=3600?seconds:60;
+}
+function holdRequest(button,seconds,initial){
+ const until=Date.now()+seconds*1000;
+ button.disabled=true;
+ const tick=()=>{
+  const left=Math.ceil((until-Date.now())/1000);
+  if(!button.isConnected)return;
+  if(left<=0){button.textContent=initial;button.disabled=false;return}
+  button.textContent=recoveryText('Aguarde ','Wait ','Espera ')+left+'s';
+  setTimeout(tick,1000);
+ };
+ tick();
+}
+async function sendOnce(button,request,onSuccess){
+ if(!button||button.disabled)return;
+ const label=button.textContent;
+ button.disabled=true;button.setAttribute('aria-busy','true');
+ button.textContent=recoveryText('Enviando…','Sending…','Enviando…');
+ let wait=0;
+ try{
+  const result=await authRequest(request());
+  if(result.error)throw result.error;
+  wait=60;onSuccess();
+ }catch(error){
+  wait=retryDelay(error);
+  authMsg(wait?recoveryText('Aguarde '+wait+' segundos antes de pedir outro envio.','Please wait '+wait+' seconds before trying again.','Espera '+wait+' segundos para volver a intentarlo.'):
+   recoveryText('Não foi possível confirmar o envio. Verifique sua conexão e tente novamente.','We could not confirm delivery. Check your connection and try again.','No pudimos confirmar el envío. Comprueba tu conexión e inténtalo de nuevo.'));
+ }finally{
+  button.removeAttribute('aria-busy');
+  if(wait)holdRequest(button,wait,label);
+  else{button.disabled=false;button.textContent=label}
+ }
+}
+export async function forgot(){
+ const field=$('authemail'),email=field.value.trim().toLowerCase();
+ if(!email||!field.checkValidity()){
+  authMsg(recoveryText('Digite um e-mail válido para recuperar sua senha.','Enter a valid email address to reset your password.','Escribe un correo válido para recuperar tu contraseña.'));
+  field.focus();return;
+ }
+ await sendOnce($('forgot'),()=>sb.auth.resetPasswordForEmail(email,{redirectTo:authRedirect()}),()=>{
+  authMsg(recoveryText('Se houver uma conta com esse e-mail, você receberá o link para criar uma nova senha. Confira também o spam.','If this email matches an account, you will receive a reset link. Check your spam folder too.','Si hay una cuenta con ese correo, recibirás un enlace para restablecer tu contraseña. Revisa también el correo no deseado.'),true);
+ });
+}
 export async function oauth(provider){authMsg('Abrindo login '+provider+'...');try{const r=await sb.auth.signInWithOAuth({provider,options:{redirectTo:location.href.split('#')[0]}});if(r.error)throw r.error}catch(e){authMsg(e.message||'Não foi possível iniciar o login social. Confira a configuração do provedor no Supabase.')}}
-export async function sendOtp(){const phone=$('phone').value.trim();if(!/^\+\d{10,15}$/.test(phone)){authMsg('Informe o telefone no formato internacional, exemplo +5585999999999.');return}try{const r=await sb.auth.signInWithOtp({phone,options:{channel:$('phonechannel').value}});if(r.error)throw r.error;$('otpwrap').classList.remove('hidden');authMsg('Código solicitado. Confira o SMS/WhatsApp.')}catch(e){authMsg(e.message||'Configure um provedor SMS/WhatsApp no Supabase para enviar códigos.')}}
-export async function verifyOtp(){const phone=$('phone').value.trim(),token=$('otp').value.trim();if(!token){authMsg('Digite o código recebido.');return}try{const r=await sb.auth.verifyOtp({phone,token,type:'sms'});if(r.error)throw r.error;authMsg('Telefone confirmado. Entrando...');await boot()}catch(e){authMsg(e.message||'Código inválido ou expirado.')}}
+export async function sendOtp(){
+ const phone=$('phone'),channel=$('phonechannel');
+ if(!phone||phone.disabled||!channel||channel.disabled)return;
+ const number=phone.value.trim();
+ if(!/^\+\d{10,15}$/.test(number)){authMsg('Informe o telefone no formato internacional, exemplo +5585999999999.');return}
+ await sendOnce($('sendotp'),()=>sb.auth.signInWithOtp({phone:number,options:{channel:channel.value}}),()=>{
+  if(phone.value.trim()!==number)return;
+  $('otpwrap').classList.remove('hidden');
+  authMsg(recoveryText('Confira o código no seu celular.','Check your phone for the code.','Consulta el código en tu teléfono.'));
+ });
+}
+export async function verifyOtp(){if($('phone')?.disabled)return;const phone=$('phone').value.trim(),token=$('otp').value.trim();if(!token){authMsg('Digite o código recebido.');return}try{const r=await sb.auth.verifyOtp({phone,token,type:'sms'});if(r.error)throw r.error;authMsg('Telefone confirmado. Entrando...');await boot()}catch(e){authMsg(e.message||'Código inválido ou expirado.')}}
 
 export async function onboardingPage(){
  page='onboarding';
  $('main').innerHTML='<section class="onboarding-shell"><div class="onboarding-intro"><span class="home-overline">BEM-VINDO AO SWAPSTAY</span><h1>Vamos preparar seu perfil</h1><p>Seu perfil começa agora. Você pode completar seus dados e cadastrar sua hospedagem depois.</p></div><form id="onboardingForm" class="onboarding-card"><label class="label">Como você vai usar o SwapStay?</label><select class="input" id="onboardRole"><option value="traveler">Viajante</option><option value="host">Anfitrião</option><option value="both">Ambos</option></select><div id="onboardHostFields" class="hidden"><div class="divider"></div><h2>Sua primeira propriedade</h2><label class="label">Tipo</label><select class="input" id="onboardPropertyType"><option value="multiproperty">Multipropriedade / time share</option><option value="room">Quarto</option><option value="house">Casa / apartamento</option><option value="hotel">Hotel / resort</option><option value="inn">Pousada</option></select><label class="label">Nome</label><input class="input" id="onboardPropertyTitle" maxlength="120"><label class="label">Descrição</label><textarea class="input" id="onboardPropertyDescription" maxlength="1500" rows="3" placeholder="Descreva a estrutura, capacidade e diferenciais"></textarea><label class="label">Endereço</label><input class="input" id="onboardAddress" maxlength="240"><div class="formgrid"><div><label class="label">Cidade</label><input class="input" id="onboardCity" maxlength="80"></div><div><label class="label">Estado / região</label><input class="input" id="onboardState" maxlength="80"></div></div><label class="label">País</label><input class="input" id="onboardCountry" value="Brasil" maxlength="80"><label class="label">Vincular a um resort do catálogo (opcional)</label><select class="input" id="onboardResort"><option value="">Não vincular a um resort</option>'+(resorts||[]).filter(r=>r.is_catalog).map(r=>'<option value="'+r.id+'">'+esc(r.name+' · '+[r.city,r.country].filter(Boolean).join(', '))+'</option>').join('')+'</select><div class="formgrid"><div><label class="label">Latitude (opcional)</label><input class="input" id="onboardLat" type="number" step="any" min="-90" max="90"></div><div><label class="label">Longitude (opcional)</label><input class="input" id="onboardLng" type="number" step="any" min="-180" max="180"></div></div><button type="button" class="btn light sm" id="onboardUseLocation">Usar localização deste dispositivo</button><label class="label">Fotos</label><input class="input" id="onboardPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple><small class="muted">Fotos são opcionais nesta etapa. Você pode adicionar imagens ao publicar sua hospedagem.</small></div><p class="muted small">A verificação de identidade poderá ser solicitada posteriormente, quando necessária para uma operação.</p><div id="onboardError" class="auth-feedback" role="alert"></div><button class="btn blue block" id="onboardSubmit" type="submit">Concluir cadastro</button></form></section>';
  const form=$('onboardingForm'),role=$('onboardRole'),host=$('onboardHostFields');
+ const picker=$('onboardPropertyType');
+ void import('./stays.js?v=20261230-global-v10').then(async m=>{
+  const types=await m.getTypes(sb);
+  if(!types.length||!picker?.isConnected)return;
+  const old=picker.value;picker.innerHTML=m.typeOptions(types,appLanguage,esc);picker.value=old;
+ }).catch(()=>{});
  role.addEventListener('change',()=>host.classList.toggle('hidden',role.value==='traveler'));
 
  wireDeviceLocation();
