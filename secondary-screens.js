@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261230-global-v9');
+const staysModule=()=>import('./stays.js?v=20261230-global-v10');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -977,12 +977,14 @@ async function rentListing(id){return runCriticalActionOnce('rent:'+id,async()=>
  const listing=market.find(item=>item.listing_id===id);
  if(!listing||listing.listing_type!=='rental'){toast(label('Esta oferta não está mais disponível.','This offer is no longer available.','Esta oferta ya no está disponible.'));return}
  if(listing.owner_id===user.id){toast(label('Você não pode solicitar o aluguel da sua própria oferta.','You cannot rent your own listing.','No puedes alquilar tu propia oferta.'));return}
+ const quoted=supportsService('rent_listing_quoted');
+ const currentService=supportsService('rent_listing');
  const quote={listing_id:id,renter_id:user.id,price:listing.price,currency:listing.currency,start_date:listing.start_date,end_date:listing.end_date};
  const changed=label('A oferta mudou. Confira o preço e as datas antes de confirmar de novo.','This offer changed. Check the price and dates before confirming again.','La oferta cambió. Revisa el precio y las fechas antes de volver a confirmar.');
  const reload=label('Atualize a página para conferir as condições do aluguel.','Refresh the page to check the rental terms.','Actualiza la página para consultar las condiciones del alquiler.');
  const pending=label('Confira Minhas viagens antes de tentar de novo. Não foi possível confirmar o resultado.','Check My trips before retrying. We could not confirm the outcome.','Revisa Mis viajes antes de volver a intentarlo. No pudimos confirmar el resultado.');
  const validDay=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d);
- if(quote.currency!=='BRL'||!/^\d{1,12}(?:\.\d{1,2})?$/.test(String(quote.price))||
+ if((!quoted&&!currentService)||quote.currency!=='BRL'||!/^\d{1,12}(?:\.\d{1,2})?$/.test(String(quote.price))||
     !validDay(quote.start_date)||!validDay(quote.end_date)||quote.start_date>=quote.end_date){toast(reload);return}
  const format=new Intl.DateTimeFormat(({pt:'pt-BR',en:'en-US',es:'es-ES'})[lang],{dateStyle:'medium',timeZone:'UTC'});
  const period=[quote.start_date,quote.end_date].map(d=>format.format(new Date(d))).join(' – ');
@@ -990,15 +992,32 @@ async function rentListing(id){return runCriticalActionOnce('rent:'+id,async()=>
  const confirmation=label('Solicitar aluguel de ','Request a rental for ','¿Solicitar el alquiler de ')+title+'?\n\n'+period+'\n'+money(quote.price)+'\n\n'+
   label('O pedido será enviado ao anfitrião. Nenhum pagamento será cobrado nesta etapa.','This request goes to the host. You will not be charged at this step.','Se enviará la solicitud al anfitrión. No se cobrará en este paso.');
  if(!confirm(confirmation)||user?.id!==quote.renter_id)return;
- let result;
+ let result,updated;
  try{
-  result=await callApi('rent_listing_quoted',quote);
+  if(quoted){
+   result=await callApi('rent_listing_quoted',quote,quote.renter_id);
+  }else{
+   // Current production contract. Refresh the offer before the single request.
+   // The atomic quote check stays on the server when that operation is enabled.
+   const originPage=page;
+   try{updated=await sb.rpc('marketplace_listings')}catch{toast(reload);return}
+   if(user?.id!==quote.renter_id||originPage!==page)return;
+   if(updated.error||!Array.isArray(updated.data)){toast(reload);return}
+   const fresh=updated.data.find(row=>row.listing_id===id);
+   if(!fresh||fresh.listing_type!=='rental'||fresh.owner_id!==listing.owner_id||
+      fresh.week_id!==listing.week_id||fresh.resort_id!==listing.resort_id||
+      fresh.price==null||String(fresh.price).trim()===''||Number(fresh.price)!==Number(quote.price)||
+      fresh.currency!==quote.currency||fresh.start_date!==quote.start_date||fresh.end_date!==quote.end_date){
+    throw new Error('rental_quote_changed');
+   }
+   result=await callApi('rent_listing',{listing_id:id},quote.renter_id);
+  }
  }catch(e){
   if(user?.id!==quote.renter_id)return;
   if(['rental_quote_changed','listing_changed_retry'].includes(e.message)){
    const originPage=page;
    try{
-    const updated=await sb.rpc('marketplace_listings');
+    updated??=await sb.rpc('marketplace_listings');
     if(updated.error||!Array.isArray(updated.data))throw new Error('market_unavailable');
     if(user?.id!==quote.renter_id||originPage!==page)return;
     market=updated.data.filter(l=>l.owner_id!==user.id);
@@ -1019,6 +1038,12 @@ async function rentListing(id){return runCriticalActionOnce('rent:'+id,async()=>
  if(user?.id!==quote.renter_id)return;
  const booked=result?.booking;
  if(!booked||booked.listing_id!==id||booked.renter_id!==quote.renter_id||booked.status!=='pending'){toast(pending);return}
+ if((booked.amount!=null&&Number(booked.amount)!==Number(quote.price))||
+    (booked.start_date&&booked.start_date!==quote.start_date)||(booked.end_date&&booked.end_date!==quote.end_date)){
+  await go('trips');
+  toast(label('O pedido ficou pendente com condições diferentes. Confira os detalhes em Minhas viagens.','Your pending request has different terms. Check My trips.','Tu solicitud pendiente tiene condiciones diferentes. Revisa Mis viajes.'));
+  return;
+ }
  void track('rent_booking',listing.city,listing.resort_id,{listing_id:id,owner_id:listing.owner_id}).catch(()=>{});
  toast(label('Solicitação enviada! Acompanhe a resposta em Minhas viagens.','Request sent! Check My trips for the reply.','¡Solicitud enviada! Consulta la respuesta en Mis viajes.'));
  await go('trips');
@@ -2584,11 +2609,13 @@ if(page==='settings'&&authenticatedUser?.id){
  label.append(box,({pt:'Compartilhar métricas de uso desta conta neste navegador',en:'Share usage metrics for this account on this browser',es:'Compartir métricas de esta cuenta en este navegador'})[appLanguage]);
  box.onchange=()=>{box.checked=!!window.ssSetMetrics?.(authenticatedUser.id,box.checked)};
  $('main').append(label);
+ if(supportsService('erase-account')){
  const remove=document.createElement('button');
  remove.id='eraseAccount';remove.type='button';remove.className='btn light';
  remove.textContent=({pt:'Excluir conta',en:'Delete account',es:'Eliminar cuenta'})[appLanguage]||'Excluir conta';
  remove.onclick=()=>import('./account-erasure.js?v=3').then(m=>m.showErasure(authenticatedUser.id,appLanguage)).catch(()=>toast('SwapStay • '+({pt:'Tente novamente',en:'Try again',es:'Vuelve a intentarlo'})[appLanguage]));
  $('main').append(remove);
+ }
 }
 $('trustStart')?.addEventListener('click',()=>{
  if(profile?.cpf_registered===true){toast('Seu CPF já está cadastrado.');return}

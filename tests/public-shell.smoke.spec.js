@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 
 const baseURL = process.env.SWAPSTAY_BASE_URL || 'https://rent-share-preview2.pages.dev';
 
-const offlineQA = process.env.SWAPSTAY_OFFLINE_QA === '1';
+const offlineQA = process.env.SWAPSTAY_OFFLINE_QA === '1' || (process.env.SWAPSTAY_OFFLINE_QA === undefined && ['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname));
 if (offlineQA && !['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname)) {
   throw new Error('Offline QA requires a loopback SWAPSTAY_BASE_URL');
 }
@@ -1141,6 +1141,8 @@ test('profile editor handles duplicate usernames, private fields and small viewp
 });
 test('host can prepare a one-night apartment for both modes and keep week-only flow separate',async({page})=>{
  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ // Exercise the staged API only against the service doubles below.
+ await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='stay_categories'});
  await page.waitForFunction(()=>!!window.go);
  await page.evaluate(async()=>{
   await window.__swapstayEnsureSecondaryScreens();
@@ -1191,6 +1193,8 @@ test('catalog defers later cards, labels illustrations and handles unavailable p
 
 test('account erasure requires typed confirmation and matching fresh credentials',async({page})=>{
  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ // Exercise the staged API only against the service doubles below.
+ await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='erase-account'});
  await page.evaluate(async()=>{
   await window.__swapstayEnsureSecondaryScreens();
   window.user={id:'a'};window.profile={id:'a',username:'tester',full_name:'QA'};
@@ -1568,6 +1572,8 @@ test('avatar preview requires a decoded photo and never uploads on selection',as
 test('week rental confirms cents and year, refreshes a changed offer and requires a new decision',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ // Exercise the staged API only against the service doubles below.
+ await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='rent_listing_quoted'});
  const listing={listing_id:'33333333-3333-4333-8333-333333333333',owner_id:'host',title:'Férias no sul',listing_type:'rental',
   start_date:'2030-03-01',end_date:'2030-03-08',currency:'BRL',price:987.65};
  const dialogs=[],requests=[];
@@ -1608,6 +1614,8 @@ test('week rental confirms cents and year, refreshes a changed offer and require
 
 test('rental cannot silently switch to an unquoted operation or claim an uncertain result',async({page})=>{
  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ // Exercise the staged API only against the service doubles below.
+ await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='rent_listing_quoted'});
  const id='33333333-3333-4333-8333-333333333333';
  page.on('dialog',d=>d.accept());
  const ops=[];
@@ -1847,4 +1855,59 @@ test('bell shows recent activity first and opens the device panel only through t
  await expect(page.locator('.device-push')).toHaveAttribute('data-state','active');
  await expect(recent).toHaveCount(0);
  expect(await page.evaluate(()=>[window.pushFixture.prompts,window.pushFixture.api,window.pushFixture.shows])).toEqual([0,[],[]]);
+});
+
+test('current service contract hides unavailable settings and avoids absent catalog tables',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const result=await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'a'};window.profile={id:'a',username:'tester',full_name:'QA'};
+  window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
+  window.sb.auth.getUser=async()=>({data:{user:{id:'a',email:'qa@example.test'}}});
+  const reads=[];
+  window.sb.from=table=>{reads.push(table);const q=new Proxy({},{get:(_,key)=>key==='then'?done=>done({data:[],count:0}):()=>q});return q};
+  await window.go('settings');
+  const stays=await import('/stays.js');
+  return {types:await stays.getTypes(window.sb),reads};
+ });
+ expect(result.types).toEqual([]);
+ expect(result.reads).not.toContain('stay_categories');
+ await expect(page.locator('#ssMetrics')).toHaveCount(1);
+ await expect(page.locator('#eraseAccount')).toHaveCount(0);
+});
+
+test('current service contract rechecks the week and session before a single rental request',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const listing={listing_id:'33333333-3333-4333-8333-333333333333',week_id:'w',resort_id:'r',owner_id:'host',listing_type:'rental',
+  start_date:'2030-03-01',end_date:'2030-03-08',currency:'BRL',price:987.65};
+ const requests=[],dialogs=[];
+ page.on('dialog',async d=>{dialogs.push(d.message());await d.accept()});
+ await page.route('**/functions/v1/rent-share-api?op=*',async r=>{
+  if(r.request().method()==='POST')requests.push({op:new URL(r.request().url()).searchParams.get('op'),body:r.request().postDataJSON()});
+  await r.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,apikey'},
+   json:{booking:{listing_id:listing.listing_id,renter_id:'guest',status:'pending',amount:990.05,start_date:listing.start_date,end_date:listing.end_date}}});
+ });
+ await page.evaluate(async l=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};window.profile={id:'guest',full_name:'Viajante'};window.market=[l];
+  window.sb.auth.getSession=async()=>({data:{session:{user:{id:window.qaSession},access_token:'mock'}}});
+  window.sb.rpc=async fn=>fn!=='marketplace_listings'?{data:[]}:window.qaUnavailable?{error:{}}:{data:[{...l,price:990.05}]};
+  window.tripRoutes=[];window.qaSession='guest';window.qaUnavailable=true;
+  Object.defineProperty(window,'go',{value:async name=>window.tripRoutes.push(name)});
+ },listing);
+ const request=()=>page.evaluate(id=>window.rentListing(id),listing.listing_id);
+ await request();
+ await page.evaluate(()=>{window.qaUnavailable=false});
+ await request();
+ await expect(page.locator('#toast')).toContainText('oferta mudou');
+ await page.evaluate(()=>{window.qaSession='other'});
+ await request();
+ expect(requests).toHaveLength(0);
+ await page.evaluate(()=>{window.qaSession='guest'});
+ await page.evaluate(id=>Promise.all([window.rentListing(id),window.rentListing(id)]),listing.listing_id);
+ expect(dialogs).toHaveLength(4);
+ expect(dialogs[1]).toContain('987,65');expect(dialogs[3]).toContain('990,05');
+ expect(requests).toEqual([{op:'rent_listing',body:{listing_id:listing.listing_id}}]);
+ await expect(page.locator('#toast')).toContainText('Solicitação enviada');
+ expect(await page.evaluate(()=>window.tripRoutes)).toContain('trips');
 });

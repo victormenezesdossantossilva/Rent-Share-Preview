@@ -1,6 +1,7 @@
 // The category directory is read-only for visitors. Editors use host_properties RLS.
 let categories;
 export async function getTypes(db){
+ if(!window.supportsService('stay_categories'))return [];
  if(!categories)categories=db.from('stay_categories').select('code,pt,en,es,minimum_nights').order('sort_order').then(({data,error})=>{
   if(error||!data?.length){categories=null;return []}return data
  },()=>{categories=null;return []});
