@@ -1911,3 +1911,473 @@ test('current service contract rechecks the week and session before a single ren
  await expect(page.locator('#toast')).toContainText('Solicitação enviada');
  expect(await page.evaluate(()=>window.tripRoutes)).toContain('trips');
 });
+
+test('Explore separates the city of Rio de Janeiro from dated nights and saved searches on mobile',async({page})=>{
+ await page.setViewportSize({width:360,height:780});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};window.profile={id:'guest',full_name:'QA'};
+  const place={id:'rio',city:'Rio de Janeiro',name:'Hotel da Orla',state:'RJ',country:'Brasil',is_catalog:true};
+  window.resorts=[place,{...place,id:'sul',city:'Rio do Sul',state:'SC'}];
+  const week=(id,city,start,end)=>({listing_id:id,city,title:'Férias '+id,resort_name:'Hotel da Orla',
+   listing_type:'exchange',owner_id:'host',start_date:start,end_date:end});
+  const rows=[week('mar',place.city,'2030-03-04','2030-03-11'),week('out',place.city,'2029-12-25','2030-01-01'),
+   week('jan',place.city,'2029-12-30','2030-01-06'),week('other','Rio do Sul','2030-01-03','2030-01-10')];
+  window.sb.rpc=async name=>({data:name==='marketplace_listings'?rows:[]});
+  const from=window.sb.from.bind(window.sb);
+  window.sb.from=table=>table==='saved_searches'?{upsert:async row=>{window.savedQA=row;return {error:null}}}:from(table);
+  window.searchText='Rio de Janeiro';window.filterType='Todos';
+  await window.go('explore');
+ });
+ const results=page.locator('.explore-offer-grid [data-listing]');
+ await expect(results).toHaveCount(3);
+ await expect(page.locator('[data-listing="mar"]')).toBeVisible();
+ await page.locator('#saveTravelSearch').click();
+ await expect.poll(()=>page.evaluate(()=>window.savedQA)).toMatchObject({month:null,search_terms:['rio de janeiro']});
+ const search=page.locator('#exploresearch');
+ await search.fill('Rio de Janeiro em janeiro');
+ await expect(results).toHaveCount(1);
+ await expect(page.locator('[data-listing="jan"]')).toBeVisible();
+ await page.locator('#saveTravelSearch').click();
+ await expect.poll(()=>page.evaluate(()=>window.savedQA.month)).toEqual('01');
+ await search.fill('Rio de Janeiro em julho');
+ await expect(page.locator('.explore-catalog-fallback')).toBeVisible();
+ await expect(page.locator('.explore-catalog-fallback')).toContainText('A disponibilidade precisa ser confirmada');
+ await expect(page.locator('.explore-catalog-fallback [data-resort="rio"]')).toHaveCount(1);
+ await expect(page.locator('.explore-catalog-fallback [data-resort="sul"]')).toHaveCount(0);
+ await expect(results).toHaveCount(0);
+});
+
+test('Explore restricts themed searches to the named city across weeks, homes and catalog cards',async({page})=>{
+ await page.setViewportSize({width:320,height:720});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};window.profile={id:'guest',full_name:'QA'};
+  const places=[{id:'for',city:'Fortaleza',state:'CE'},{id:'nat',city:'Natal',state:'RN'}];
+  window.resorts=places.map(p=>({...p,name:'Praia Hotel',country:'Brasil',is_catalog:true}));
+  const weeks=places.map(p=>({...p,title:'Praia e descanso',resort_id:p.id,listing_id:p.id,owner_id:'host',
+    listing_type:'rental',price:1000,currency:'BRL',start_date:'2030-07-05',end_date:'2030-07-12'}));
+  window.sb.rpc=async name=>({data:name==='marketplace_listings'?weeks:[]});
+  const from=window.sb.from.bind(window.sb);
+  const homes=places.map(p=>({...p,title:'Casa na praia',property_type:'house',owner_id:'host',country:'Brasil'}));
+  const pending=new Proxy({},{get:(_,key)=>key==='then'?done=>done({data:homes}):()=>pending});
+  window.sb.from=table=>table==='host_properties'?pending:from(table);
+  window.searchText='praia em Fortaleza';window.filterType='Todos';
+  await window.go('explore');
+ });
+ for(const field of ['listing','host-property','resort']){
+  await expect(page.locator('#main [data-'+field+'="for"]').first()).toBeVisible();
+  await expect(page.locator('#main [data-'+field+'="nat"]')).toHaveCount(0);
+ }
+ await page.locator('#exploresearch').fill('Natal');
+ await expect(page.locator('#main .market-card-photo[data-listing="nat"]')).toBeVisible();
+ await expect(page.locator('#main [data-listing="for"]')).toHaveCount(0);
+});
+
+test('Explore lets a phone select the right Santa Maria without losing dates or offer type',async({page})=>{
+ await page.setViewportSize({width:320,height:720});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};window.profile={id:'guest',full_name:'QA'};
+  const locations=[{id:'south',state:'Rio Grande do Sul'},{id:'north',state:'RN'}];
+  window.resorts=locations.map(row=>({...row,name:'Estada de teste',city:'Santa Maria',country:'Brasil',is_catalog:true}));
+  const weeks=locations.map(row=>({...row,city:'Santa Maria',title:'Apartamento',resort_id:row.id,listing_id:row.id,
+   owner_id:'host',listing_type:'rental',price:970,currency:'BRL',start_date:'2030-07-05',end_date:'2030-07-12'}));
+  weeks.push({...weeks[0],listing_id:'august',start_date:'2030-08-01',end_date:'2030-08-08'},
+   {...weeks[0],listing_id:'swap',listing_type:'exchange'});
+  window.sb.rpc=async name=>({data:name==='marketplace_listings'?weeks:[]});
+  const from=window.sb.from.bind(window.sb);window.saves=[];
+  window.sb.from=table=>table==='saved_searches'?{upsert:async row=>{window.saves.push(row);return {error:null}}}:from(table);
+  window.searchText='aluguel em Santa Maria em julho';window.filterType='Todos';
+  await window.go('explore');
+ });
+ const locations=page.locator('.ss-state-options');
+ await expect(locations.getByRole('button')).toHaveCount(2);
+ const listings=page.locator('.market-card-photo[data-listing]');
+ await expect(listings).toHaveCount(2);
+ expect(await locations.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().right<=innerWidth)).toBe(true);
+ await locations.scrollIntoViewIfNeeded();
+ await page.screenshot({path:'artifacts/state-picker.png'});
+ await locations.getByRole('button',{name:/Rio Grande do Sul/}).click();
+ const input=page.locator('#exploresearch');
+ await expect(input).toHaveValue('aluguel em Santa Maria em julho, RS');
+ await expect(listings).toHaveCount(1);await expect(listings).toHaveAttribute('data-listing','south');
+ await expect(page.locator('.explore-resort-grid [data-resort="north"]')).toHaveCount(0);
+ await expect(page.locator('.explore-resort-grid [data-resort="south"]')).toHaveCount(1);
+ await page.locator('#saveTravelSearch').click();
+ await expect.poll(()=>page.evaluate(()=>window.saves.length)).toBe(1);
+ const previous=await page.evaluate(()=>window.saves[0]);
+ expect(previous).not.toHaveProperty('destination_filter');
+ expect(previous.search_terms).toContain('santa maria rs');expect(previous.search_terms).not.toContain('santa maria');
+ await page.evaluate(()=>{document.querySelector('meta[name="swapstay-services"]').content+=' saved_search_destination'});
+ await input.fill('Santa Maria/RN em julho');
+ await expect(listings).toHaveAttribute('data-listing','north');
+ await page.locator('#saveTravelSearch').click();
+ await expect.poll(()=>page.evaluate(()=>window.saves[1])).toMatchObject({month:'07',destination_filter:{city:'santa maria',state:'rn',country:'brasil'}});
+ expect(previous).toMatchObject({month:'07',listing_type:'rental'});
+ await page.locator('#exploreclear').click();
+ await expect(locations).toHaveCount(0);
+ await expect(listings).toHaveCount(4);
+});
+
+test('saving the same search once, retrying after a failure and changing accounts',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'traveler'};window.profile={id:'traveler',full_name:'QA'};
+  const from=window.sb.from.bind(window.sb);window.savedAttempts=[];
+  window.sb.from=table=>table==='saved_searches'?{upsert:row=>new Promise(done=>{
+   window.savedAttempts.push(row);window.resolveSave=done;
+  })}:from(table);
+  window.searchText='Aquiraz';await window.go('explore');
+ });
+ const save=page.locator('#saveTravelSearch');
+ await save.evaluate(el=>{el.click();el.click()});
+ await expect(save).toBeDisabled();
+ expect(await page.evaluate(()=>window.savedAttempts.length)).toBe(1);
+ await page.evaluate(()=>window.resolveSave({error:{message:'synthetic'}}));
+ await expect(page.locator('#toast')).toContainText('Não foi possível salvar');
+ await expect(save).toBeEnabled();
+ await save.click();
+ await page.evaluate(()=>{
+  window.user={id:'another'};document.querySelector('#toast').textContent='Outra conta';
+  window.resolveSave({error:null});
+ });
+ expect(await page.evaluate(()=>window.savedAttempts.map(row=>row.user_id))).toEqual(['traveler','traveler']);
+ await expect(page.locator('#toast')).toHaveText('Outra conta');
+});
+
+async function savedSearchFixture(page,{width=360,count=2,fail=false,delay=false}={}){
+ await pushFixture(page);
+ await page.setViewportSize({width,height:780});
+ await page.evaluate(async({count,fail,delay})=>{
+  const earlier=window.sb.from;
+  const state=window.searchQA={fail,delay,writes:[],reads:[],rows:Array.from({length:count},(_,i)=>({
+   id:'search-'+i,user_id:'guest-a',query:i===0?'Aquiraz em julho':i===1?'São Paulo <img src=x> '+('abc'.repeat(20)):'Busca '+i,
+   active:i!==1,listing_type:i===0?'rental':'exchange',month:i===0?'07':null,updated_at:'2030-01-01T00:00:00Z'
+  }))};
+  window.sb.from=table=>{
+   if(table!=='saved_searches')return earlier(table);
+   const filters={};let mode='read',values;
+   const q={
+    select:()=>q,eq:(key,value)=>{filters[key]=value;return q},order:()=>q,
+    async range(first,last){
+     state.reads.push([first,last,filters.user_id]);
+     if(state.delay)await new Promise(resolve=>window.releaseSearchRead=resolve);
+     if(state.fail)throw new Error('offline');
+     return {data:state.rows.filter(row=>row.user_id===filters.user_id).slice(first,last+1).map(row=>({...row}))};
+    },
+    update:data=>{mode='update';values=data;return q},delete:()=>{mode='delete';return q},
+    async maybeSingle(){
+     state.writes.push({mode,filters,values});
+     if(state.delayWrite)await new Promise(resolve=>window.releaseSearchWrite=resolve);
+     if(state.rejectWrite)return {error:{message:'network'}};
+     const i=state.rows.findIndex(row=>Object.entries(filters).every(([key,value])=>row[key]===value));
+     if(i<0)return {data:null};
+     const row=state.rows[i];
+     if(mode==='delete')state.rows.splice(i,1);
+     else Object.assign(row,values);
+     return {data:mode==='delete'?{id:row.id}:{id:row.id,active:row.active,updated_at:row.updated_at}};
+    }
+   };return q;
+  };
+  await window.go('settings');
+ },{count,fail,delay});
+}
+
+test('saved alerts on a small phone pause, resume, cancel removal and reopen the right search',async({page})=>{
+ await savedSearchFixture(page,{width:320});
+ const root=page.locator('#savedSearchPreferenceList'),cards=root.locator('.ss-saved-search'),a=cards.first();
+ await expect(cards).toHaveCount(2);await expect(root.locator('img')).toHaveCount(0);
+ await expect(a).toContainText('Aluguel · julho');
+ await expect(a.locator('.ss-search-state')).toHaveText('Ativa');
+ await root.scrollIntoViewIfNeeded();
+ await page.screenshot({path:'artifacts/saved-alerts-phone.png'});
+ expect(await root.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().right<=innerWidth)).toBe(true);
+ await a.locator('[data-search-action="toggle"]').evaluate(b=>{b.click();b.click()});
+ await expect(a.locator('.ss-search-state')).toHaveText('Pausada');
+ expect(await page.evaluate(()=>window.searchQA.writes.length)).toBe(1);
+ await a.getByRole('button',{name:/Reativar/}).click();
+ await expect(a.locator('.ss-search-state')).toHaveText('Ativa');
+ await cards.nth(1).locator('[data-search-action="remove"]').click();
+ await expect(cards.nth(1).getByRole('button',{name:/Cancelar/})).toBeFocused();
+ await cards.nth(1).getByRole('button',{name:/Cancelar/}).click();
+ expect(await page.evaluate(()=>window.searchQA.writes.length)).toBe(2);
+ await cards.nth(1).locator('[data-search-action="remove"]').click();
+ await cards.nth(1).locator('[data-search-action="confirm"]').click();
+ await expect(cards).toHaveCount(1);
+ const result=await page.evaluate(()=>({state:window.searchQA,otherWrites:window.pushFixture.written}));
+ expect(result.state.rows[0]).toMatchObject({id:'search-0',active:true});
+ expect(result.state.writes[2]).toMatchObject({mode:'delete',filters:{user_id:'guest-a',id:'search-1',updated_at:'2030-01-01T00:00:00Z'}});
+ expect(result.otherWrites).toHaveLength(0);
+ await a.locator('[data-search-action="open"]').click();
+ await expect(page.locator('#exploresearch')).toHaveValue('Aquiraz em julho');
+ expect(await page.evaluate(()=>window.filterType)).toBe('Aluguel');
+});
+
+test('saved search retries leave notification preferences usable and reject stale writes',async({page})=>{
+ await savedSearchFixture(page,{fail:true});
+ const root=page.locator('#savedSearchPreferenceList'),retry=root.locator('[data-search-action="retry"]');
+ await expect(retry).toBeVisible();
+ const form=page.locator('#notificationPreferencesForm');
+ await expect(form).not.toHaveAttribute('inert','');
+ await expect(form.locator('[name=push_enabled]')).toBeChecked();
+ await form.evaluate(f=>f.requestSubmit());
+ await expect.poll(()=>page.evaluate(()=>window.pushFixture.written.length)).toBe(1);
+ await page.evaluate(()=>{window.searchQA.fail=false});await retry.click();
+ const first=root.locator('article').first();await expect(first).toHaveAttribute('data-active','true');
+ await page.evaluate(()=>{window.searchQA.rows[0].updated_at='2030-08-01T12:00:00Z'});
+ await first.locator('[data-search-action="toggle"]').click();
+ await expect(root.getByRole('status')).toContainText('Não foi possível confirmar');
+ await expect(first).toHaveAttribute('data-active','true');
+ await expect(first.locator('[data-search-action="toggle"]')).toBeDisabled();
+ await retry.click();
+ await page.evaluate(()=>{window.searchQA.rejectWrite=true});
+ await first.locator('[data-search-action="remove"]').click();
+ await first.locator('[data-search-action="confirm"]').click();
+ await expect(retry).toBeVisible();await expect(root.locator('article')).toHaveCount(2);
+ expect(await page.evaluate(()=>window.searchQA.rows.length)).toBe(2);
+});
+
+test('saved alert pagination can reach the 31st item and removal leaves an actionable empty list',async({page})=>{
+ await savedSearchFixture(page,{width:1280,count:31});
+ const root=page.locator('#savedSearchPreferenceList'),cards=root.locator('article');
+ await expect(cards).toHaveCount(8);
+ for(const size of [16,24,31]){
+  await root.locator('[data-search-action="more"]').click();
+  await expect(cards).toHaveCount(size);
+ }
+ await expect(cards.last()).toContainText('Busca 30');
+ await expect(root.locator('[data-search-action="more"]')).toHaveCount(0);
+ await page.evaluate(async()=>{window.searchQA.rows.length=1;await window.go('settings')});
+ await expect(cards).toHaveCount(1);
+ await root.locator('[data-search-action="remove"]').click();
+ await root.locator('[data-search-action="confirm"]').click();
+ await expect(cards).toHaveCount(0);
+ await root.locator('[data-search-action="explore"]').click();
+ await expect(page.locator('#exploresearch')).toHaveValue('');
+});
+
+test('saved alerts discard a late list or write when the account changes',async({page})=>{
+ await savedSearchFixture(page,{delay:true});
+ const root=page.locator('#savedSearchPreferenceList');
+ await page.evaluate(async()=>{
+  window.user={id:'guest-b'};window.releaseSearchRead();
+  await new Promise(r=>requestAnimationFrame(r));
+ });
+ await expect(root).not.toContainText('Aquiraz');
+ await page.evaluate(async()=>{
+  window.user={id:'guest-a'};Object.assign(window.searchQA,{delay:false,delayWrite:true});await window.go('settings');
+ });
+ await root.locator('[data-search-action="toggle"]').first().click();
+ await page.evaluate(()=>{window.user={id:'guest-b'};window.releaseSearchWrite()});
+ await expect(root).toBeEmpty();
+ expect(await page.evaluate(()=>window.searchQA.writes[0].filters.user_id)).toBe('guest-a');
+});
+
+test('a delayed settings profile cannot replace the next account or start loading its saved searches',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(()=>{
+  const from=window.sb.from;
+  window.pendingReads=[];
+  window.sb.from=table=>{
+   if(table==='saved_searches')window.pendingReads.push(table);
+   if(table!=='profiles')return from(table);
+   const q={select:()=>q,eq:()=>q,maybeSingle:()=>new Promise(resolve=>window.returnPriorProfile=resolve)};
+   return q;
+  };
+  window.staleSettings=window.go('settings');
+ });
+ await page.waitForFunction(()=>typeof window.returnPriorProfile==='function');
+ const result=await page.evaluate(async()=>{
+  window.user={id:'guest-b'};window.profile={id:'guest-b',full_name:'Second'};
+  window.returnPriorProfile({data:{id:'guest-a',full_name:'First'}});
+  await window.staleSettings;
+  return {profile:window.profile,reads:window.pendingReads};
+ });
+ expect(result).toEqual({profile:{id:'guest-b',full_name:'Second'},reads:[]});
+ await expect(page.locator('#savedSearchPreferenceList')).toHaveCount(0);
+});
+
+async function openExploreResults(page,{member=false,width=360,count=68}={}){
+ await page.setViewportSize({width,height:780});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async({member,count})=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  if(member){
+   window.user={id:'reader'};window.profile={id:'reader',full_name:'Viajante'};
+   window.sb.rpc=async()=>({data:[]});
+  }
+  window.resorts=Array.from({length:count},(_,i)=>({id:'res-'+i,name:'Pousada '+i,city:'Maceió',state:'AL',country:'BR',is_catalog:true}));
+  window.searchText='Maceio';window.filterType='Troca';
+  await window.go('explore');
+ },{member,count});
+}
+async function openFromResults(page,selector){
+ const button=page.locator(selector);
+ await button.evaluate(b=>{
+  b.scrollIntoView({block:'center',behavior:'instant'});
+  // The browser may reposition a lazily laid out card as it focuses the button.
+  b.addEventListener('click',()=>{window.cardTopAtClick=b.getBoundingClientRect().top},{once:true});
+ });
+ await button.click();
+ await expect(page.locator('#main > [data-page="explore"]')).toBeVisible();
+ return page.evaluate(()=>window.cardTopAtClick);
+}
+async function expectReturn(page,selector,top,count,filter='Troca'){
+ await expect(page.locator('#exploresearch')).toHaveValue('Maceio');
+ await expect(page.locator('[data-filter="'+filter+'"]')).toHaveClass(/active/);
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(count);
+ await expect(page.locator(selector)).toBeFocused();
+ await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done)))));
+ await expect.poll(()=>page.locator(selector).evaluate(b=>b.getBoundingClientRect().top).then(y=>Math.abs(y-top))).toBeLessThan(4);
+}
+test('Explore return restores the expanded guest catalog at the same card after data reordering',async({page})=>{
+ await openExploreResults(page,{width:320});
+ await page.locator('.ss-more-stays').click();
+ const selector='.explore-resort-grid [data-resort="res-36"]';
+ const top=await openFromResults(page,selector);
+ await page.evaluate(()=>{window.resorts=[{...window.resorts[0],id:'inserted',name:'Pousada nova'},...window.resorts]});
+ await page.locator('#main > [data-page="explore"]').click();
+ await expectReturn(page,selector,top,48);
+ await expect(page.locator('[data-resort="inserted"]')).toHaveCount(1);
+ await page.locator('.ss-more-stays').click();
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(69);
+});
+
+test('Explore return on browser Back and Forward restores member fallback plus stay filters',async({page})=>{
+ await openExploreResults(page,{member:true,width:390});
+ await page.evaluate(async()=>{
+  document.querySelector('meta[name="swapstay-services"]').content+=' stay_categories';
+  const from=window.sb.from.bind(window.sb);
+  window.sb.from=t=>t==='stay_categories'?{select:()=>({order:async()=>({data:[{code:'apartment',pt:'Apartamento'}]})})}:from(t);
+  await window.go('explore');
+ });
+ await expect(page.locator('.explore-catalog-fallback .resort-card')).toHaveCount(8);
+ const form=page.locator('#stay-filters');
+ await page.locator('.stay-filter summary').click();
+ await form.locator('[name="kind"]').selectOption('apartment');
+ await form.locator('[name="people"]').fill('3');
+ await form.locator('[name="max"]').fill('430');
+ await form.locator('[type="submit"]').click();
+ await expect(form).toBeHidden();
+ await page.locator('.stay-filter summary').click();
+ await page.locator('.ss-more-stays').click();
+ const sel='.explore-catalog-fallback [data-resort="res-23"]';
+ const top=await openFromResults(page,sel);
+ const historyState=await page.evaluate(()=>JSON.stringify(history.state));
+ expect(historyState).not.toContain('Maceio');expect(historyState).not.toContain('reader');
+ await page.goBack();
+ await expectReturn(page,sel,top,32);
+ await expect(form).toBeVisible();
+ await expect(form.locator('[name="people"]')).toHaveValue('3');
+ await expect(form.locator('[name="max"]')).toHaveValue('430');
+ await expect(form.locator('[name="kind"]')).toHaveValue('apartment');
+ await page.goForward();
+ await expect(page.locator('.resort-detail-card h1')).toHaveText('Pousada 23');
+ await page.locator('#main > [data-page="explore"]').click();
+ await expectReturn(page,sel,top,32);
+ await page.locator('#exploreclear').click();
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(24);
+ await expect(form.locator('[name="people"]')).toHaveValue('');
+});
+
+test('Explore return restores a specific listing action, even with browser history unavailable',async({page})=>{
+ await openExploreResults(page,{member:true,width:1280});
+ await page.evaluate(async()=>{
+  window.filterType='Aluguel';
+  window.sb.rpc=async name=>({data:name!=='marketplace_listings'?[]:Array.from({length:20},(_,i)=>({
+   listing_id:'week-'+i,owner_id:'other',listing_type:'rental',price:799,currency:'BRL',title:'Oferta '+i,city:'Maceió',state:'AL',resort_id:'res-'+i,
+   start_date:'2032-03-01',end_date:'2032-03-08'
+  }))});
+  await window.go('explore');
+  history.pushState=()=>{throw new Error('disabled')};
+ });
+ await page.locator('.ss-more-stays').click();
+ const sel='.explore-offer-grid .content button[data-listing="week-12"]';
+ const top=await openFromResults(page,sel);
+ await expect(page.locator('.offer-detail')).toBeVisible();
+ await page.locator('#main > [data-page="explore"]').click();
+ await expectReturn(page,sel,top,48,'Aluguel');
+});
+
+test('Explore return discards the previous account and does not revive a removed stay',async({page})=>{
+ await openExploreResults(page,{member:true});
+ await page.locator('.ss-more-stays').click();
+ const sel='.explore-resort-grid [data-resort="res-21"]';
+ await openFromResults(page,sel);
+ await page.evaluate(()=>{window.resorts=window.resorts.filter(r=>r.id!=='res-21')});
+ await page.locator('#main > [data-page="explore"]').click();
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(32);
+ await expect(page.locator(sel)).toHaveCount(0);
+ await expect(page.locator('.explore-resort-grid [data-resort="res-22"]')).toBeInViewport();
+ await openFromResults(page,'.explore-resort-grid [data-resort="res-22"]');
+ await page.evaluate(()=>{window.user={id:'other'};window.dispatchEvent(new Event('ss-account-change'))});
+ await page.locator('#main > [data-page="explore"]').click();
+ await expect(page.locator('#exploresearch')).toHaveValue('');
+ await expect(page.locator('[data-filter="Todos"]')).toHaveClass(/active/);
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(24);
+});
+
+test('Explore return ignores detail responses that arrive after Back',async({page})=>{
+ await openExploreResults(page,{member:true,width:360});
+ await page.locator('.ss-more-stays').click();
+ const sel='.explore-resort-grid [data-resort="res-22"]';
+ await page.evaluate(()=>{
+  let first=true;
+  window.sb.rpc=async name=>{
+   if(name==='marketplace_listings'&&first){first=false;return new Promise(done=>{window.releaseOldDetail=()=>done({data:[{listing_id:'stale'}]})})}
+   return {data:[]};
+  };
+ });
+ await page.locator(sel).click();
+ await page.waitForFunction(()=>typeof window.releaseOldDetail==='function');
+ await page.goBack();
+ await expect(page.locator(sel)).toBeFocused();
+ await page.evaluate(async()=>{
+  window.releaseOldDetail();
+  await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+ });
+ await expect(page.locator('.resort-detail-card')).toHaveCount(0);
+ await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(32);
+ expect(await page.evaluate(()=>window.market)).toEqual([]);
+});
+
+test('Explore return handles animated navigation and a card moved beyond its original batch',async({page})=>{
+ await openExploreResults(page,{width:1280,count:66});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const selector='.explore-resort-grid [data-resort="res-13"]';
+ const top=await openFromResults(page,selector);
+ await page.evaluate(()=>{
+  const items=window.resorts.slice(),row=items.splice(13,1)[0];
+  items.splice(51,0,row);window.resorts=items;
+ });
+ await page.locator('#main > [data-page="explore"]').evaluate(b=>{b.click();b.click()});
+ await expectReturn(page,selector,top,66);
+ await expect(page.locator('.ss-more-stays')).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>history.scrollRestoration)).toBe('auto');
+});
+
+test('Explore return keeps the horizontal position of featured destinations',async({page})=>{
+ await openExploreResults(page,{width:390,count:0});
+ await page.evaluate(async()=>{
+  window.searchText='';window.filterType='Todos';await window.go('explore');
+ });
+ const strip=page.locator('.ss-destinations');
+ const card=strip.locator('[data-resort]').nth(5);
+ await card.evaluate(b=>b.scrollIntoView({behavior:'instant',inline:'center',block:'center'}));
+ await expect(card).toBeInViewport();
+ const position=await card.evaluate(b=>{
+  b.addEventListener('click',()=>{window.railOffset=b.parentElement.scrollLeft},{once:true});
+  return b.dataset.resort;
+ });
+ await card.click();
+ await page.locator('#main > [data-page="explore"]').click();
+ await expect(strip.locator('[data-resort="'+position+'"]')).toBeFocused();
+ expect(await page.evaluate(()=>window.railOffset)).toBeGreaterThan(0);
+ await expect.poll(()=>strip.evaluate(el=>Math.abs(el.scrollLeft-window.railOffset))).toBeLessThan(3);
+});
