@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261231-global-v15');
+const staysModule=()=>import('./stays.js?v=20261231-global-v16');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -810,25 +810,87 @@ window.addEventListener('ss-account-change',()=>{
  }
  stayFilters={};clearExploreTrip();exploreRequestSequence++;
 });
-function rememberExploreCard(button){
- if(page!=='explore'||!$('main').contains(button)||!$('exploresearch'))return;
+// Only the current tab gets a short-lived view description. Never store the
+// catalog, offer payloads, private forms or executable DOM selectors.
+function exploreSelector(scope,field){
+ if(scope==='catalog'&&field==='resort')return '.explore-resort-grid [data-resort]';
+ if(scope==='rail'&&field==='resort')return '.ss-destinations [data-resort]';
+ if(scope==='offers'&&field==='resort')return '.explore-offer-grid .market-resort-link';
+ if(scope==='offers'&&field==='listing')return '.explore-offer-grid [data-listing]';
+ return '';
+}
+function exploreAnchor(button){
+ if(!button||!$('main').contains(button))return;
  const scope=button.closest('.explore-resort-grid')?'catalog':button.closest('.ss-destinations')?'rail':
   button.closest('.explore-offer-grid')?'offers':null;
- if(!scope)return;
  const field=button.dataset.listing?'listing':'resort';
- const id=button.dataset[field];
- const selector=scope==='catalog'?'.explore-resort-grid [data-resort]':scope==='rail'?'.ss-destinations [data-resort]':
-  field==='resort'?'.explore-offer-grid .market-resort-link':'.explore-offer-grid [data-listing]';
+ const id=button.dataset[field],selector=exploreSelector(scope,field);
+ if(!selector||!id)return;
  const buttons=[...$('main').querySelectorAll(selector)];
  const index=buttons.indexOf(button);
  if(index<0)return;
- const key=Date.now().toString(36)+'-'+(++exploreRequestSequence);
- exploreTrip={
-  key,owner:viewer(),scope,field,id,selector,index,slot:buttons.slice(0,index).filter(b=>b.dataset[field]===id).length,
-  text:$('exploresearch').value,type:filterType,filters:{...stayFilters},expanded:!!$('main').querySelector('.stay-filter')?.open,
+ return {scope,field,id,selector,index,slot:buttons.slice(0,index).filter(b=>b.dataset[field]===id).length,
+  offset:button.getBoundingClientRect().top};
+}
+function exploreView(){
+ return {text:$('exploresearch').value,type:filterType,filters:{...stayFilters},expanded:!!$('main').querySelector('.stay-filter')?.open,
   shown:$('main').querySelectorAll('.explore-resort-grid .resort-card').length,
-  offset:button.getBoundingClientRect().top,height:innerHeight,y:window.scrollY,rail:$('main').querySelector('.ss-destinations')?.scrollLeft||0
- };
+  height:innerHeight,y:window.scrollY,rail:$('main').querySelector('.ss-destinations')?.scrollLeft||0};
+}
+function visibleExploreButton(){
+ // Sample the reading area, avoiding a layout scan of every tile on scroll.
+ for(const x of [.5,.25,.75])for(const y of [.5,.38,.65]){
+  const tile=document.elementFromPoint(innerWidth*x,innerHeight*y)?.closest('.resort-card,.market-card,.ss-place');
+  if(tile)return tile.matches('[data-resort]')?tile:tile.querySelector('[data-listing],[data-resort]');
+ }
+}
+function filterValues(values){
+ const result={};
+ for(const key of ['kind','space','people','amenity','start','end','max','currency']){
+  const value=values?.[key];
+  if(typeof value==='string'&&value.length<=100)result[key]=value;
+ }
+ return result;
+}
+function captureExploreSession(){
+ if(page==='explore'&&$('exploresearch')){
+  const view=exploreView(),form=$('stay-filters');
+  const draft=view.expanded&&form?filterValues(Object.fromEntries(new FormData(form))):null;
+  if(view.text!==$('exploresearch').defaultValue)return {...view,v:1,draft,y:0,rail:0,shown:0};
+  const anchor=exploreAnchor(visibleExploreButton());
+  if(anchor)delete anchor.selector;
+  return {...view,...anchor,draft,v:1};
+ }
+ if(!isStayDetail(page)||!exploreTrip||exploreTrip.owner!==viewer())return;
+ const {key,scope,field,id,index,slot,text,type,filters,expanded,shown,offset,height,y,rail}=exploreTrip;
+ if(id!==(page==='details'?selectedListing:selectedResortId))return;
+ return {v:1,key,scope,field,id,index,slot,text,type,filters,expanded,shown,offset,height,y,rail};
+}
+function resumeExploreSession(data){
+ const state=data.explore;
+ if(typeof state.text!=='string'||!['Todos','Troca','Aluguel'].includes(state.type))return;
+ const selector=exploreSelector(state.scope,state.field);
+ const position=value=>Number.isFinite(value)?Math.max(0,value):0;
+ const marker=history.state?.ssExplore;
+ const detail=isStayDetail(data.page);
+ const trip={owner:viewer(),text:state.text,type:state.type,filters:filterValues(state.filters),
+  expanded:state.expanded===true,draft:filterValues(state.draft),shown:Math.floor(position(state.shown)),
+  y:position(state.y),rail:position(state.rail),height:position(state.height),
+  offset:Number.isFinite(state.offset)?state.offset:0,selector,field:state.field,scope:state.scope,
+  id:typeof state.id==='string'?state.id:'',index:Math.floor(position(state.index)),slot:Math.floor(position(state.slot)),
+  key:state.key,native:!!(detail&&marker?.detail&&marker.key&&state.key===marker.key),resuming:!detail};
+ if(detail&&!selector)return;
+ exploreTrip=trip;
+ if(detail)return;
+ searchText=trip.text;filterType=trip.type;stayFilters={...trip.filters};
+ return trip;
+}
+function rememberExploreCard(button){
+ if(page!=='explore'||!$('exploresearch'))return;
+ const anchor=exploreAnchor(button);
+ if(!anchor)return;
+ const key=Date.now().toString(36)+'-'+(++exploreRequestSequence);
+ exploreTrip={key,owner:viewer(),...exploreView(),...anchor};
  try{
   const state=history.state||{};
   history.replaceState({...state,ssExplore:{key,detail:false}},'');
@@ -852,7 +914,7 @@ function useExploreBack(){
 }
 window.addEventListener('popstate',event=>{
  const marker=event.state?.ssExplore,trip=exploreTrip;
- if(!trip||trip.owner!==viewer()||marker?.key!==trip.key)return;
+ if(!marker?.key||!trip||trip.owner!==viewer()||marker.key!==trip.key)return;
  if(!marker.detail&&isStayDetail(page)){
   // Avoid the browser scrolling the still-visible detail page to the old list offset.
   if(history.scrollRestoration==='auto'){
@@ -886,9 +948,15 @@ function restoreExploreCard(trip){
  trip.returning=false;
  const filters=$('main').querySelector('.stay-filter');
  if(filters)filters.open=trip.expanded;
+ if(filters&&trip.draft){
+  for(const [key,value] of Object.entries(trip.draft)){
+   const field=$('stay-filters')?.elements.namedItem(key);
+   if(field)field.value=value;
+  }
+ }
  const rail=$('main').querySelector('.ss-destinations');
  if(rail)rail.scrollTo({left:trip.rail,behavior:'instant'});
- const buttons=[...$('main').querySelectorAll(trip.selector)];
+ const buttons=trip.selector?[...$('main').querySelectorAll(trip.selector)]:[];
  const same=buttons.filter(b=>b.dataset[trip.field]===trip.id);
  const target=same[trip.slot]||same[0];
  const anchor=target||buttons[Math.min(trip.index,buttons.length-1)];
@@ -897,7 +965,7 @@ function restoreExploreCard(trip){
  const offset=visible?trip.offset:Math.max(80,(innerHeight-(rect?.height||0))/2);
  const y=rect?window.scrollY+rect.top-offset:trip.y;
  window.scrollTo({top:Math.max(0,y),behavior:'instant'});
- target?.focus({preventScroll:true});
+ if(!trip.resuming)target?.focus({preventScroll:true});
  if(anchor){
   // Lazy cards and the last frame of an interrupted animation can still move the anchor.
   // Settle for two frames only, yielding immediately to the reader.
@@ -3272,7 +3340,7 @@ async function openSwapstayNoticePopover(trigger){
  }
 }
 const api={
- rememberExploreCard,beginExploreRoute,useExploreBack,
+ rememberExploreCard,beginExploreRoute,useExploreBack,captureExploreSession,resumeExploreSession,
  travelerCenterPage,
  staysPage,
  helpCenterPage,

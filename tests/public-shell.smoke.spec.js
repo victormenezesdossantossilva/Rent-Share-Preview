@@ -2427,3 +2427,222 @@ test('Luma uses the official domain for offer and resort cards', async ({ page }
   await expect(links.nth(0)).toHaveAttribute('href', 'https://swapstay.com.br/?openListing=offer%261');
   await expect(links.nth(1)).toHaveAttribute('href', 'https://swapstay.com.br/?openResort=resort%2B2');
 });
+
+async function prepareExploreReload(page,{member=false,width=320}={}){
+  await page.setViewportSize({width,height:765});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  if(member) {
+    // Stick to the local HTTP fixture. No account or remote token is used.
+    test.skip(!offlineQA,'Local session fixture');
+    await page.addInitScript(()=>{
+      const id=sessionStorage.getItem('fixture-owner')||'reader';
+      localStorage.setItem('sb-zefkspyjhpdcsqtyobck-auth-token',JSON.stringify({
+        access_token:'local-fixture-only',refresh_token:'local-fixture-only',
+        expires_at:Math.floor(Date.now()/1000)+3600,user:{id,user_metadata:{}}
+      }));
+    });
+  }
+  const rows=Array.from({length:64},(_,i)=>({id:'res-'+i,name:'Pousada '+i,city:'Maceió',state:'AL',country:'BR',is_catalog:true}));
+  const headers={'access-control-allow-origin':new URL(baseURL).origin,'access-control-allow-methods':'GET, OPTIONS'};
+  await page.route('**/rest/v1/resorts?*',async route=>{
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{...headers,
+      'access-control-allow-headers':route.request().headers()['access-control-request-headers']||'*'}});
+    return route.fulfill({json:rows,headers});
+  });
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await enterPublicApp(page);
+  await page.waitForFunction(member=>window.resorts?.length===64&&!!window.user===member,member,{timeout:6000});
+  await page.evaluate(async()=>{
+    window.searchText='Maceio';window.filterType='Troca';
+    await window.go('explore');
+  });
+  await page.locator('.ss-more-stays').click();
+  await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(member?32:48);
+  return rows;
+}
+
+test('Explore resume restores a guest after a tab reload with a reordered catalog',async({page})=>{
+  const rows=await prepareExploreReload(page);
+  const anchor=page.locator('.explore-resort-grid [data-resort="res-35"]');
+  const top=await anchor.evaluate(button=>{
+    button.scrollIntoView({block:'center',behavior:'instant'});
+    return button.getBoundingClientRect().top;
+  });
+  rows.unshift({...rows[0],id:'new',name:'Pousada nova'});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#exploresearch')).toHaveValue('Maceio');
+  await expect(page.locator('[data-filter="Troca"]')).toHaveClass(/active/);
+  await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(48);
+  await expect(page.locator('.explore-resort-grid [data-resort="new"]')).toHaveCount(1);
+  await expect.poll(()=>anchor.evaluate(b=>b.getBoundingClientRect().top).then(y=>Math.abs(y-top))).toBeLessThan(5);
+  await expect(page.locator('#exploresearch')).not.toBeFocused();
+});
+
+test('Explore resume restores member results after reloading a detail and tapping Back',async({page})=>{
+  await prepareExploreReload(page,{member:true,width:390});
+  const selector='.explore-resort-grid [data-resort="res-21"]';
+  const top=await openFromResults(page,selector);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('.resort-detail-card h1')).toHaveText('Pousada 21');
+  await page.locator('#main > [data-page="explore"]').click();
+  await expectReturn(page,selector,top,32);
+});
+
+test('Explore resume ignores expired or future snapshots and the old unscoped search',async({page})=>{
+  await prepareExploreReload(page,{member:true});
+  for(const hours of [-13,1]){
+    await page.evaluate(h=>{
+      const key='swapstay:resume-snapshot:v1';
+      window.dispatchEvent(new Event('pagehide'));
+      const data=JSON.parse(sessionStorage.getItem(key));
+      data.savedAt=Date.now()+3600000*h;
+      sessionStorage.setItem('fixture-expired',JSON.stringify(data));
+    },hours);
+    // The real pagehide event saves a fresh snapshot. Age it on the next document.
+    await page.addInitScript(()=>{
+      const modified=sessionStorage.getItem('fixture-expired');
+      if(!modified)return;
+      sessionStorage.setItem('swapstay:resume-snapshot:v1',modified);
+      sessionStorage.setItem('swapstay-search-text','Maceio');
+      sessionStorage.removeItem('fixture-expired');
+    });
+    await page.reload({waitUntil:'domcontentloaded'});
+    await expect(page.locator('#exploresearch')).toHaveValue('');
+    await expect(page.locator('[data-filter="Todos"]')).toHaveClass(/active/);
+    expect(await page.evaluate(()=>sessionStorage.getItem('swapstay-search-text'))).toBeNull();
+    await page.evaluate(async()=>{window.searchText='Maceio';window.filterType='Troca';await window.go('explore')});
+  }
+});
+
+test('Explore resume never reopens the previous account search or stores arbitrary form fields',async({page})=>{
+  await prepareExploreReload(page,{member:true});
+  const snapshot=await page.evaluate(()=>{
+    document.querySelector('#main').insertAdjacentHTML('beforeend','<input id="custom" value="private-fixture">');
+    window.dispatchEvent(new Event('pagehide'));
+    sessionStorage.setItem('fixture-owner','second-reader');
+    return sessionStorage.getItem('swapstay:resume-snapshot:v1');
+  });
+  expect(snapshot).toContain('Maceio');
+  expect(snapshot).not.toContain('private-fixture');
+  expect(snapshot).not.toContain('Pousada');
+  expect(snapshot).not.toContain('selector');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.user?.id==='second-reader');
+  await enterPublicApp(page);
+  await page.evaluate(()=>window.go('explore'));
+  await expect(page.locator('#exploresearch')).toHaveValue('');
+  await expect(page.locator('[data-filter="Todos"]')).toHaveClass(/active/);
+  expect(await page.evaluate(()=>JSON.stringify(sessionStorage))).not.toContain('Maceio');
+});
+
+test('Explore resume gives a direct resort link priority over a previous guest search',async({page})=>{
+  await prepareExploreReload(page);
+  await page.goto(new URL('/?openResort=res-11',baseURL).href,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('.resort-detail-card h1')).toHaveText('Pousada 11');
+  await expect(page.locator('#exploresearch')).toHaveCount(0);
+});
+
+test('Explore resume keeps the applied filters separate from unfinished edits',async({page})=>{
+  await page.addInitScript(()=>{
+    document.addEventListener('DOMContentLoaded',()=>{
+      document.querySelector('meta[name="swapstay-services"]').content+=' stay_categories';
+    });
+  });
+  await page.route('**/rest/v1/stay_categories?*',route=>{
+    const headers={'access-control-allow-origin':new URL(baseURL).origin,'access-control-allow-methods':'GET, OPTIONS',
+      'access-control-allow-headers':route.request().headers()['access-control-request-headers']||'*'};
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    return route.fulfill({headers,json:[{code:'apartment',pt:'Apartamento'}]});
+  });
+  await prepareExploreReload(page,{member:true});
+  const form=page.locator('#stay-filters');
+  await page.locator('.stay-filter summary').click();
+  await form.locator('[name="people"]').fill('3');
+  await form.locator('[name="kind"]').selectOption('apartment');
+  await form.locator('[type="submit"]').click();
+  await expect(form).toBeHidden();
+  await page.locator('.stay-filter summary').click();
+  await form.locator('[name="people"]').fill('5');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(form).toBeVisible();
+  await expect(form.locator('[name="people"]')).toHaveValue('5');
+  await expect(form.locator('[name="kind"]')).toHaveValue('apartment');
+  await expect(page.locator('[data-filter="Troca"]')).toHaveClass(/active/);
+  await page.evaluate(()=>window.go('explore'));
+  await expect(form.locator('[name="people"]')).toHaveValue('3');
+});
+
+test('Explore resume preserves a pending search without replaying stale results or stealing focus',async({page})=>{
+  await prepareExploreReload(page);
+  await page.locator('#exploresearch').fill('Paris');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#exploresearch')).toHaveValue('Paris');
+  await expect(page.locator('[data-filter="Troca"]')).toHaveClass(/active/);
+  await expect(page.locator('.explore-resort-grid [data-resort="res-0"]')).toHaveCount(0);
+  await expect(page.locator('#exploresearch')).not.toBeFocused();
+  await page.locator('#exploreclear2').or(page.locator('#exploreclear')).first().click();
+  await expect(page.locator('#exploresearch')).toHaveValue('');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#exploresearch')).toHaveValue('');
+});
+
+test('Explore resume uses cached directory entries when the mobile connection stalls',async({page})=>{
+  const rows=await prepareExploreReload(page);
+  await page.evaluate(rows=>{
+    localStorage.setItem('swapstay:public-resort-catalog:v3',JSON.stringify({rows,savedAt:Date.now()}));
+  },rows);
+  let release;
+  const paused=new Promise(resolve=>{release=resolve});
+  await page.route('**/rest/v1/resorts?*',async route=>{
+    if(route.request().method()==='OPTIONS')return route.fallback();
+    await paused;
+    return route.abort().catch(()=>{});
+  });
+  try {
+    await page.reload({waitUntil:'domcontentloaded'});
+    await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(48,{timeout:7000});
+    await expect(page.locator('#exploresearch')).toHaveValue('Maceio');
+  } finally {release()}
+});
+
+test('Explore resume yields to navigation while the public catalog is still loading',async({page})=>{
+  await prepareExploreReload(page);
+  let release,started;
+  const paused=new Promise(resolve=>{release=resolve});
+  const pending=new Promise(resolve=>{started=resolve});
+  await page.route('**/rest/v1/resorts?*',async route=>{
+    if(route.request().method()==='OPTIONS')return route.fallback();
+    started();await paused;return route.fallback();
+  });
+  try {
+    await page.reload({waitUntil:'domcontentloaded'});
+    await pending;
+    await page.evaluate(()=>window.go('help'));
+    await expect(page.locator('#helpSearch')).toBeVisible();
+  } finally {release()}
+  await page.waitForFunction(()=>window.resorts?.length===64);
+  await expect(page.locator('#helpSearch')).toBeVisible();
+  await expect(page.locator('#exploresearch')).toHaveCount(0);
+});
+
+test('Explore public link opens results on launch and from another screen, then permits reload',async({page})=>{
+  await page.goto(new URL('/#explore',baseURL).href,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#exploresearch')).toBeVisible();
+  await page.evaluate(()=>window.go('help'));
+  await expect(page.locator('#helpSearch')).toBeVisible();
+  await page.evaluate(()=>{location.hash='explore'});
+  await expect(page.locator('#exploresearch')).toBeVisible();
+  await page.locator('[data-filter="Aluguel"]').click();
+  await expect(page.locator('[data-filter="Aluguel"]')).toHaveClass(/active/);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('[data-filter="Aluguel"]')).toHaveClass(/active/);
+});
+
+test('Explore public link on a new document takes priority over the previous member screen',async({page})=>{
+  await prepareExploreReload(page,{member:true});
+  await page.evaluate(()=>window.go('help'));
+  await page.goto(new URL('/?source=directory#explore',baseURL).href,{waitUntil:'domcontentloaded'});
+  await expect(page.locator('#exploresearch')).toHaveValue('');
+  await expect(page.locator('[data-filter="Todos"]')).toHaveClass(/active/);
+  await expect(page.locator('#helpSearch')).toHaveCount(0);
+});
