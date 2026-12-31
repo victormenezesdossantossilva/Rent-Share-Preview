@@ -2852,3 +2852,171 @@ test('install flow on Android offers manual steps if the browser prompt cannot o
   await expect(dialog.locator('[data-run-install]')).toHaveCount(0);
   await expect(page.locator('#installAppBtn')).toBeEnabled();
 });
+
+// Use the shipped Auth SDK and a loopback fixture. Never send an email or edit a real account.
+const resetFragment='#access_token=fixture-only&refresh_token=fixture-local&expires_in=3600&token_type=bearer&type=recovery';
+async function recoveryFixture(page,{invalid=false,language='pt',existing=false,slow=false,legacy=false}={}){
+ test.skip(!offlineQA,'Requires a local callback fixture');
+ const state={updates:0,logouts:[],rest:0};
+ const account={id:'reader-28',email:'reader@example.invalid',user_metadata:{}};
+ const origin=legacy?'https://rent-share-preview2.pages.dev':new URL(baseURL).origin;
+ await page.setViewportSize({width:320,height:640});
+ await page.addInitScript(({language,existing})=>{
+  localStorage.setItem('swapstay-language',language);
+  if(existing)localStorage.setItem('sb-zefkspyjhpdcsqtyobck-auth-token',JSON.stringify({
+   access_token:'local-fixture-only',refresh_token:'local-fixture-only',
+   expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'prior-user',user_metadata:{}}
+  }));
+ },{language,existing});
+ if(legacy){
+  await page.route(origin+'/**',async route=>{
+   const u=new URL(route.request().url());
+   const target=new URL(u.pathname+u.search,baseURL);
+   if(target.origin!==new URL(baseURL).origin)return route.abort();
+   const response=await page.request.get(target.href,{maxRedirects:0});
+   return route.fulfill({response});
+  });
+ }
+ await page.route('**/rest/v1/**',route=>{state.rest++;return route.fallback()});
+ await page.route('**/auth/v1/**',async route=>{
+  const r=route.request(),url=new URL(r.url());
+  const headers={'access-control-allow-origin':origin,'access-control-allow-methods':'GET, PUT, POST, OPTIONS',
+   'access-control-allow-headers':r.headers()['access-control-request-headers']||'*'};
+  if(r.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(url.pathname.endsWith('/logout')){
+   state.logouts.push(url.searchParams.get('scope'));
+   if(state.failLogout)return route.fulfill({status:400,headers,json:{message:'offline fixture'}});
+   return route.fulfill({status:204,headers});
+  }
+  if(!url.pathname.endsWith('/user'))return route.fallback();
+  if(invalid)return route.fulfill({status:401,headers,json:{message:'fixture invalid'}});
+  if(r.method()==='PUT'){
+   state.updates++;
+   if(state.interrupted)return route.abort('internetdisconnected');
+   if(slow)await new Promise(resolve=>setTimeout(resolve,260));
+   if(state.reject)return route.fulfill({status:422,headers:{...headers,'x-supabase-api-version':'2024-01-01','access-control-expose-headers':'x-supabase-api-version'},json:{code:'same_password',message:'raw service error'}});
+  }
+  return route.fulfill({headers,json:account});
+ });
+ await page.goto(origin+'/'+resetFragment,{waitUntil:'domcontentloaded'});
+ return state;
+}
+test('password recovery takes priority over startup and submits once on mobile',async({page})=>{
+ const state=await recoveryFixture(page,{slow:true});
+ const form=page.locator('#recoverywrap'),pass=page.locator('#newpassword');
+ await expect(form).toBeVisible();
+ await expect(page.locator('#brandIntro')).toHaveCount(0);
+ await expect(page.locator('#authform')).toBeHidden();
+ await expect(page.locator('#app')).toBeHidden();
+ await expect(pass).toBeFocused();
+ await expect(page.locator('#savepassword')).toBeInViewport({ratio:0.99});
+ expect(await page.evaluate(()=>location.hash||location.search)).toBe('');
+ expect(await form.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+ expect(state.rest).toBe(0);
+ await pass.fill('short');
+ await pass.press('Enter');
+ await expect(page.locator('#authmsg')).toContainText('8');
+ expect(state.updates).toBe(0);
+ await pass.fill('LocalTest28!');
+ await pass.press('Enter');
+ await form.evaluate(el=>el.requestSubmit());
+ await expect(page.locator('#auth')).toBeHidden();
+ await enterPublicApp(page);
+ expect(state.updates).toBe(1);
+ expect(state.logouts).toEqual([]);
+ await expect(pass).toHaveValue('');
+});
+test('recovery rejects incomplete or refused links without reusing another session',async({page})=>{
+ const state=await recoveryFixture(page,{invalid:true,existing:true});
+ await expect(page.locator('#authmsg')).toBeVisible();
+ await expect(page.locator('#authmsg')).toContainText(/link/i);
+ await expect(page.locator('#newpassword')).toBeHidden();
+ expect(await page.evaluate(()=>location.hash)).toBe('');
+ expect(state.updates).toBe(0);
+ expect(state.logouts).toEqual([]);
+});
+test('recovery explains an expired link without repeating service details',async({page})=>{
+ await page.goto(baseURL+'/#error=access_denied&error_code=otp_expired&error_description=raw+service+error');
+ await expect(page.locator('#authmsg')).toContainText(/Esqueci minha senha/i);
+ await expect(page.locator('#authmsg')).not.toContainText('raw service error');
+ await expect(page.locator('#forgot')).toBeEnabled();
+ await expect(page.locator('#newpassword')).toBeHidden();
+ expect(await page.evaluate(()=>location.hash)).toBe('');
+});
+test('recovery retries a refused password and supports the Spanish interface',async({page})=>{
+ const state=await recoveryFixture(page,{language:'es'});
+ state.reject=true;
+ await expect(page.locator('#savepassword')).toHaveText('Guardar contraseña');
+ await page.locator('#newpassword').fill('LocalTest28!');
+ await page.locator('#savepassword').click();
+ await expect(page.locator('#authmsg')).toContainText(/diferente/);
+ await expect(page.locator('#savepassword')).toBeEnabled();
+ state.reject=false;
+ await page.locator('#newpassword').fill('LocalTest29!');
+ await page.locator('#savepassword').click();
+ await expect(page.locator('#auth')).toBeHidden();
+ expect(state.updates).toBe(2);
+});
+test('recovery cancellation clears the form and signs out this session only',async({page})=>{
+ const state=await recoveryFixture(page,{language:'en'});
+ await expect(page.locator('#savepassword')).toHaveText('Save password');
+ await page.locator('#newpassword').fill('LocalTest28!');
+ await page.keyboard.press('Escape');
+ await expect(page.locator('#authform')).toBeVisible();
+ await expect(page.locator('#newpassword')).toHaveValue('');
+ expect(state.updates).toBe(0);
+ expect(state.logouts).toEqual(['local']);
+});
+test('recovery aborts if the signed-in account has changed',async({page})=>{
+ const state=await recoveryFixture(page);
+ await expect(page.locator('#newpassword')).toBeVisible();
+ await page.evaluate(()=>{
+  window.sb.auth.getSession=async()=>({data:{session:{user:{id:'other-account'}}}});
+ });
+ await page.locator('#newpassword').fill('LocalTest28!');
+ await page.locator('#savepassword').click();
+ await expect(page.locator('#newpassword')).toBeHidden();
+ expect(state.updates).toBe(0);
+ expect(state.logouts).toEqual([]);
+});
+test('recovery on the prior site returns to the official login without forwarding credentials',async({page})=>{
+ const requests=[];
+ await page.route('https://swapstay.com.br/**',async route=>{
+  requests.push(route.request().url());
+  return route.fulfill({contentType:'text/html',body:'<title>SwapStay QA</title>'});
+ });
+ const state=await recoveryFixture(page,{legacy:true});
+ await expect(page.locator('#newpassword')).toBeVisible();
+ await page.locator('#newpassword').fill('LocalTest28!');
+ await page.locator('#savepassword').click();
+ await expect(page).toHaveURL('https://swapstay.com.br/?login=1');
+ expect(requests).toEqual(['https://swapstay.com.br/?login=1']);
+ expect(state.updates).toBe(1);
+ expect(state.logouts).toEqual(['local']);
+});
+test('recovery can retry after losing the network and fits landscape phones',async({page})=>{
+ const state=await recoveryFixture(page);
+ await page.setViewportSize({width:568,height:320});
+ await expect(page.locator('#savepassword')).toBeInViewport({ratio:0.99});
+ expect(await page.locator('#auth').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+ state.interrupted=true;
+ await page.locator('#newpassword').fill('LocalTest28!');
+ await page.locator('#savepassword').click();
+ await expect(page.locator('#authmsg')).toContainText(/Não foi possível salvar|conexão/);
+ await expect(page.locator('#savepassword')).toBeEnabled();
+ expect(state.updates).toBe(1);
+ state.interrupted=false;
+ await page.locator('#savepassword').click();
+ await expect(page.locator('#auth')).toBeHidden();
+ expect(state.updates).toBe(2);
+});
+test('recovery lets the user return to login when sign-out is local but the server is unavailable',async({page})=>{
+ const state=await recoveryFixture(page);
+ state.failLogout=true;
+ await expect(page.locator('#newpassword')).toBeVisible();
+ await page.locator('#closeauth').click();
+ await expect(page.locator('#authform')).toBeVisible();
+ await expect(page.locator('#newpassword')).toBeHidden();
+ expect(state.updates).toBe(0);
+ expect(state.logouts).toEqual(['local']);
+});

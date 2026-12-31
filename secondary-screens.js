@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261231-global-v18');
+const staysModule=()=>import('./stays.js?v=20261231-global-v20');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -2961,16 +2961,21 @@ function recoverCpfAccount(){
   event.preventDefault();
   if(send.disabled||!form.reportValidity())return;
   send.disabled=true;email.readOnly=true;feedback.textContent='Solicitando recuperação…';
+  const owner=user?.id;
+  let timer;
   try{
-   const {error}=await sb.auth.resetPasswordForEmail(email.value.trim(),{redirectTo:'https://rent-share-preview2.pages.dev/'});
+   const {error}=await Promise.race([requestPasswordReset(email.value),
+    new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('timeout')),15000)})]);
+   if(!form.isConnected||owner!==user?.id)return;
    if(error)throw error;
    feedback.textContent='Se houver uma conta com esse e-mail, você receberá um link. Confira também a pasta de spam.';
    send.textContent='Solicitação recebida';
    email.value='';
   }catch(error){
-   feedback.textContent=error?.status===429?'Aguarde alguns minutos antes de solicitar outro link.':'Não foi possível enviar a solicitação. Tente novamente.';
+   if(!form.isConnected||owner!==user?.id)return;
+   feedback.textContent=error?.status===429?'Aguarde alguns minutos antes de solicitar outro link.':'Não foi possível confirmar o envio. Confira sua caixa de entrada antes de tentar novamente.';
    send.disabled=false;email.readOnly=false;
-  }
+  }finally{clearTimeout(timer)}
  };
 }
 
