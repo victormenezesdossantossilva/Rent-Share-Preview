@@ -40,3 +40,27 @@ if(process.env.QA_CATALOG){
   withoutPhoto:cards.filter(r=>!r.cover_url).length}));
 }
 console.log('Directory identity, credit matching and account-independent source records OK');
+const images=JSON.parse(src.match(/const catalogPhotography=(\[[\s\S]*?\n\]);/)[1]);
+const credits=fs.readFileSync('creditos.html','utf8');
+const distinct=new Set();
+for(const row of images){
+ const listing={...row,is_catalog:true,id:'only'};
+ const item=directory([listing])[0];
+ const expected=row.files.map(slug=>'https://example.invalid/assets/stays/'+slug+'.jpg');
+ assert.deepEqual([item.cover_url,...item.gallery_urls],expected);
+ for(const fields of [{city:'Outra cidade'},{country:'Outro país'},{is_catalog:false}]){
+  assert.equal(directory([{...listing,...fields}])[0].cover_url,'');
+ }
+ for(const slug of row.files){
+  distinct.add(slug);
+  const id='id="'+slug+'"';
+  assert.equal(credits.split(id).length,2);
+  const part=credits.split(id)[1].split('</article>')[0];
+  assert.ok(part.includes('/assets/stays/'+slug+'.jpg'));
+  assert.ok(part.includes('https://commons.wikimedia.org/wiki/File:'));
+  assert.ok(part.includes('https://creativecommons.org/'));
+  assert.ok(fs.readFileSync('assets/stays/'+slug+'.jpg').subarray(0,2).equals(Buffer.from([255,216])));
+ }
+}
+assert.equal(distinct.size+10,fs.readdirSync('assets/stays').filter(name=>name.endsWith('.jpg')).length);
+console.log('All additional photos matched by property, city and country. Unique credits:',distinct.size);

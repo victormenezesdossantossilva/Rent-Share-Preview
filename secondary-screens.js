@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261230-global-v7');
+const staysModule=()=>import('./stays.js?v=20261230-global-v8');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -804,7 +804,15 @@ async function resortDetails(){
  const photo=r.cover_url;
  const gallery=r.gallery_urls;
  const credits=[photo,...gallery].filter(url=>url.startsWith(location.origin+'/assets/stays/'));
- const attribution=credits.map((src,i)=>'<a class="ss-photo-credit" href="/creditos.html#'+esc(new URL(src).pathname.split('/').pop().slice(0,-4))+'" target="_blank" rel="noopener noreferrer">Créditos da foto'+(credits.length>1?' '+(i+1):'')+' ↗</a>').join('');
+ const archiveYears={"araxa":2009,"wish-bahia":2017,"wish-bahia-2":2017,"tahiti-village":2010,"grandview":2009,"grand-chateau":2010,"grand-chateau-2":2015,"mountainside":2013,"mountainside-2":2013,"flamingo":2015,"lagunamar":2016,"grand-desert":2022,"beachplace":2016,"grande-vista":2015,"grande-vista-2":2016,"ko-olina":2016,"ko-olina-2":2022,"acqua-beach-park":2013,"oceani-beach-park":2014,"suites-beach-park":2013,"rio-othon":2017,"rio-othon-2":2017,"rio-othon-3":2017,"itaipava":2012,"santinho":2013,"marbella":2011,"marbella-2":2011,"ville-france":2010,"massanutten":2010};
+ const attribution=credits.map((src,i)=>{
+  const slug=new URL(src).pathname.split('/').pop().slice(0,-4);
+  const year=Object.hasOwn(archiveYears,slug)?archiveYears[slug]:null;
+  const label=({en:'Photo credits',es:'Créditos de la foto'})[appLanguage]||'Créditos da foto';
+  const archive=({en:'Archive',es:'Archivo'})[appLanguage]||'Arquivo';
+  return '<a class="ss-photo-credit" href="/creditos.html#'+esc(slug)+'" target="_blank" rel="noopener noreferrer">'+
+   (year?archive+' '+year+' · ':'')+label+(credits.length>1?' '+(i+1):'')+' ↗</a>';
+ }).join('');
  const amenities=Array.isArray(r.amenities)?r.amenities:[];
  const differentiators=Array.isArray(r.differentiators)?r.differentiators:[];
  const galleryIsProject=/obras|construção|desenvolvimento|maquetes|renderizaç/i.test(r.operational_status||'');const galleryIsKawana=/Kawana Residence/i.test(r.name);const galleryIsPipa=/Pipa Island/i.test(r.name);const galleryTitle=galleryIsKawana?'Kawana Park — estrutura de lazer associada':galleryIsProject?'Imagens do projeto — renderizações':galleryIsPipa?'Imagens institucionais e de divulgação':'Fotos do empreendimento';const galleryNote=galleryIsKawana?'Fotos oficiais do parque aquático Kawana Park. O residencial Kawana Residence é um empreendimento separado e está em construção.':galleryIsProject?'Imagens ilustrativas de projeto/maquete; não representam necessariamente instalações concluídas ou em operação.':galleryIsPipa?'Imagens institucionais; confirme com a GAV quais ambientes já estão liberados para hospedagem.':'Imagens de páginas oficiais e fontes editoriais identificadas.';const galleryHtml=gallery.length?'<section class="resort-info-section"><h2>'+galleryTitle+'</h2><div class="resort-gallery">'+gallery.map((url,i)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+esc(url)+'" alt="Imagem '+(i+1)+' de '+esc(r.name)+'"></a>').join('')+'</div><small class="muted">'+galleryNote+'</small></section>':'';

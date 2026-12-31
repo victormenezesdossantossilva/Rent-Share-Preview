@@ -1479,10 +1479,11 @@ test('new property photos stay on matching catalog rows and every local credit o
  await expect(grid.locator('[data-resort="elsewhere"] .ss-landscape')).toBeVisible();
  await card.click();
  await expect(page.locator('.ss-photo-credit')).toHaveCount(2);
+ await expect(page.locator('.ss-photo-credit').first()).toContainText('Arquivo 2015');
  await expect(page.locator('.resort-gallery img')).toHaveCount(1);
  await page.goto(new URL('/creditos.html',baseURL).href);
  const articles=page.locator('article');
- expect(await articles.count()).toBeGreaterThanOrEqual(27);
+ expect(await articles.count()).toBeGreaterThanOrEqual(39);
  const missing=await articles.evaluateAll(async list=>{
   const result=await Promise.all(list.map(async a=>{
    const img=a.querySelector('img');img.loading='eager';
