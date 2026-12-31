@@ -1631,3 +1631,220 @@ test('rental cannot silently switch to an unquoted operation or claim an uncerta
  await expect(page.locator('#toast')).toContainText('Não foi possível confirmar o resultado');
  expect(ops).toEqual(['rent_listing_quoted','rent_listing_quoted']);
 });
+
+async function pushFixture(page){
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest-a'};window.profile={id:'guest-a',username:'teste',full_name:'Viajante'};
+  window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
+  const state=window.pushFixture={permission:'granted',attached:true,saved:true,enabled:true,expired:false,
+   prompts:0,shows:[],written:[],api:[],unread:true,failRead:false};
+  const endpoint='https://example.invalid/device-A';
+  const sub={endpoint,get expirationTime(){return state.expired?1:null},
+   toJSON:()=>({endpoint,keys:{auth:'fixture',p256dh:'fixture'}}),
+   unsubscribe:async()=>{state.attached=false;return true}};
+  const reg={active:true,pushManager:{getSubscription:async()=>state.attached?sub:null,
+   subscribe:async()=>{state.attached=true;state.expired=false;return sub}},
+   showNotification:async(title,options)=>{
+    if(state.rejectDisplay)throw new Error('blocked');
+    state.shows.push([title,options]);
+   }};
+  Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{getRegistration:async()=>reg,register:async()=>reg,ready:Promise.resolve(reg)}});
+  Object.defineProperty(window,'PushManager',{configurable:true,value:class{}});
+  Object.defineProperty(window,'Notification',{configurable:true,value:{
+   get permission(){return state.permission},requestPermission:async()=>{state.prompts++;return state.permission='granted'}
+  }});
+  const original=window.fetch;
+  window.fetch=async(url,options)=>{
+   if(String(url).includes('/functions/v1/push-')){
+    state.api.push(String(url).split('/').pop());
+    if(String(url).includes('public-key'))return Response.json({publicKey:'AQID'});
+    if(String(url).includes('push-register')){
+     if(JSON.parse(options.body).permission_state!=='granted')return Response.json({registered:false});
+     if(state.rejectRegistration)return Response.json({registered:false},{status:503});
+     state.saved=true;state.enabled=true;return Response.json({registered:true,push_enabled:true});
+    }
+    throw new Error('unexpected push request');
+   }
+   return original(url,options);
+  };
+  window.sb.from=table=>{
+   const filters={},result=()=>{
+    if(table==='push_subscriptions'&&state.failRead)return {error:{message:'offline'}};
+    if(table==='push_subscriptions')return {data:state.saved&&filters.user_id==='guest-a'&&filters.endpoint===endpoint?{id:'fixture'}:null};
+    if(table==='notification_preferences')return {data:{push_enabled:state.enabled,push_consent_at:'2026-12-01T00:00:00Z'}};
+    if(table==='notifications'&&state.unread)return {data:[{id:'n',user_id:'guest-a',message:'Alerta de teste',type:'booking',created_at:new Date().toISOString()}]};
+    if(['luma_contact_preferences','profiles'].includes(table))return {data:null};
+    return {data:[],count:0};
+   };
+   const q=new Proxy({},{get:(_,key)=>{
+    if(key==='then')return done=>done(result());
+    if(key==='eq')return (name,value)=>{filters[name]=value;return q};
+    if(['upsert','delete','update'].includes(key))return row=>{
+     state.written.push([table,key,row,filters]);
+     if(table==='notifications')state.unread=false;
+     if(table==='push_subscriptions')state.saved=false;
+     return q;
+    };
+    return ()=>q;
+   }});
+   return q;
+  };
+  window.sb.rpc=async()=>({data:[]});
+  await window.go('notifications');
+ });
+}
+
+test('device push shows a local test only by choice and scopes disabling to this endpoint',async({page})=>{
+ await pushFixture(page);
+ const panel=page.locator('.device-push');
+ await expect(panel).toHaveAttribute('data-state','active');
+ for(const width of [320,390,780,1366]){
+  await page.setViewportSize({width,height:820});
+  expect(await panel.evaluate(x=>x.scrollWidth<=x.clientWidth+1&&x.getBoundingClientRect().right<=innerWidth)).toBe(true);
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.screenshot({path:'artifacts/push-panel.png'});
+ expect(await page.evaluate(()=>window.pushFixture.shows.length)).toBe(0);
+ await panel.locator('[data-local-display]').click();
+ await expect(panel).toContainText('servidor não foi testado');
+ const state=await page.evaluate(()=>window.pushFixture);
+ expect(state.shows).toHaveLength(1);expect(state.shows[0][1].data).toEqual({url:'/?openNotifications=1'});
+ expect(state.api).toEqual([]);expect(state.written).toEqual([]);
+ await page.evaluate(()=>window.pushFixture.rejectDisplay=true);
+ await panel.locator('[data-local-display]').click();
+ await expect(panel).toContainText('Não foi possível confirmar');
+ await panel.locator('[data-disablepush]').click();
+ await expect(panel).toHaveAttribute('data-state','missing');
+ expect(await page.evaluate(()=>window.pushFixture.written)).toEqual([['push_subscriptions','delete',undefined,{user_id:'guest-a',endpoint:'https://example.invalid/device-A'}]]);
+ await page.locator('[data-readall]').click();
+ await expect(page.locator('[data-readall]')).toHaveCount(0);
+ await expect(page.locator('.notifications-toolbar')).toContainText('em dia');
+});
+
+test('device push separates blocked, expired, paused, missing and unavailable states',async({page})=>{
+ await pushFixture(page);
+ const panel=page.locator('.device-push');
+ for(const [change,expected] of [[{permission:'denied'},'denied'],[{permission:'default'},'permission'],
+  [{permission:'granted',expired:true},'expired'],[{expired:false,failRead:true},'unknown'],
+  [{failRead:false,enabled:false},'paused'],[{saved:false,enabled:true},'missing']]){
+  await page.evaluate(async patch=>{Object.assign(window.pushFixture,patch);await window.go('notifications')},change);
+  await expect(panel).toHaveAttribute('data-state',expected);
+  await expect(panel.locator('[data-local-display]')).toHaveCount(0);
+ }
+ expect(await page.evaluate(()=>[window.pushFixture.prompts,window.pushFixture.api])).toEqual([0,[]]);
+ await panel.locator('[data-enablepush]').evaluate(b=>{b.click();b.click()});
+ await expect(panel).toHaveAttribute('data-state','active');
+ expect(await page.evaluate(()=>window.pushFixture.api)).toEqual(['push-dispatch?action=public-key','push-register']);
+});
+
+test('device push preferences do not request permission or enroll a second device when saving other settings',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(async()=>{Object.assign(window.pushFixture,{permission:'default',attached:false,saved:false});await window.go('notifications')});
+ await page.locator('[data-open-push-settings]').click();
+ const form=page.locator('#notificationPreferencesForm');
+ await expect(form).toBeVisible();await expect(form.locator('[name=push_enabled]')).toBeChecked();
+ await form.evaluate(f=>f.requestSubmit());
+ await expect.poll(()=>page.evaluate(()=>window.pushFixture.written.length)).toBe(1);
+ const state=await page.evaluate(()=>window.pushFixture);
+ expect(state.prompts).toBe(0);expect(state.api).toEqual([]);
+ expect(state.written[0][2].push_consent_at).toBe('2026-12-01T00:00:00Z');
+});
+
+test('device push points iPhone users to installation before any permission prompt',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(async()=>{
+  Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)'});
+  await window.go('notifications');
+ });
+ const panel=page.locator('.device-push');
+ await expect(panel).toHaveAttribute('data-state','install');
+ await panel.locator('[data-install-app]').click();
+ await expect(page.locator('#modalroot')).toContainText('Adicionar à Tela de Início');
+ expect(await page.evaluate(()=>window.pushFixture.prompts)).toBe(0);
+});
+
+test('device push stays unregistered after a rejected registration and can retry',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(async()=>{
+  Object.assign(window.pushFixture,{saved:false,attached:false,rejectRegistration:true});
+  await window.go('notifications');
+ });
+ const panel=page.locator('.device-push');
+ await panel.locator('[data-enablepush]').click();
+ await expect(page.locator('#toast')).toContainText('503');
+ await expect(panel).toHaveAttribute('data-state','missing');
+ await expect(panel.locator('[data-local-display]')).toHaveCount(0);
+ await page.evaluate(()=>window.pushFixture.rejectRegistration=false);
+ await panel.locator('[data-enablepush]').click();
+ await expect(panel).toHaveAttribute('data-state','active');
+});
+
+test('device push checks this browser from home and ignores the previous account on a delayed load',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(()=>window.go('home'));
+ const invitation=page.locator('.home-clubs-welcome [data-page="notifications"]');
+ await expect(page.locator('#homeSearchInput')).toBeVisible();
+ await expect(invitation).toHaveCount(0);
+ await page.evaluate(async()=>{window.pushFixture.attached=false;await window.go('home')});
+ await expect(invitation).toBeVisible();
+ await invitation.click();
+ await expect(page.locator('.device-push')).toHaveAttribute('data-state','missing');
+ await page.evaluate(async()=>{
+  const original=window.sb.from;
+  window.sb.from=table=>{
+   if(table!=='notifications')return original(table);
+   const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>new Promise(resolve=>window.finishOldRead=resolve)};
+   return q;
+  };
+  window.delayedRead=window.renderNotifications();
+ });
+ await page.waitForFunction(()=>window.finishOldRead);
+ await page.evaluate(async()=>{
+  window.user={id:'guest-b'};
+  document.querySelector('#main').textContent='Nova conta';
+  window.finishOldRead({data:[{message:'antiga',created_at:new Date().toISOString()}]});
+  await window.delayedRead;
+ });
+ await expect(page.locator('#main')).toHaveText('Nova conta');
+});
+
+test('device push respects denial and updates when the permission is changed outside the app',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(async()=>{
+  const state=window.pushFixture;
+  Object.assign(state,{permission:'default',attached:false,saved:false});
+  window.Notification.requestPermission=async()=>{state.prompts++;return state.permission='denied'};
+  await window.go('notifications');
+ });
+ const panel=page.locator('.device-push');
+ await panel.locator('[data-enablepush]').click();
+ await expect(panel).toHaveAttribute('data-state','denied');
+ await expect(panel.locator('[data-enablepush]')).toHaveCount(0);
+ await page.evaluate(()=>{window.pushFixture.permission='granted';document.dispatchEvent(new Event('visibilitychange'))});
+ await expect(panel).toHaveAttribute('data-state','missing');
+ expect(await page.evaluate(()=>window.pushFixture.prompts)).toBe(1);
+ expect(await page.evaluate(()=>window.pushFixture.api)).toEqual(['push-register']);
+ await panel.locator('[data-enablepush]').click();
+ await expect(panel).toHaveAttribute('data-state','active');
+ await page.evaluate(()=>{window.pushFixture.permission='denied';document.dispatchEvent(new Event('visibilitychange'))});
+ await expect(panel).toHaveAttribute('data-state','denied');
+ await expect(panel.locator('[data-local-display]')).toHaveCount(0);
+ expect(await page.evaluate(()=>window.pushFixture.prompts)).toBe(1);
+});
+
+test('bell shows recent activity first and opens the device panel only through the full list',async({page})=>{
+ await pushFixture(page);
+ await page.evaluate(()=>window.go('home'));
+ const bell=page.locator('header [data-page="notifications"]:visible').first();
+ await bell.click();
+ const recent=page.locator('#swapstayNoticePopover');
+ await expect(recent).toBeVisible();
+ await expect(page.locator('.device-push')).toHaveCount(0);
+ await recent.locator('.swapstay-notice-all').click();
+ await expect(page.locator('.device-push')).toHaveAttribute('data-state','active');
+ await expect(recent).toHaveCount(0);
+ expect(await page.evaluate(()=>[window.pushFixture.prompts,window.pushFixture.api,window.pushFixture.shows])).toEqual([0,[],[]]);
+});

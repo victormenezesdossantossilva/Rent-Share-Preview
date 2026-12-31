@@ -88,14 +88,28 @@ assert.equal((await post({receipt:'',event:'opened'})).status,400);
 await post({receipt:body.receipts.delivered,event:'opened'});
 assert.equal((await events()).length,0);
 const hooks={},shown=[],navigated=[];
-let offline=false;
+let offline=false,acks=0;
 const self={location:{origin:'https://example.invalid'},addEventListener:(n,f)=>hooks[n]=f,
  registration:{showNotification:async(_,o)=>shown.push(o)},clients:{matchAll:async()=>[],openWindow:async u=>navigated.push(u)}};
 vm.runInNewContext(readFileSync('sw.js','utf8'),{self,URL,AbortSignal,fetch:async(_,o)=>{
- assert.equal(o.credentials,'omit'); if(offline)throw Error();return post(JSON.parse(o.body))
+ assert.equal(o.credentials,'omit');acks++; if(offline)throw Error();return post(JSON.parse(o.body))
 }});
 async function fire(name,e){const tasks=[];hooks[name]({...e,waitUntil:p=>tasks.push(p)});await Promise.all(tasks)}
 const push=()=>fire('push',{data:{json:()=>body}});
+// A failed or pending display cannot be counted as a delivery.
+const show=self.registration.showNotification;
+let release;
+self.registration.showNotification=()=>new Promise(resolve=>{release=resolve});
+const pending=push();
+await Promise.resolve();
+assert.equal(acks,0);
+assert.deepEqual(await events(),[]);
+offline=true;release();await pending;offline=false;assert.equal(acks,1);
+self.registration.showNotification=async()=>{throw Error('display rejected')};
+await assert.rejects(push(),/display rejected/);
+assert.equal(acks,1);
+assert.deepEqual(await events(),[]);
+self.registration.showNotification=show;
 offline=true;await push();assert.equal(shown.length,1);assert.equal((await events()).length,0);
 offline=false;await push();await push();
 assert.deepEqual(await events(),['delivered']);

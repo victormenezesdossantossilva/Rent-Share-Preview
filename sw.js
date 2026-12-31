@@ -1,7 +1,7 @@
 /* SwapStay service worker: offline app shell + push.
    Never cache authenticated Supabase/API responses or private user data. */
-const SHELL_CACHE = 'swapstay-shell-v81';
-const SHELL_ASSETS = ['/', '/index.html', '/app.js?v=20261230-global-v8', '/assets/vendor/supabase-2.121.0.js', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon.svg', '/brand-wordmark.svg', '/apple-touch-icon.svg', '/apple-touch-icon.png'];
+const SHELL_CACHE = 'swapstay-shell-v82';
+const SHELL_ASSETS = ['/', '/index.html', '/app.js?v=20261230-global-v9', '/assets/vendor/supabase-2.121.0.js', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon.svg', '/brand-wordmark.svg', '/apple-touch-icon.svg', '/apple-touch-icon.png'];
 
 function canStore(response) {
   return response.ok && !response.redirected &&
@@ -95,7 +95,7 @@ async function confirmPush(event,receipt){
 
 self.addEventListener('push', event => {
   let payload = {};
-  try { payload = event.data ? event.data.json() : {}; } catch (_) {}
+  try { payload = event.data?.json() || {}; } catch (_) {}
   const title = payload.title || 'SwapStay';
   const options = {
     body: payload.body || 'Você tem uma nova atualização.',
@@ -105,8 +105,12 @@ self.addEventListener('push', event => {
     tag: payload.notificationId ? 'swapstay-' + payload.notificationId : 'swapstay-update',
     renotify: false
   };
-  event.waitUntil(self.registration.showNotification(title, options));
-  if(payload.receipts?.delivered)event.waitUntil(confirmPush('delivered',payload.receipts.delivered));
+  // Provider acceptance alone is not a device delivery. Do not acknowledge
+  // a failed display or block the notification on the tracking request.
+  event.waitUntil((async()=>{
+    await self.registration.showNotification(title, options);
+    if(payload.receipts?.delivered)await confirmPush('delivered',payload.receipts.delivered);
+  })());
 });
 
 self.addEventListener('notificationclick', event => {

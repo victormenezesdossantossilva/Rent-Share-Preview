@@ -279,7 +279,7 @@ async function callApi(op,body){
 function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261230-global-v8').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261230-global-v9').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 async function savePassword(){const module=await ensureAuthScreens();return module.savePassword()}
 async function forgot(){const module=await ensureAuthScreens();return module.forgot()}
@@ -815,16 +815,38 @@ function pickBrazilRegionalResorts(rows){
  }
  const used=new Set();return chosen.map((item,index)=>{if(!item||used.has(item.id))return null;used.add(item.id);return {...item,featured_region:regions[index].name}}).filter(Boolean);
 }
+// One account may have several devices. An enrollment elsewhere cannot
+// substitute for a subscription in this browser.
+async function shouldOfferDevicePush(owner){
+ let timeout;
+ const check=async()=>{
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  if(!window.isSecureContext||!navigator.serviceWorker)return false;
+  if(ios&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)return true;
+  if(!window.PushManager||!window.Notification||Notification.permission==='denied')return false;
+  if(Notification.permission==='default')return true;
+  const reg=await navigator.serviceWorker.getRegistration('/');
+  const sub=await reg?.pushManager?.getSubscription();
+  if(!reg?.active||!sub?.endpoint||(sub.expirationTime!=null&&sub.expirationTime<=Date.now()))return true;
+  if(user?.id!==owner)return false;
+  const result=await sb.from('push_subscriptions').select('id').eq('user_id',owner).eq('endpoint',sub.endpoint).maybeSingle();
+  return !result.error&&!result.data?.id;
+ };
+ try{return await Promise.race([check(),new Promise(resolve=>{timeout=setTimeout(()=>resolve(false),1500)})])}
+ finally{clearTimeout(timeout)}
+}
 async function home(){
  if(user){try{await refreshMarket()}catch(error){console.warn('Marketplace indisponível ao montar a página inicial; mantendo dados já carregados:',error)}}
 
  let needsPushOptIn=false,showClubsWelcome=!user,personalizedResorts=[],personalizedClubs=[];
  if(user){
+  const homeOwner=user.id;
   const [pushResult,joinedResult]=await Promise.allSettled([
-   sb.from('push_subscriptions').select('id',{count:'exact',head:true}).eq('user_id',user.id),
+   shouldOfferDevicePush(homeOwner),
    sb.from('swapstay_club_members').select('club_id').eq('user_id',user.id).limit(1)
   ]);
-  if(pushResult.status==='fulfilled'&&!pushResult.value.error)needsPushOptIn=!(pushResult.value.count||0);else console.warn('Status de push indisponível:',pushResult.status==='rejected'?pushResult.reason:pushResult.value.error);
+  if(user?.id!==homeOwner||page!=='home')return;
+  needsPushOptIn=pushResult.status==='fulfilled'&&pushResult.value===true;
   if(joinedResult.status==='fulfilled'&&!joinedResult.value.error)showClubsWelcome=!(joinedResult.value.data||[]).length;else{showClubsWelcome=true;console.warn('Visibilidade de boas-vindas dos Clubs em modo seguro:',joinedResult.status==='rejected'?joinedResult.reason:joinedResult.value.error)}
   try{
    const consent=await sb.from('luma_personalization_consents').select('consented,revoked_at').eq('user_id',user.id).maybeSingle();
@@ -1270,13 +1292,13 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261230-global-v8';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261230-global-v9';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261230-global-v8&retry='+secondaryRetries):import('/secondary-screens.js?v=20261230-global-v8')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261230-global-v9&retry='+secondaryRetries):import('/secondary-screens.js?v=20261230-global-v9')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
@@ -1348,24 +1370,15 @@ async function signOut(){
 }
 window.addEventListener('pageshow',e=>{if(e.persisted&&user){$('app').classList.add('hidden');location.reload()}});
 async function openPushSettingsPanel(){
- if(!user){toast('Entre na sua conta para ativar as notificações.');return}
- if(!('Notification' in window)){toast('Este navegador não oferece suporte a notificações push.');return}
- let permission=Notification.permission;
- if(permission==='denied'){
-  toast('As notificações estão bloqueadas no navegador. Altere a permissão deste site nas configurações do Chrome e tente novamente.');
-  return
- }
- if(permission==='default'){
-  permission=await requestNotificationPermissionSafely();
- }
- if(permission==='granted'){
-  try{await enablePushNotifications();toast('Notificações ativadas neste dispositivo.')}
-  catch(error){toast(error.message||'Não foi possível ativar as notificações neste dispositivo.')}
-  return
- }
- if(permission==='denied'){
-  toast('O navegador bloqueou as notificações. Libere a permissão deste site nas configurações do Chrome.');
- }
+ const owner=user?.id;
+ if(!owner){openAuth();return}
+ await go('settings');
+ if(owner!==user?.id||page!=='settings')return;
+ const prefs=$('notificationPreferencesForm');
+ if(!prefs)return;
+ prefs.tabIndex=-1;
+ prefs.focus({preventScroll:true});
+ prefs.scrollIntoView({block:'center',behavior:'instant'});
 }
 
 document.addEventListener('click',e=>{
@@ -1394,7 +1407,7 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSwapstayNoticePopover()});
 
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const busy=!!(b.dataset.notificationOpenchat||b.dataset.notificationExchanges||b.dataset.notificationRentals||b.dataset.follow||b.dataset.msgrequestaccept||b.dataset.msgrequestdecline||b.dataset.chatmain||b.dataset.chatrequesttab||b.dataset.postdelete||b.dataset.postmenu||b.dataset.profilepostmenu||b.dataset.profiledelete||b.dataset.profilestorydelete||b.dataset.storymenu||b.dataset.storyedit||b.dataset.storydeleteconfirm||b.dataset.storydelete||b.id==='savepassword'||b.id==='verifyotp'||b.id==='signout'||b.dataset.listing||b.dataset.resort||b.dataset.saveListing||b.dataset.interestRent||b.dataset.interestExchange||b.dataset.rent||b.dataset.confirmexchange||b.dataset.weekstatus||b.dataset.contact||b.dataset.createstory||b.dataset.story||b.dataset.publishquick||b.dataset.like||b.dataset.postsave||b.dataset.postreport||b.dataset.follow||b.dataset.messageuser||b.dataset.respond||b.dataset.rentalrespond||b.dataset.cancelexchange||b.dataset.openchat||b.dataset.readnotice||b.dataset.readall||b.hasAttribute('data-enablepush')||b.hasAttribute('data-disablepush')||b.dataset.verification||b.dataset.reload||b.dataset.findmatches);const oldButtonText=b.textContent;if(busy){b.disabled=true;b.setAttribute('aria-busy','true')}try{
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const busy=!!(b.dataset.notificationOpenchat||b.dataset.notificationExchanges||b.dataset.notificationRentals||b.dataset.follow||b.dataset.msgrequestaccept||b.dataset.msgrequestdecline||b.dataset.chatmain||b.dataset.chatrequesttab||b.dataset.postdelete||b.dataset.postmenu||b.dataset.profilepostmenu||b.dataset.profiledelete||b.dataset.profilestorydelete||b.dataset.storymenu||b.dataset.storyedit||b.dataset.storydeleteconfirm||b.dataset.storydelete||b.id==='savepassword'||b.id==='verifyotp'||b.id==='signout'||b.dataset.listing||b.dataset.resort||b.dataset.saveListing||b.dataset.interestRent||b.dataset.interestExchange||b.dataset.rent||b.dataset.confirmexchange||b.dataset.weekstatus||b.dataset.contact||b.dataset.createstory||b.dataset.story||b.dataset.publishquick||b.dataset.like||b.dataset.postsave||b.dataset.postreport||b.dataset.follow||b.dataset.messageuser||b.dataset.respond||b.dataset.rentalrespond||b.dataset.cancelexchange||b.dataset.openchat||b.dataset.readnotice||b.hasAttribute('data-readall')||b.hasAttribute('data-enablepush')||b.hasAttribute('data-disablepush')||b.dataset.verification||b.dataset.reload||b.dataset.findmatches);const oldButtonText=b.textContent;if(busy){b.disabled=true;b.setAttribute('aria-busy','true')}try{
 if(b.hasAttribute('data-mobile-more-page')){const targetPage=b.dataset.page;closeModal();if(targetPage)await go(targetPage);return}if(b.hasAttribute('data-mobile-more')){openMobileNavigationMenu();return}if(b.id==='accountbtn'){openAuth();return}if(b.id==='closeauth'){closeAuth();return}if(b.hasAttribute('data-authopen')){openAuth('Entre ou crie sua conta para participar da comunidade.');return}if(b.hasAttribute('data-newpost')){if(!user){openAuth('Entre ou crie uma conta para publicar.');return}if(page==='community'&&$('quickpost')){$('quickpost').scrollIntoView({block:'center',behavior:'smooth'});$('quickpost').focus();return}await openPostComposerModal();return}if(b.dataset.page){await go(b.dataset.page);return}
 if(b.dataset.authmode){setAuthMode(b.dataset.authmode);return}
 if(b.dataset.oauth){await oauth(b.dataset.oauth);return}
@@ -1443,7 +1456,7 @@ if(b.dataset.cancelrental){await cancelRental(b.dataset.cancelrental);return}
 if(b.dataset.cancelexchange){await cancelExchange(b.dataset.cancelexchange);return}
 if(b.dataset.openchat){activeChat=b.dataset.openchat;await go('chatroom');return}if(b.dataset.chatmain){chatTab=b.dataset.chatmain;await chats();return}if(b.dataset.chatrequesttab){requestTab=b.dataset.chatrequesttab;chatTab='requests';await chats();return}if(b.dataset.msgrequestaccept){await respondExchange(b.dataset.msgrequestaccept,'accepted',b.dataset.requester);return}if(b.dataset.msgrequestdecline){await respondExchange(b.dataset.msgrequestdecline,'rejected',b.dataset.requester);return}
 if(b.dataset.notificationOpenchat){activeChat=b.dataset.notificationOpenchat;await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).eq('conversation_id',activeChat).eq('type','message').is('read_at',null);await refreshUnreadMessageCount();await go('chatroom');return}if(b.dataset.notificationExchanges){await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).eq('type','exchange_request').is('read_at',null);const c=await sb.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('read_at',null);if(!c.error)unreadNotificationCount=c.count||0;chatTab='requests';requestTab='received';drawNav();await go('chat');return}if(b.dataset.notificationRentals){await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).eq('type','rental_request').is('read_at',null);const c=await sb.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('read_at',null);if(!c.error)unreadNotificationCount=c.count||0;drawNav();await go('trips');return}if(b.dataset.readnotice){await markRead(b.dataset.readnotice);return}
-if(b.hasAttribute("data-install-app")){openInstallGuide();return}if(b.hasAttribute("data-run-install")){await runInstallPrompt();return}if(b.hasAttribute('data-enablepush')){await enablePushNotifications();return}if(b.hasAttribute('data-disablepush')){await disablePushNotifications();return}if(b.dataset.readall){const r=await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).is('read_at',null);if(r.error)throw r.error;unreadNotificationCount=0;drawNav();await renderNotifications();return}
+if(b.hasAttribute("data-install-app")){openInstallGuide();return}if(b.hasAttribute("data-run-install")){await runInstallPrompt();return}if(b.hasAttribute('data-enablepush')){await enablePushNotifications();return}if(b.hasAttribute('data-disablepush')){await disablePushNotifications();return}if(b.hasAttribute('data-readall')){const owner=user?.id;if(!owner)return;const r=await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',owner).is('read_at',null);if(owner!==user?.id)return;if(r.error)throw r.error;unreadNotificationCount=0;drawNav();if(page==='notifications')await renderNotifications();return}
 if(b.dataset.profilepost){await openPostDetail(b.dataset.profilepost);return}
 if(b.hasAttribute('data-editprofile')){editProfile();return}
 if(b.dataset.verification){await verification();return}

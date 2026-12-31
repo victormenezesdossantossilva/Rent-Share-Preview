@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261230-global-v8');
+const staysModule=()=>import('./stays.js?v=20261230-global-v9');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -2275,7 +2275,8 @@ async function registerPushDevice(payload,owner=user?.id,retry={used:false}){
    retry.used=true;continue;
   }
   const data=await response.json().catch(()=>null);
-  if(!response.ok||!data||(!data.registered&&payload.permission_state==='granted')){
+  if(user?.id!==owner)throw login();
+  if(!response.ok||!data||(payload.permission_state==='granted'&&(data.registered!==true||data.push_enabled===false))){
    const error=new Error('Falha no registro do dispositivo (HTTP '+response.status+'). Tente novamente.');
    error.replaceSubscription=[400,410].includes(response.status)&&['invalid_subscription','invalid_endpoint','endpoint_gone'].includes(data?.error);
    throw error;
@@ -2309,23 +2310,28 @@ async function syncPushSubscription(manager,key,owner,deviceId){
 
 let pushRegistrationTask=null;
 function enablePushNotifications(){
- if(!pushRegistrationTask)pushRegistrationTask=activatePush().finally(()=>{pushRegistrationTask=null});
- return pushRegistrationTask;
+ const owner=user?.id;
+ if(pushRegistrationTask&&pushRegistrationTask.owner!==owner)return Promise.reject(new Error('A conta mudou. Tente novamente.'));
+ if(!pushRegistrationTask)pushRegistrationTask={owner,promise:activatePush().finally(()=>{pushRegistrationTask=null})};
+ return pushRegistrationTask.promise;
 }
 async function activatePush(){
  const owner=user?.id;
  if(!user){toast('Entre na sua conta para ativar as notificações.');return}
+ if(pushEnvironment()==='install')throw new Error(pushText(...pushMessages.install));
  if(!window.isSecureContext)throw new Error('O Push exige HTTPS. Abra o SwapStay pelo endereço oficial.');
  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))throw new Error('Este navegador não oferece suporte a notificações push. Use Chrome ou Edge atualizado; no iPhone, abra o SwapStay pela tela inicial.');
  const deviceId=pushDeviceId();
- let permission=await requestNotificationPermissionSafely();
+ const permission=await requestNotificationPermissionSafely();
+ if(user?.id!==owner)throw new Error('A conta mudou. Entre novamente.');
  if(permission!=='granted'){
+  if(page==='notifications')void refreshPushPanel(document.querySelector('.device-push'),owner);
   await registerPushDevice({provider:'webpush',platform:'web',device_id:deviceId,permission_state:permission==='denied'?'denied':'default',user_agent:navigator.userAgent},owner).catch(()=>console.warn('push permission state could not be saved'));
-  if(permission==='denied')throw new Error('O navegador bloqueou as notificações. Abra as informações do site pelo ícone ao lado do endereço, entre em Permissões e altere Notificações para Permitir. Depois volte e tente novamente.');
-  throw new Error('A solicitação de permissão não foi concluída. O painel continua disponível; verifique a permissão do site e tente novamente.');
+  if(permission==='denied')throw new Error(pushText(...pushMessages.denied));
+  throw new Error(pushText('Permissão não confirmada. Tente novamente quando quiser.','Permission not confirmed. Try again when ready.','Permiso sin confirmar. Vuelve a intentarlo cuando quieras.'));
  }
  toast('Preparando este dispositivo para receber alertas…');
- const registration=await withPushTimeout(navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}),10000,'O registro do serviço de notificações demorou demais. Atualize a página e tente novamente.');
+ await withPushTimeout(navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}),10000,'O registro do serviço de notificações demorou demais. Atualize a página e tente novamente.');
  const reg=await withPushTimeout(navigator.serviceWorker.ready,12000,'O serviço de notificações demorou demais para iniciar. Atualize a página e tente novamente.');
  if(!reg?.active)throw new Error('O serviço de notificações não ficou ativo. Recarregue a página e tente novamente.');
  const keyResponse=await fetch(SUPA_URL+'/functions/v1/push-dispatch?action=public-key',{method:'GET',headers:{apikey:SUPA_KEY},cache:'no-store',signal:AbortSignal.timeout(10000)});
@@ -2333,15 +2339,25 @@ async function activatePush(){
  const keyData=await keyResponse.json();if(!keyData.publicKey)throw new Error('O servidor não disponibilizou a chave pública de notificações.');
  await syncPushSubscription(reg.pushManager,pushKeyBytes(keyData.publicKey),owner,deviceId);
  if(user?.id!==owner)throw new Error('A conta mudou. Entre novamente.');
- toast('Notificações push ativadas neste dispositivo!');if(page==='notifications')await renderNotifications();
+ toast(pushText('Aparelho registrado para notificações.','Device registered for notifications.','Dispositivo registrado para notificaciones.'));
+ if(page==='notifications')await refreshPushPanel(document.querySelector('.device-push'),owner);
 }
 
 async function disablePushNotifications(){
- if(!user)return;
+ const owner=user?.id;
+ if(!owner)return;
  const reg=await navigator.serviceWorker.getRegistration('/');
- const sub=reg?await reg.pushManager.getSubscription():null;
- if(sub){const removed=await sb.from('push_subscriptions').delete().eq('user_id',user.id).eq('endpoint',sub.endpoint);if(removed.error)throw removed.error;await sub.unsubscribe()}
- await renderNotifications();toast('Notificações push desativadas neste dispositivo.');
+ const sub=await reg?.pushManager?.getSubscription();
+ if(owner!==user?.id)return;
+ if(sub){
+  const removed=await sb.from('push_subscriptions').delete().eq('user_id',owner).eq('endpoint',sub.endpoint);
+  if(removed.error)throw removed.error;
+  if(owner!==user?.id)return;
+  await sub.unsubscribe().catch(()=>false);
+ }
+ if(owner!==user?.id)return;
+ if(page==='notifications')await refreshPushPanel(document.querySelector('.device-push'),owner);
+ toast(pushText('Alertas desativados neste aparelho.','Alerts disabled on this device.','Alertas desactivadas en este dispositivo.'));
 }
 
 async function refreshUnreadMessageCount(){if(!user){unreadMessageCount=0;drawNav();return}const r=await sb.from('messages').select('id',{count:'exact',head:true}).neq('sender_id',user.id).is('read_at',null);if(r.error)throw r.error;unreadMessageCount=r.count||0;drawNav()}
@@ -2364,32 +2380,129 @@ function notificationTypeIcon(type){
  return navIcon('bell');
 }
 
+const pushText=(pt,en,es)=>({pt,en,es})[appLanguage]||pt;
+const pushMessages={
+ checking:['Conferindo este aparelho…','Checking this device…','Comprobando este dispositivo…'],
+ install:['No iPhone ou iPad, adicione o SwapStay à Tela de Início e abra pelo ícone.','On iPhone or iPad, add SwapStay to the Home Screen, then open its icon.','En iPhone o iPad, añade SwapStay a la pantalla de inicio y abre el icono.'],
+ unsupported:['Este navegador não oferece notificações push.','This browser does not support push notifications.','Este navegador no admite notificaciones push.'],
+ denied:['As notificações estão bloqueadas. Libere a permissão nos ajustes do navegador ou do aparelho.','Notifications are blocked. Allow them in browser or device settings.','Las notificaciones están bloqueadas. Permítelas en los ajustes del navegador o del dispositivo.'],
+ permission:['Autorize os alertas ao ativar as notificações neste aparelho.','Allow alerts when enabling notifications on this device.','Permite las alertas al activar las notificaciones en este dispositivo.'],
+ missing:['Permissão concedida. Falta registrar este aparelho na sua conta.','Permission granted. Register this device with your account.','Permiso concedido. Falta registrar este dispositivo en tu cuenta.'],
+ expired:['A inscrição deste aparelho venceu. Renove para voltar a receber avisos.','This device registration expired. Renew it to receive alerts again.','El registro de este dispositivo caducó. Renuévalo para recibir alertas.'],
+ paused:['Os alertas push estão pausados na conta.','Push alerts are paused for your account.','Las alertas push están en pausa en tu cuenta.'],
+ active:['Aparelho registrado e alertas ativados na conta.','Device registered and alerts enabled on your account.','Dispositivo registrado y alertas activadas en tu cuenta.'],
+ unknown:['Não foi possível conferir este aparelho. Verifique a conexão e tente de novo.','Could not check this device. Check your connection and retry.','No se pudo comprobar este dispositivo. Revisa la conexión e inténtalo de nuevo.']
+};
+function pushEnvironment(){
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+ if(ios&&navigator.standalone!==true&&!matchMedia('(display-mode: standalone)').matches)return 'install';
+ if(!window.isSecureContext||!navigator.serviceWorker||!window.PushManager||!window.Notification)return 'unsupported';
+ return Notification.permission==='granted'?null:Notification.permission==='denied'?'denied':'permission';
+}
+async function checkDevicePush(owner){
+ const environment=pushEnvironment();
+ if(environment)return environment;
+ const registration=await navigator.serviceWorker.getRegistration('/');
+ if(!registration?.active||!registration.pushManager)return 'missing';
+ const subscription=await registration.pushManager.getSubscription();
+ if(!subscription?.endpoint)return 'missing';
+ if(subscription.expirationTime!=null&&subscription.expirationTime<=Date.now())return 'expired';
+ if(user?.id!==owner)return 'unknown';
+ const [saved,preference]=await Promise.all([
+  sb.from('push_subscriptions').select('id').eq('user_id',owner).eq('endpoint',subscription.endpoint).maybeSingle(),
+  sb.from('notification_preferences').select('push_enabled').eq('user_id',owner).maybeSingle()
+ ]);
+ if(saved.error||preference.error||owner!==user?.id)return 'unknown';
+ if(!saved.data?.id)return 'missing';
+ return preference.data?.push_enabled===true?'active':'paused';
+}
+async function testLocalDisplay(root,owner,button){
+ if(!root.isConnected||owner!==user?.id||button.disabled)return;
+ const result=root.querySelector('[role=status]');
+ button.disabled=true;
+ try{
+  const registration=await withPushTimeout(navigator.serviceWorker.getRegistration('/'),4000,'unavailable');
+  if(!root.isConnected||owner!==user?.id)return;
+  if(pushEnvironment()||!registration?.active)throw Error('unavailable');
+  await withPushTimeout(registration.showNotification('SwapStay',{
+   body:pushText('Teste local de exibição neste aparelho.','Local display test on this device.','Prueba local de visualización en este dispositivo.'),
+   tag:'swapstay-local-display',icon:'/icon-192.svg',data:{url:'/?openNotifications=1'}
+  }),6000,'unavailable');
+  if(root.isConnected&&owner===user?.id)result.textContent=pushText(
+   'O navegador aceitou o teste local. Confira a central de notificações e o modo Foco. O envio pelo servidor não foi testado.',
+   'Local test accepted. Check notifications and Focus mode. Server delivery was not tested.',
+   'Prueba local aceptada. Revisa las notificaciones y el modo Concentración. No se probó el envío del servidor.');
+ }catch{
+  if(root.isConnected&&owner===user?.id)result.textContent=pushText('Não foi possível confirmar a exibição local. Confira as permissões.','Local display could not be confirmed. Check permissions.','No se pudo confirmar la visualización local. Comprueba los permisos.');
+ }finally{button.disabled=false}
+}
+const pushReads=new WeakMap();
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden||page!=='notifications'||!user?.id)return;
+ const root=document.querySelector('.device-push');
+ if(root&&root.dataset.permission!==(pushEnvironment()||'granted'))void refreshPushPanel(root,user.id);
+});
+async function refreshPushPanel(root,owner){
+ if(!root||!owner||!root.isConnected||user?.id!==owner)return;
+ const read={};
+ pushReads.set(root,read);
+ root.dataset.permission=pushEnvironment()||'granted';
+ const current=()=>pushReads.get(root)===read&&root.isConnected&&owner===user?.id&&page==='notifications';
+ const status=root.querySelector('[role=status]'),actions=root.querySelector('.device-actions');
+ status.textContent=pushText(...pushMessages.checking);
+ actions.replaceChildren();
+ let state;
+ try{state=await withPushTimeout(checkDevicePush(owner),6000,'unavailable')}catch{state='unknown'}
+ if(!current())return;
+ const permission=pushEnvironment()||'granted';
+ if(permission!==root.dataset.permission)return refreshPushPanel(root,owner);
+ root.dataset.state=state;
+ status.textContent=pushText(...pushMessages[state]);
+ const action=(attr,label,primary=false)=>{
+  const b=document.createElement('button');
+  b.type='button';b.className='btn sm '+(primary?'blue':'light');b.textContent=label;b.setAttribute(attr,'');
+  actions.append(b);return b;
+ };
+ if(state==='install')action('data-install-app',pushText('Como instalar','How to install','Cómo instalar'),true);
+ if(['missing','permission','paused','expired'].includes(state)){
+  const title=state==='expired'?pushText('Renovar inscrição','Renew registration','Renovar registro'):
+    state==='paused'?pushText('Reativar push na conta','Resume account alerts','Reactivar alertas de la cuenta'):
+    pushText('Ativar neste aparelho','Enable on this device','Activar en este dispositivo');
+  action('data-enablepush',title,true);
+ }
+ if(state==='active'){
+  const test=action('data-local-display',pushText('Testar exibição local','Test local display','Probar visualización local'),true);
+  test.onclick=()=>testLocalDisplay(root,owner,test);
+ }
+ if(state==='active'||state==='paused')action('data-disablepush',pushText('Desativar neste aparelho','Disable on this device','Desactivar en este dispositivo'));
+ if(state==='denied'||state==='unknown')action('data-recheck-push',pushText('Conferir novamente','Check again','Volver a comprobar')).onclick=()=>refreshPushPanel(root,owner);
+ action('data-open-push-settings',pushText('Configurar notificações','Notification settings','Configurar notificaciones'));
+}
+let notificationsView=0;
 async function renderNotifications(){
+ const owner=user?.id,version=++notificationsView;
+ const currentView=()=>owner&&owner===user?.id&&page==='notifications'&&version===notificationsView;
+ if(!currentView())return;
  const r=await sb.from('notifications').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
+ if(!currentView())return;
  if(r.error)throw r.error;
- notifications=r.data||[];
- const actorIds=[...new Set(notifications.map(n=>n.actor_id).filter(Boolean))];
+ const records=r.data||[];
+ const actorIds=[...new Set(records.map(n=>n.actor_id).filter(Boolean))];
  const actorMap={};
  if(actorIds.length){
   const actors=await sb.from('profiles').select('id,username,full_name,avatar_url').in('id',actorIds);
   if(actors.error)console.warn('Notification actor profiles unavailable:',actors.error);
   else for(const actor of actors.data||[])actorMap[actor.id]=actor;
  }
+ if(!currentView())return;
  const followedActorIds=actorIds.length?(await sb.from('follows').select('following_id').eq('follower_id',user.id).in('following_id',actorIds)).data||[]:[];
  const alreadyFollowing=new Set(followedActorIds.map(x=>x.following_id));
- let activePushSubscription=null;
- try{const registration=await navigator.serviceWorker?.getRegistration('/');activePushSubscription=await registration?.pushManager?.getSubscription()}catch{}
- let pushEnabled=false;
- if(activePushSubscription){
-  const [savedPush,preferenceResult]=await Promise.all([
-   sb.from('push_subscriptions').select('id').eq('user_id',user.id).eq('endpoint',activePushSubscription.endpoint).maybeSingle(),
-   sb.from('notification_preferences').select('push_enabled').eq('user_id',user.id).maybeSingle()
-  ]);
-  if(savedPush.error||preferenceResult.error)console.warn('Não foi possível conferir a inscrição push.');
-  pushEnabled=!!savedPush.data&&preferenceResult.data?.push_enabled===true;
- }
- const pushPermission=('Notification' in window)?Notification.permission:'unsupported';
+ if(!currentView())return;
+ notifications=records;
  const unread=notifications.filter(n=>!n.read_at).length;
+ const countLabel=unread===1?pushText('não lida','unread','sin leer'):pushText('não lidas','unread','sin leer');
+ const unreadSummary=unread===1?pushText('1 atualização por ler','1 unread update','1 novedad sin leer'):
+  unread+pushText(' atualizações por ler',' unread updates',' novedades sin leer');
  const activityText={story_like:'curtiu seu story.',story_comment:'comentou no seu story.',follow:'começou a te seguir.',message:'te enviou uma mensagem.',like:'curtiu sua publicação.',comment:'comentou na sua publicação.',new_post:'publicou uma nova postagem.'};
  const actorMarkup=(n)=>{
   const actor=actorMap[n.actor_id];
@@ -2403,9 +2516,10 @@ async function renderNotifications(){
   if(actor?.avatar_url)return '<button type="button" data-publicprofile="'+esc(actor.id)+'" aria-label="Abrir perfil de '+esc(actor.username||actor.full_name||'usuário')+'" style="display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;flex:0 0 34px!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;max-width:34px!important;max-height:34px!important;padding:0!important;border:0!important;border-radius:50%!important;overflow:hidden!important;background:none!important;cursor:pointer"><img src="'+esc(actor.avatar_url)+'" alt="" class="notification-actor-avatar" style="display:block!important;box-sizing:border-box!important;flex:0 0 34px!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;max-width:34px!important;max-height:34px!important;aspect-ratio:1/1!important;border-radius:50%!important;object-fit:cover!important;object-position:center!important" loading="lazy"></button>';
   return '<div class="notification-icon" style="display:flex!important;flex:0 0 34px!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;max-width:34px!important;max-height:34px!important;align-items:center!important;justify-content:center!important;border-radius:50%!important;overflow:hidden!important">'+notificationTypeIcon(n.type)+'</div>';
  };
- $('main').innerHTML='<section class="account-page-hero"><div><span class="home-overline">CENTRAL DE ATUALIZAÇÕES</span><h1>Notificações</h1><p>Acompanhe novidades, pedidos e atividades da sua conta.</p><div class="push-control">'+(pushEnabled?'<button class="btn light" data-disablepush>Desativar push neste dispositivo</button>':'<button class="btn blue" data-enablepush>Ativar notificações push</button>')+'<small>'+(pushEnabled?'Este dispositivo está inscrito para receber alertas.':pushPermission==='denied'?'As notificações estão bloqueadas no navegador. Libere a permissão nas configurações do site.':pushPermission==='unsupported'?'Este navegador não oferece suporte a notificações push.':'Este dispositivo ainda não está inscrito. Ative os alertas aqui; a permissão precisa ser autorizada no navegador.')+'</small><button type="button" class="btn light sm" data-open-push-settings>Configurar notificações</button></div></div><div class="account-hero-stat"><b>'+unread+'</b><small>não lidas</small></div></section>'+
- (unread?'<div class="notifications-toolbar"><span>'+unread+' atualização(ões) aguardando sua leitura</span><button class="btn light sm" data-readall>Marcar todas como lidas</button></div>':'<div class="notifications-toolbar"><span>Você está em dia com suas notificações.</span></div>')+
+ $('main').innerHTML='<section class="account-page-hero ss-notice-header"><div><span class="home-overline">CENTRAL DE ATUALIZAÇÕES</span><h1>Notificações</h1><p>Acompanhe novidades, pedidos e atividades da sua conta.</p></div><div class="account-hero-stat"><b>'+unread+'</b><small>'+countLabel+'</small></div><div class="device-push" data-no-translate><strong>'+pushText('Alertas neste aparelho','Alerts on this device','Alertas en este dispositivo')+'</strong><div role="status" aria-live="polite"></div><div class="device-actions"></div></div></section>'+
+ (unread?'<div class="notifications-toolbar"><span>'+unreadSummary+'</span><button class="btn light sm" data-readall>Marcar todas como lidas</button></div>':'<div class="notifications-toolbar"><span>Você está em dia com suas notificações.</span></div>')+
  '<section class="notifications-list">'+(notifications.map(n=>'<article class="notification-card '+(n.read_at?'':'unread')+'" '+(n.conversation_id?'data-notification-chat="'+esc(n.conversation_id)+'"':'')+' style="display:flex;align-items:center;gap:12px;padding:14px 16px">'+avatarMarkup(n)+'<div class="notification-copy" style="flex:1;min-width:0"><p style="margin:0;line-height:1.4">'+actorMarkup(n)+'</p><small>'+new Date(n.created_at).toLocaleString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small>'+(n.type==='follow'&&n.actor_id&&n.actor_id!==user.id?'<button type="button" class="btn '+(alreadyFollowing.has(n.actor_id)?'light':'blue')+' sm" style="margin-top:8px" data-follow-back="'+esc(n.actor_id)+'" '+(alreadyFollowing.has(n.actor_id)?'disabled aria-pressed="true"':'aria-pressed="false"')+'>'+(alreadyFollowing.has(n.actor_id)?'Seguindo':'Seguir de volta')+'</button>':'')+(n.conversation_id?'<button class="notification-read" data-notification-openchat="'+esc(n.conversation_id)+'">Abrir conversa</button>':'')+(n.type==='exchange_request'?'<button class="notification-read" data-notification-exchanges>Ver solicitação de troca</button>':'')+(n.type==='rental_request'?'<button class="notification-read" data-notification-rentals>Ver pedido de aluguel</button>':'')+(['group_invite','group_join_request','group_join_approved','group_removed'].includes(n.type)?'<button class="notification-read" data-page="clubs">Ver grupos</button>':'')+(n.type==='luma_invite'?'<button class="notification-read" data-notification-luma>Conversar com a Luma</button>':n.type==='review_prompt'?'<button class="notification-read" data-page="trips">Ver minha viagem e avaliar</button>':n.type==='club_post'?'<button class="notification-read" data-page="community">Abrir comunidade</button>':n.type==='listing_match'&&n.listing_id?'<button class="notification-read" data-notification-openlisting="'+esc(n.listing_id)+'">Ver oferta</button>':'')+(n.read_at?'':'<button class="notification-read" data-readnotice="'+esc(n.id)+'">Marcar como lida</button>')+'</div></article>').join('')||'<div class="account-empty"><h3>Nenhuma notificação por enquanto</h3><p>Quando houver novidades sobre suas atividades, elas aparecerão aqui.</p></div>')+'</section>';
+ void refreshPushPanel(document.querySelector('.device-push'),owner);
  document.querySelectorAll('[data-follow-back]').forEach(btn=>btn.addEventListener('click',async()=>{if(btn.disabled||btn.textContent.trim()==='Seguindo')return;const id=btn.dataset.followBack;btn.disabled=true;const previous=btn.textContent;try{await followUser(id,false);btn.textContent='Seguindo';btn.classList.remove('blue');btn.classList.add('light');btn.setAttribute('aria-pressed','true')}catch(e){btn.disabled=false;btn.textContent=previous;err(e)}}));
  document.querySelectorAll('[data-notification-openlisting]').forEach(btn=>btn.addEventListener('click',async()=>{selectedListing=btn.dataset.notificationOpenlisting;try{const readBtn=btn.closest('.notification-card')?.querySelector('[data-readnotice]');if(readBtn)await markRead(readBtn.dataset.readnotice);await go('details')}catch(e){err(e)}}));
  document.querySelectorAll('[data-notification-luma]').forEach(btn=>btn.addEventListener('click',async()=>{try{if(typeof aiLaunch!=='undefined'&&aiLaunch)aiLaunch.click();if(typeof aiInput!=='undefined'){setTimeout(()=>{aiInput.value='Quero conversar sobre minha próxima viagem.';aiInput.focus()},250)}const readBtn=btn.closest('.notification-card')?.querySelector('[data-readnotice]');if(readBtn)await markRead(readBtn.dataset.readnotice)}catch(e){err(e)}}));
@@ -2458,7 +2572,7 @@ async function profilePage(){
   sb.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',authenticatedUser.id)
  ]);
  for(const [label,result] of [['verificação',r],['documentos',d],['publicações',ownPosts],['stories',ownStories],['mídias',ownMedia],['seguidores',followers],['seguindo',following]])if(result?.error)console.warn('[SwapStay] Falha parcial ao carregar '+label+':',result.error);
- const ver=(r?.data||[])[0]||null,docs=d?.data||[],myStories=ownStories?.data||[],myPosts=ownPosts?.data||[],myMedia=ownMedia?.data||[],followerCount=Number(followers?.count)||0,followingCount=Number(following?.count)||0;const docRows=page==='settings'?await Promise.all(docs.map(async doc=>{const signed=await sb.storage.from('verification-documents').createSignedUrl(doc.storage_path,60);return {...doc,signedUrl:signed.data?.signedUrl||null}})):[];const profileTiles=myPosts.map(p=>{const media=myMedia.filter(m=>m.post_id===p.id).sort((a,b)=>a.position-b.position);const cover=media[0]?.media_url||p.media_url;return '<div class="my-profile-post-wrap"><button class="my-profile-post" data-profilepost="'+p.id+'">'+(cover?(media[0]?.media_type==='video'?'<video src="'+esc(cover)+'#t=0.1" muted playsinline></video>':'<img src="'+esc(cover)+'" loading="lazy" alt="Minha publicação">'):'<span>'+esc((p.content||'Minha publicação').slice(0,110))+'</span>')+'<i>↗ Ver publicação</i></button><button class="my-profile-delete" data-profilepostmenu="'+p.id+'" aria-label="Opções da publicação">⋯ Opções</button></div>'}).join('');$('main').innerHTML='<section class="my-social-profile my-profile-shell"><div class="my-profile-head">'+(profile?.avatar_url?'<img class="my-profile-avatar" src="'+esc(profile.avatar_url)+'" alt="Minha foto">':'<div class="my-profile-avatar my-profile-initial">'+esc((profile?.full_name||'U')[0])+'</div>')+'<div class="my-profile-info"><div class="my-profile-title"><h1>'+esc(profile?.full_name||'Meu perfil')+'</h1><button class="btn blue sm" data-newpost>＋ Publicar</button><button class="btn light sm" data-page="settings" aria-label="Configurações">⚙</button><button class="btn blue sm" data-editprofile>✎ Editar perfil</button></div><div class="my-profile-handle">@'+esc(profile?.username||'viajante')+(profile?.is_verified?'<span class="public-profile-verified" title="Perfil verificado">✓</span>':'')+'</div><div class="my-profile-stats"><span><b>'+myPosts.length+'</b><small>publicações</small></span><span><b>'+followerCount+'</b><small>seguidores</small></span><span><b>'+followingCount+'</b><small>seguindo</small></span></div><p class="my-profile-bio">'+esc(profile?.bio||'Compartilhe suas experiências de viagem.')+'</p><small class="my-profile-location">'+esc([profile?.city,profile?.state,profile?.country].filter(Boolean).join(' · '))+'</small></div></div><div class="my-profile-highlights"><button class="my-highlight add" data-newstory><span>＋</span><small>Novo story</small></button>'+(myStories.length?'<button class="my-highlight" data-story="'+myStories[0].id+'"><span class="my-highlight-ring">'+(myStories[0].media_type!=='video'&&myStories[0].media_url?'<img src="'+esc(myStories[0].media_url)+'" alt="Meu story">':(profile?.avatar_url?'<img src="'+esc(profile.avatar_url)+'" alt="'+esc(profile.full_name||'Minha foto de perfil')+'">':'<i>'+esc((profile.full_name||'U')[0])+'</i>'))+'</span><small>Meu story ('+myStories.length+')</small></button>':'')+'</div>'+'<div class="my-profile-tabs"><b>▦ Publicações</b><button data-page="community">Voltar ao feed</button></div><div class="my-profile-grid">'+(profileTiles||'<div class="empty-feed profile-empty-state"><div class="profile-empty-icon" aria-hidden="true">✦</div><span class="profile-empty-eyebrow">SUA HISTÓRIA NO SWAPSTAY</span><h3>Sua primeira publicação começa aqui</h3><p>Compartilhe uma foto, um vídeo ou uma experiência de viagem. Sua publicação ficará visível no seu perfil e poderá inspirar outros viajantes.</p><div class="profile-empty-hint"><span aria-hidden="true">📷</span><span>Você pode adicionar fotos, vídeos e uma legenda.</span></div><button class="btn blue profile-first-post" data-newpost>＋ Criar minha primeira publicação</button></div>')+'</div></section>'+head('Configurações da conta','Verificação e documentos da sua conta.')+'<div class="card"><div class="row">'+(profile.avatar_url?'<img src="'+esc(profile.avatar_url)+'" alt="Foto de perfil" style="width:58px;height:58px;border-radius:50%;object-fit:cover">':'<div class="avatar" style="width:58px;height:58px;font-size:22px">'+esc((profile.full_name||'U')[0])+'</div>')+'<div style="flex:1"><h2 style="margin:0">'+esc(profile.full_name||'Usuário')+'</h2><div class="muted small">'+esc(user.email||user.phone||'')+'</div><div class="muted small">'+esc([profile.city,profile.state,profile.country].filter(Boolean).join(', '))+'</div></div><span class="pill '+(profile?.is_verified?'':'yellow')+'">'+(profile?.is_verified?'Verificado':'Não verificado')+'</span></div><p>'+esc(profile.bio||'Adicione uma descrição sobre você.')+'</p><button class="btn blue block" data-editprofile>Editar perfil</button></div><div class="card" id="notificationPreferencesCard" style="border:1px solid #dfe7f1;border-radius:18px;padding:20px;margin:18px 0"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><span class="eyebrow">SUA EXPERIÊNCIA</span><h2 style="margin:5px 0">Central de preferências</h2><p class="muted small" style="margin:0">Você escolhe o que recebe, por onde e quando.</p></div><span class="pill">Controle do membro</span></div><form id="notificationPreferencesForm" style="margin-top:16px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px"><label class="row"><input type="checkbox" name="in_app_enabled"><span><b>Alertas no SwapStay</b><small class="muted">Central de notificações dentro da plataforma.</small></span></label><label class="row"><input type="checkbox" name="match_alerts_enabled"><span><b>Oportunidades compatíveis</b><small class="muted">Novas ofertas alinhadas às buscas salvas.</small></span></label><label class="row"><input type="checkbox" name="community_digest_enabled"><span><b>Resumo da comunidade</b><small class="muted">Novidades e conversas dos Clubs.</small></span></label><label class="row"><input type="checkbox" name="luma_invites_opt_in"><span><b>Convites da Luma dentro do app</b><small class="muted">Até um convite a cada 14 dias para conversar sobre sua próxima viagem. Consentimento opcional e revogável.</small></span></label><label class="row"><input type="checkbox" name="push_enabled"><span><b>Push neste dispositivo</b><small class="muted" id="pushPreferenceStatus">Depende da permissão do navegador e de inscrição ativa.</small></span></label><label class="row"><input type="checkbox" name="email_enabled"><span><b>Alertas por e-mail</b><small class="muted">Preferência salva; envio depende da ativação do serviço de e-mail.</small></span></label></div><label class="row" style="margin-top:14px"><input type="checkbox" name="email_consent"><span><b>Autorizo receber alertas e resumos por e-mail</b><small class="muted">Consentimento separado, revogável a qualquer momento.</small></span></label><hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><label class="row"><input type="checkbox" name="quiet_hours_enabled"><span><b>Respeitar horário silencioso</b><small class="muted">Alertas externos ficam para depois desse período.</small></span></label><div class="formgrid" style="margin-top:10px"><div><label class="label">Início do silêncio</label><input class="input" type="time" name="quiet_start" value="22:00"></div><div><label class="label">Fim do silêncio</label><input class="input" type="time" name="quiet_end" value="08:00"></div><div><label class="label">Limite diário de alertas</label><select class="input" name="max_daily_alerts"><option value="3">3 por dia</option><option value="5" selected>5 por dia</option><option value="10">10 por dia</option><option value="20">20 por dia</option></select></div></div><button class="btn blue block" type="submit" style="margin-top:14px">Salvar minhas preferências</button><p class="muted small" id="notificationPreferenceFeedback" aria-live="polite"></p></form><div style="border-top:1px solid var(--line);margin-top:18px;padding-top:15px"><b>Minhas buscas salvas</b><p class="muted small">Pause ou reative alertas de uma busca sem apagá-la.</p><div id="savedSearchPreferenceList" class="muted small">Carregando suas buscas…</div></div></div><div class="card trust-card" style="border:1px solid #e4e8df;background:linear-gradient(135deg,#fbfcf8,#fff);border-radius:18px;padding:20px;margin:18px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span class="eyebrow" style="color:#b37a54">A ESSÊNCIA DO SWAPSTAY</span><b style="display:block;font-size:19px;margin-top:5px">A comunidade é gratuita. Viajar e compartilhar vem primeiro.</b></div><span class="pill">Acesso livre</span></div><p class="muted small" style="margin:11px 0 16px">Você pode descobrir destinos, publicar oportunidades, conversar e construir trocas sem assinatura obrigatória. Alguns recursos extras poderão ser contratados separadamente, sempre de forma opcional.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0"><div style="background:#fff;border:1px solid #e8e8df;border-radius:13px;padding:14px"><b>SwapStay Trust</b><div class="muted small" style="margin-top:6px">Verificação opcional de identidade com documento, comparação facial e prova de vida por fornecedor especializado.</div><div style="font-size:12px;font-weight:850;color:#176b55;margin-top:10px">Faixa em estudo: R$ 39–59, pagamento único</div><span class="pill yellow" style="margin-top:8px">Em preparação</span></div><div style="background:#fff;border:1px solid #e8e8df;border-radius:13px;padding:14px"><b>Impulsionar anúncio</b><div class="muted small" style="margin-top:6px">Mais visibilidade para uma oportunidade, sem assinatura mensal obrigatória.</div><div style="font-size:12px;font-weight:850;color:#176b55;margin-top:10px">Referências em estudo: R$ 49/7 dias · R$ 119/15 dias</div><span class="pill yellow" style="margin-top:8px">Disponibilidade futura</span></div><div style="background:#fff;border:1px solid #e8e8df;border-radius:13px;padding:14px"><b>Troca Segura</b><div class="muted small" style="margin-top:6px">Uma camada opcional de apoio, formalização e conveniência quando as partes estiverem próximas de fechar.</div><div style="font-size:12px;font-weight:850;color:#176b55;margin-top:10px">Modelo em estudo: taxa de 5–8% ou valor fixo</div><span class="pill yellow" style="margin-top:8px">Estruturação futura</span></div></div><p class="muted small" style="margin:0">Os valores são hipóteses para validação, não ofertas ou cobranças disponíveis. Nenhum recurso pago é necessário para usar a comunidade. A verificação de identidade não garante uma transação segura; qualquer proteção, garantia ou cobertura da Troca Segura só será anunciada após estruturação jurídica e operacional.</p></div><div class="card"><b>Documentos e verificação</b><p class="muted small">Envie um documento de identidade para solicitar a análise do perfil. Comprovantes de propriedade podem ser anexados para análise adicional; o vínculo da cota ainda exige revisão específica. Os arquivos ficam em armazenamento privado.</p><div class="muted small">Solicitação atual: '+esc(ver?.status||'Não solicitada')+'</div><form id="documentform"><label class="label">Tipo de documento</label><select class="input" name="document_type" required><option value="identity">Documento de identidade</option><option value="ownership">Comprovante de propriedade</option><option value="other">Outro documento</option></select><label class="label">Arquivo (PDF, JPG, PNG ou WEBP; até 10 MB)</label><input class="input" type="file" name="document" accept=".pdf,image/jpeg,image/png,image/webp,application/pdf" required><button class="btn blue block">Enviar documento</button></form><div class="section"><h2>Documentos enviados</h2></div>'+(docRows.map(doc=>'<div class="row" style="padding:9px 0;border-top:1px solid var(--line)"><div><b>'+esc(({identity:'Documento de identidade',ownership:'Comprovante de propriedade',other:'Outro documento'})[doc.document_type]||doc.document_type)+'</b><div class="muted small">'+date(doc.created_at?.slice(0,10))+' · '+esc(doc.status)+'</div></div>'+(doc.signedUrl?'<a class="btn light sm" href="'+esc(doc.signedUrl)+'" target="_blank" rel="noopener">Abrir</a>':'<span class="muted small">Indisponível</span>')+'</div>').join('')||'<p class="muted small">Nenhum documento enviado ainda.</p>')+'<button class="btn green block" id="trustStart">Cadastrar CPF com segurança</button><p class="muted small">A verificação biométrica automática ainda não está configurada. A análise documental depende de revisão da equipe do SwapStay.</p><button class="btn light block" id="verificationRequest">Solicitar análise dos documentos</button>'+(profile?.account_roles?.includes('host')?'<p class="muted small">Modo anfitrião ativo.</p>':'<button class="btn blue block" id="activateHost">Ativar modo anfitrião</button>')+'</div><div class="card"><b>Conta</b><p class="muted small">Usuário autenticado pelo Supabase. Seus dados estão sujeitos às políticas de acesso da plataforma.</p><button class="btn red block" id="logout2">Sair da conta</button></div>';if(page==='settings'){document.querySelector('.my-social-profile')?.remove();const back=document.createElement('button');back.className='btn light sm';back.type='button';back.dataset.page='profile';back.textContent='← Voltar ao perfil';$('main').prepend(back)}else{const profileRoot=document.querySelector('.my-social-profile');if(profileRoot){let node=profileRoot.nextElementSibling;while(node){const next=node.nextElementSibling;node.remove();node=next}}}
+ const ver=(r?.data||[])[0]||null,docs=d?.data||[],myStories=ownStories?.data||[],myPosts=ownPosts?.data||[],myMedia=ownMedia?.data||[],followerCount=Number(followers?.count)||0,followingCount=Number(following?.count)||0;const docRows=page==='settings'?await Promise.all(docs.map(async doc=>{const signed=await sb.storage.from('verification-documents').createSignedUrl(doc.storage_path,60);return {...doc,signedUrl:signed.data?.signedUrl||null}})):[];const profileTiles=myPosts.map(p=>{const media=myMedia.filter(m=>m.post_id===p.id).sort((a,b)=>a.position-b.position);const cover=media[0]?.media_url||p.media_url;return '<div class="my-profile-post-wrap"><button class="my-profile-post" data-profilepost="'+p.id+'">'+(cover?(media[0]?.media_type==='video'?'<video src="'+esc(cover)+'#t=0.1" muted playsinline></video>':'<img src="'+esc(cover)+'" loading="lazy" alt="Minha publicação">'):'<span>'+esc((p.content||'Minha publicação').slice(0,110))+'</span>')+'<i>↗ Ver publicação</i></button><button class="my-profile-delete" data-profilepostmenu="'+p.id+'" aria-label="Opções da publicação">⋯ Opções</button></div>'}).join('');$('main').innerHTML='<section class="my-social-profile my-profile-shell"><div class="my-profile-head">'+(profile?.avatar_url?'<img class="my-profile-avatar" src="'+esc(profile.avatar_url)+'" alt="Minha foto">':'<div class="my-profile-avatar my-profile-initial">'+esc((profile?.full_name||'U')[0])+'</div>')+'<div class="my-profile-info"><div class="my-profile-title"><h1>'+esc(profile?.full_name||'Meu perfil')+'</h1><button class="btn blue sm" data-newpost>＋ Publicar</button><button class="btn light sm" data-page="settings" aria-label="Configurações">⚙</button><button class="btn blue sm" data-editprofile>✎ Editar perfil</button></div><div class="my-profile-handle">@'+esc(profile?.username||'viajante')+(profile?.is_verified?'<span class="public-profile-verified" title="Perfil verificado">✓</span>':'')+'</div><div class="my-profile-stats"><span><b>'+myPosts.length+'</b><small>publicações</small></span><span><b>'+followerCount+'</b><small>seguidores</small></span><span><b>'+followingCount+'</b><small>seguindo</small></span></div><p class="my-profile-bio">'+esc(profile?.bio||'Compartilhe suas experiências de viagem.')+'</p><small class="my-profile-location">'+esc([profile?.city,profile?.state,profile?.country].filter(Boolean).join(' · '))+'</small></div></div><div class="my-profile-highlights"><button class="my-highlight add" data-newstory><span>＋</span><small>Novo story</small></button>'+(myStories.length?'<button class="my-highlight" data-story="'+myStories[0].id+'"><span class="my-highlight-ring">'+(myStories[0].media_type!=='video'&&myStories[0].media_url?'<img src="'+esc(myStories[0].media_url)+'" alt="Meu story">':(profile?.avatar_url?'<img src="'+esc(profile.avatar_url)+'" alt="'+esc(profile.full_name||'Minha foto de perfil')+'">':'<i>'+esc((profile.full_name||'U')[0])+'</i>'))+'</span><small>Meu story ('+myStories.length+')</small></button>':'')+'</div>'+'<div class="my-profile-tabs"><b>▦ Publicações</b><button data-page="community">Voltar ao feed</button></div><div class="my-profile-grid">'+(profileTiles||'<div class="empty-feed profile-empty-state"><div class="profile-empty-icon" aria-hidden="true">✦</div><span class="profile-empty-eyebrow">SUA HISTÓRIA NO SWAPSTAY</span><h3>Sua primeira publicação começa aqui</h3><p>Compartilhe uma foto, um vídeo ou uma experiência de viagem. Sua publicação ficará visível no seu perfil e poderá inspirar outros viajantes.</p><div class="profile-empty-hint"><span aria-hidden="true">📷</span><span>Você pode adicionar fotos, vídeos e uma legenda.</span></div><button class="btn blue profile-first-post" data-newpost>＋ Criar minha primeira publicação</button></div>')+'</div></section>'+head('Configurações da conta','Verificação e documentos da sua conta.')+'<div class="card"><div class="row">'+(profile.avatar_url?'<img src="'+esc(profile.avatar_url)+'" alt="Foto de perfil" style="width:58px;height:58px;border-radius:50%;object-fit:cover">':'<div class="avatar" style="width:58px;height:58px;font-size:22px">'+esc((profile.full_name||'U')[0])+'</div>')+'<div style="flex:1"><h2 style="margin:0">'+esc(profile.full_name||'Usuário')+'</h2><div class="muted small">'+esc(user.email||user.phone||'')+'</div><div class="muted small">'+esc([profile.city,profile.state,profile.country].filter(Boolean).join(', '))+'</div></div><span class="pill '+(profile?.is_verified?'':'yellow')+'">'+(profile?.is_verified?'Verificado':'Não verificado')+'</span></div><p>'+esc(profile.bio||'Adicione uma descrição sobre você.')+'</p><button class="btn blue block" data-editprofile>Editar perfil</button></div><div class="card" id="notificationPreferencesCard" style="border:1px solid #dfe7f1;border-radius:18px;padding:20px;margin:18px 0"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><span class="eyebrow">SUA EXPERIÊNCIA</span><h2 style="margin:5px 0">Central de preferências</h2><p class="muted small" style="margin:0">Você escolhe o que recebe, por onde e quando.</p></div><span class="pill">Controle do membro</span></div><form id="notificationPreferencesForm" inert aria-busy="true" style="margin-top:16px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px"><label class="row"><input type="checkbox" name="in_app_enabled"><span><b>Alertas no SwapStay</b><small class="muted">Central de notificações dentro da plataforma.</small></span></label><label class="row"><input type="checkbox" name="match_alerts_enabled"><span><b>Oportunidades compatíveis</b><small class="muted">Novas ofertas alinhadas às buscas salvas.</small></span></label><label class="row"><input type="checkbox" name="community_digest_enabled"><span><b>Resumo da comunidade</b><small class="muted">Novidades e conversas dos Clubs.</small></span></label><label class="row"><input type="checkbox" name="luma_invites_opt_in"><span><b>Convites da Luma dentro do app</b><small class="muted">Até um convite a cada 14 dias para conversar sobre sua próxima viagem. Consentimento opcional e revogável.</small></span></label><label class="row"><input type="checkbox" name="push_enabled"><span><b>Push na conta</b><small class="muted" id="pushPreferenceStatus">Depende da permissão do navegador e de inscrição ativa.</small></span></label><label class="row"><input type="checkbox" name="email_enabled"><span><b>Alertas por e-mail</b><small class="muted">Preferência salva; envio depende da ativação do serviço de e-mail.</small></span></label></div><label class="row" style="margin-top:14px"><input type="checkbox" name="email_consent"><span><b>Autorizo receber alertas e resumos por e-mail</b><small class="muted">Consentimento separado, revogável a qualquer momento.</small></span></label><hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><label class="row"><input type="checkbox" name="quiet_hours_enabled"><span><b>Respeitar horário silencioso</b><small class="muted">Alertas externos ficam para depois desse período.</small></span></label><div class="formgrid" style="margin-top:10px"><div><label class="label">Início do silêncio</label><input class="input" type="time" name="quiet_start" value="22:00"></div><div><label class="label">Fim do silêncio</label><input class="input" type="time" name="quiet_end" value="08:00"></div><div><label class="label">Limite diário de alertas</label><select class="input" name="max_daily_alerts"><option value="3">3 por dia</option><option value="5" selected>5 por dia</option><option value="10">10 por dia</option><option value="20">20 por dia</option></select></div></div><button class="btn blue block" type="submit" style="margin-top:14px">Salvar minhas preferências</button><p class="muted small" id="notificationPreferenceFeedback" aria-live="polite"></p></form><div style="border-top:1px solid var(--line);margin-top:18px;padding-top:15px"><b>Minhas buscas salvas</b><p class="muted small">Pause ou reative alertas de uma busca sem apagá-la.</p><div id="savedSearchPreferenceList" class="muted small">Carregando suas buscas…</div></div></div><div class="card trust-card" style="border:1px solid #e4e8df;background:linear-gradient(135deg,#fbfcf8,#fff);border-radius:18px;padding:20px;margin:18px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span class="eyebrow" style="color:#b37a54">A ESSÊNCIA DO SWAPSTAY</span><b style="display:block;font-size:19px;margin-top:5px">A comunidade é gratuita. Viajar e compartilhar vem primeiro.</b></div><span class="pill">Acesso livre</span></div><p class="muted small" style="margin:11px 0 16px">Você pode descobrir destinos, publicar oportunidades, conversar e construir trocas sem assinatura obrigatória. Alguns recursos extras poderão ser contratados separadamente, sempre de forma opcional.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0"><div style="background:#fff;border:1px solid #e8e8df;border-radius:13px;padding:14px"><b>SwapStay Trust</b><div class="muted small" style="margin-top:6px">Verificação opcional de identidade com documento, comparação facial e prova de vida por fornecedor especializado.</div><div style="font-size:12px;font-weight:850;color:#176b55;margin-top:10px">Faixa em estudo: R$ 39–59, pagamento único</div><span class="pill yellow" style="margin-top:8px">Em preparação</span></div><div style="background:#fff;border:1px solid #e8e8df;border-radius:13px;padding:14px"><b>Impulsionar anúncio</b><div class="muted small" style="margin-top:6px">Mais visibilidade para uma oportunidade, sem assinatura mensal obrigatória.</div><div style="font-size:12px;font-weight:850;color:#176b55;margin-top:10px">Referências em estudo: R$ 49/7 dias · R$ 119/15 dias</div><span class="pill yellow" style="margin-top:8px">Disponibilidade futura</span></div><div style="background:#fff;border:1px solid #e8e8df;border-radius:13px;padding:14px"><b>Troca Segura</b><div class="muted small" style="margin-top:6px">Uma camada opcional de apoio, formalização e conveniência quando as partes estiverem próximas de fechar.</div><div style="font-size:12px;font-weight:850;color:#176b55;margin-top:10px">Modelo em estudo: taxa de 5–8% ou valor fixo</div><span class="pill yellow" style="margin-top:8px">Estruturação futura</span></div></div><p class="muted small" style="margin:0">Os valores são hipóteses para validação, não ofertas ou cobranças disponíveis. Nenhum recurso pago é necessário para usar a comunidade. A verificação de identidade não garante uma transação segura; qualquer proteção, garantia ou cobertura da Troca Segura só será anunciada após estruturação jurídica e operacional.</p></div><div class="card"><b>Documentos e verificação</b><p class="muted small">Envie um documento de identidade para solicitar a análise do perfil. Comprovantes de propriedade podem ser anexados para análise adicional; o vínculo da cota ainda exige revisão específica. Os arquivos ficam em armazenamento privado.</p><div class="muted small">Solicitação atual: '+esc(ver?.status||'Não solicitada')+'</div><form id="documentform"><label class="label">Tipo de documento</label><select class="input" name="document_type" required><option value="identity">Documento de identidade</option><option value="ownership">Comprovante de propriedade</option><option value="other">Outro documento</option></select><label class="label">Arquivo (PDF, JPG, PNG ou WEBP; até 10 MB)</label><input class="input" type="file" name="document" accept=".pdf,image/jpeg,image/png,image/webp,application/pdf" required><button class="btn blue block">Enviar documento</button></form><div class="section"><h2>Documentos enviados</h2></div>'+(docRows.map(doc=>'<div class="row" style="padding:9px 0;border-top:1px solid var(--line)"><div><b>'+esc(({identity:'Documento de identidade',ownership:'Comprovante de propriedade',other:'Outro documento'})[doc.document_type]||doc.document_type)+'</b><div class="muted small">'+date(doc.created_at?.slice(0,10))+' · '+esc(doc.status)+'</div></div>'+(doc.signedUrl?'<a class="btn light sm" href="'+esc(doc.signedUrl)+'" target="_blank" rel="noopener">Abrir</a>':'<span class="muted small">Indisponível</span>')+'</div>').join('')||'<p class="muted small">Nenhum documento enviado ainda.</p>')+'<button class="btn green block" id="trustStart">Cadastrar CPF com segurança</button><p class="muted small">A verificação biométrica automática ainda não está configurada. A análise documental depende de revisão da equipe do SwapStay.</p><button class="btn light block" id="verificationRequest">Solicitar análise dos documentos</button>'+(profile?.account_roles?.includes('host')?'<p class="muted small">Modo anfitrião ativo.</p>':'<button class="btn blue block" id="activateHost">Ativar modo anfitrião</button>')+'</div><div class="card"><b>Conta</b><p class="muted small">Usuário autenticado pelo Supabase. Seus dados estão sujeitos às políticas de acesso da plataforma.</p><button class="btn red block" id="logout2">Sair da conta</button></div>';if(page==='settings'){document.querySelector('.my-social-profile')?.remove();const back=document.createElement('button');back.className='btn light sm';back.type='button';back.dataset.page='profile';back.textContent='← Voltar ao perfil';$('main').prepend(back)}else{const profileRoot=document.querySelector('.my-social-profile');if(profileRoot){let node=profileRoot.nextElementSibling;while(node){const next=node.nextElementSibling;node.remove();node=next}}}
  wireConnections(authenticatedUser.id,document.querySelector('.my-profile-stats'));
 if(page==='settings'&&$('trustStart')&&profile?.cpf_registered)$('trustStart').textContent='CPF cadastrado';
 if(page==='settings'&&authenticatedUser?.id){
@@ -2576,18 +2690,21 @@ $('verificationRequest')?.addEventListener('click',verification);
 $('documentform')?.addEventListener('submit',async e=>{e.preventDefault();const form=e.target,file=form.elements.document.files[0],type=form.elements.document_type.value;if(!file)return;if(file.size>10485760){toast('O arquivo precisa ter até 10 MB.');return}if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type)){toast('Formato não permitido. Envie PDF, JPG, PNG ou WEBP.');return}const safeName=file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');const path=user.id+'/'+crypto.randomUUID()+'-'+safeName;try{const upload=await uploadFileWithProgress('verification-documents',path,file);if(upload.error)throw upload.error;const saved=await sb.from('documents').insert({user_id:user.id,document_type:type,storage_path:path});if(saved.error){await sb.storage.from('verification-documents').remove([path]);throw saved.error}toast('Documento enviado com segurança.');await go('profile')}catch(uploadError){err(uploadError)}});$('logout2')?.addEventListener('click',signOut);
  const prefForm=$('notificationPreferencesForm');
  if(prefForm){
-  let contactPreferences=null;
+  let contactPreferences=null,storedPush=null;
+  const currentPrefs=()=>prefForm.isConnected&&user?.id===authenticatedUser.id;
   try{
    const [prefResult,searchResult,contactResult]=await Promise.all([
     sb.from('notification_preferences').select('*').eq('user_id',user.id).maybeSingle(),
     sb.from('saved_searches').select('id,query,active').eq('user_id',user.id).order('created_at',{ascending:false}).limit(30),
     sb.from('luma_contact_preferences').select('marketing_opt_in,allowed_channels,do_not_contact,quiet_hours,timezone').eq('user_id',user.id).maybeSingle()
    ]);
+   if(!currentPrefs())return;
    if(prefResult.error)throw prefResult.error;
    if(searchResult.error)throw searchResult.error;
    if(contactResult.error)throw contactResult.error;
    contactPreferences=contactResult.data||null;
    const p=prefResult.data||{};
+   storedPush={enabled:p.push_enabled===true,consent:p.push_consent_at||null};
    for(const key of ['in_app_enabled','match_alerts_enabled','community_digest_enabled','push_enabled','email_enabled','quiet_hours_enabled'])prefForm.elements[key].checked=p[key]??({in_app_enabled:true,match_alerts_enabled:true,community_digest_enabled:false,push_enabled:false,email_enabled:false,quiet_hours_enabled:true}[key]);
    prefForm.elements.email_consent.checked=!!p.email_consent_at;
    prefForm.elements.luma_invites_opt_in.checked=!!(contactPreferences?.marketing_opt_in&&!contactPreferences?.do_not_contact&&Array.isArray(contactPreferences?.allowed_channels)&&contactPreferences.allowed_channels.includes('in_app'));
@@ -2597,25 +2714,37 @@ $('documentform')?.addEventListener('submit',async e=>{e.preventDefault();const 
    const list=$('savedSearchPreferenceList');
    list.innerHTML=(searchResult.data||[]).map(x=>'<label class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span>'+esc(x.query)+'</span><span><input type="checkbox" data-saved-search="'+x.id+'" '+(x.active?'checked':'')+'> Ativa</span></label>').join('')||'<span>Você ainda não salvou buscas.</span>';
    list.querySelectorAll('[data-saved-search]').forEach(control=>control.addEventListener('change',async()=>{const r=await sb.from('saved_searches').update({active:control.checked,updated_at:new Date().toISOString()}).eq('id',control.dataset.savedSearch).eq('user_id',user.id);if(r.error){control.checked=!control.checked;err(r.error);return}toast(control.checked?'Busca reativada.':'Alertas desta busca pausados.');}));
-   $('pushPreferenceStatus').textContent=('Notification' in window)?('Permissão atual: '+Notification.permission+'. A inscrição push precisa estar ativa neste dispositivo.'): 'Este navegador não oferece Web Push.';
-  }catch(loadError){$('notificationPreferenceFeedback').textContent='Não foi possível carregar todas as preferências: '+(loadError.message||loadError)}
+   $('pushPreferenceStatus').textContent=pushText('Vale para todos os aparelhos registrados. Para configurar só este aparelho, abra Notificações.','Applies to all registered devices. Open Notifications to manage only this device.','Se aplica a todos los dispositivos registrados. Abre Notificaciones para gestionar solo este dispositivo.');
+  }catch(loadError){
+   if(!currentPrefs())return;
+   $('notificationPreferenceFeedback').textContent='Não foi possível carregar as preferências. Reabra a página antes de salvar.';
+   prefForm.removeAttribute('aria-busy');
+   return;
+  }
+  prefForm.removeAttribute('inert');
+  prefForm.removeAttribute('aria-busy');
   prefForm.addEventListener('submit',async ev=>{
-   ev.preventDefault();const d=new FormData(prefForm);const wantsPush=d.get('push_enabled')==='on';let pushAllowed=false;
-   if(wantsPush){
-    try{await enablePushNotifications();pushAllowed=true}
-    catch(pushError){$('notificationPreferenceFeedback').textContent=pushError.message||'Não foi possível ativar push.';return}
+   ev.preventDefault();
+   if(!currentPrefs()||!storedPush)return;
+   const d=new FormData(prefForm),pushAllowed=d.get('push_enabled')==='on';
+   if(pushAllowed&&!storedPush.enabled){
+    try{await enablePushNotifications()}
+    catch(pushError){if(currentPrefs())$('notificationPreferenceFeedback').textContent=pushError.message||'Não foi possível ativar push.';return}
    }
+   if(!currentPrefs())return;
    const emailConsent=d.get('email_consent')==='on',emailEnabled=d.get('email_enabled')==='on'&&emailConsent;
    if(d.get('email_enabled')==='on'&&!emailConsent){prefForm.elements.email_enabled.checked=false;toast('Marque o consentimento de e-mail para ativar essa preferência.');}
-   const payload={user_id:user.id,in_app_enabled:d.get('in_app_enabled')==='on',match_alerts_enabled:d.get('match_alerts_enabled')==='on',community_digest_enabled:d.get('community_digest_enabled')==='on',push_enabled:pushAllowed,email_enabled:emailEnabled,quiet_hours_enabled:d.get('quiet_hours_enabled')==='on',quiet_start:d.get('quiet_start')||'22:00',quiet_end:d.get('quiet_end')||'08:00',timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo',max_daily_alerts:Number(d.get('max_daily_alerts')||5),email_consent_at:emailConsent?new Date().toISOString():null,push_consent_at:pushAllowed?new Date().toISOString():null,updated_at:new Date().toISOString()};
+   const payload={user_id:user.id,in_app_enabled:d.get('in_app_enabled')==='on',match_alerts_enabled:d.get('match_alerts_enabled')==='on',community_digest_enabled:d.get('community_digest_enabled')==='on',push_enabled:pushAllowed,email_enabled:emailEnabled,quiet_hours_enabled:d.get('quiet_hours_enabled')==='on',quiet_start:d.get('quiet_start')||'22:00',quiet_end:d.get('quiet_end')||'08:00',timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Sao_Paulo',max_daily_alerts:Number(d.get('max_daily_alerts')||5),email_consent_at:emailConsent?new Date().toISOString():null,push_consent_at:pushAllowed?(storedPush.enabled?storedPush.consent:new Date().toISOString()):null,updated_at:new Date().toISOString()};
    const saved=await sb.from('notification_preferences').upsert(payload,{onConflict:'user_id'});
+   if(!currentPrefs())return;
    if(saved.error){err(saved.error);return}
+   storedPush={enabled:pushAllowed,consent:payload.push_consent_at};
    const inviteConsent=d.get('luma_invites_opt_in')==='on';
    if(inviteConsent&&!payload.in_app_enabled){prefForm.elements.luma_invites_opt_in.checked=false;$('notificationPreferenceFeedback').textContent='Para receber convites da Luma, ative também “Alertas no SwapStay”.';return}
    const existingChannels=contactPreferences?.marketing_opt_in&&Array.isArray(contactPreferences?.allowed_channels)?contactPreferences.allowed_channels.filter(x=>typeof x==='string'):[];
    const nextChannels=inviteConsent?[...new Set([...existingChannels,'in_app'])]:existingChannels.filter(x=>x!=='in_app');
    if(contactPreferences?.do_not_contact&&inviteConsent){prefForm.elements.luma_invites_opt_in.checked=false;$('notificationPreferenceFeedback').textContent='O contato está pausado na sua conta. Fale com o SAC se quiser rever essa configuração.';return}
-   if(contactPreferences||inviteConsent){const contactPayload={user_id:user.id,marketing_opt_in:inviteConsent||!!(contactPreferences?.marketing_opt_in&&nextChannels.length),allowed_channels:nextChannels,do_not_contact:!!contactPreferences?.do_not_contact,quiet_hours:contactPreferences?.quiet_hours||{start:'20:00',end:'08:00'},timezone:payload.timezone,updated_at:new Date().toISOString()};const contactSaved=await sb.from('luma_contact_preferences').upsert(contactPayload,{onConflict:'user_id'});if(contactSaved.error){$('notificationPreferenceFeedback').textContent='Preferências gerais salvas, mas não foi possível salvar o consentimento da Luma: '+(contactSaved.error.message||'tente novamente.');return}contactPreferences=contactPayload}
+   if(contactPreferences||inviteConsent){const contactPayload={user_id:user.id,marketing_opt_in:inviteConsent||!!(contactPreferences?.marketing_opt_in&&nextChannels.length),allowed_channels:nextChannels,do_not_contact:!!contactPreferences?.do_not_contact,quiet_hours:contactPreferences?.quiet_hours||{start:'20:00',end:'08:00'},timezone:payload.timezone,updated_at:new Date().toISOString()};const contactSaved=await sb.from('luma_contact_preferences').upsert(contactPayload,{onConflict:'user_id'});if(!currentPrefs())return;if(contactSaved.error){$('notificationPreferenceFeedback').textContent='Preferências gerais salvas, mas não foi possível salvar o consentimento da Luma: '+(contactSaved.error.message||'tente novamente.');return}contactPreferences=contactPayload}
    $('notificationPreferenceFeedback').textContent=inviteConsent?'Preferências salvas. A Luma poderá enviar convites dentro do app, respeitando seu horário silencioso e o limite de frequência.':'Preferências salvas. Convites da Luma ficam desativados se você não os autorizou.';
    toast('Preferências atualizadas.');
   });
