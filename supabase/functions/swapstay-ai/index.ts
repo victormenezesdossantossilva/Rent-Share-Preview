@@ -23,7 +23,7 @@ async function callOpenAIFallback(systemText: string, history: any[], maxTokens 
     const useRouter = !OPENAI_KEY && !!OPENROUTER_KEY;
     const response = await fetch(useRouter ? "https://openrouter.ai/api/v1/chat/completions" : "https://api.openai.com/v1/chat/completions", {
       method: "POST",
-      headers: { "Authorization": "Bearer " + (useRouter ? OPENROUTER_KEY : OPENAI_KEY), "Content-Type": "application/json", ...(useRouter ? { "HTTP-Referer": "https://rent-share-preview2.pages.dev", "X-Title": "SwapStay Luma" } : {}) },
+      headers: { "Authorization": "Bearer " + (useRouter ? OPENROUTER_KEY : OPENAI_KEY), "Content-Type": "application/json", ...(useRouter ? { "HTTP-Referer": "https://swapstay.com.br", "X-Title": "SwapStay Luma" } : {}) },
       body: JSON.stringify({ model: useRouter ? OPENROUTER_MODEL : OPENAI_MODEL, messages, max_tokens: maxTokens, temperature: 0.65 }),
       signal: AbortSignal.timeout(12000),
     });
@@ -45,7 +45,7 @@ const OWNER_EMAIL = "victormenezes.newstyle@gmail.com";
 const OWNER_USER_ID = "24304604-f770-40e4-83a8-f8c9b28cebfc";
 const MODEL = "gemini-3.5-flash-lite";
 const MODEL_FALLBACKS: string[] = ["gemini-3.1-flash-lite"];
-const ALLOWED_ORIGINS = new Set(["https://rent-share-preview2.pages.dev"]);
+const ALLOWED_ORIGINS = new Set(["https://swapstay.com.br", "https://rent-share-preview2.pages.dev"]);
 
 function cors(origin: string | null) {
   const allowed = origin && (ALLOWED_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.rent-share-preview2\.pages\.dev$/.test(origin)) ? origin : "https://rent-share-preview2.pages.dev";
