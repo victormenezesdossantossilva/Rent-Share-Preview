@@ -1,7 +1,7 @@
 # SwapStay • Global Edition • 30/12/2026
 
 ## Continuidade
-- Última publicação no checkpoint 25, main 985527c. A cópia de código anterior é backup/cloudflare-e92c750.
+- Última publicação no checkpoint 26, main 197837a. A cópia de código anterior é backup/cloudflare-985527c.
 - Orientação de Victor em 31/12/2026 para as próximas entregas do site. Depois de validar o que mudou, publicar a interface compatível no domínio oficial https://swapstay.com.br/ e incluir o link na resposta. Conferir os arquivos servidos pelo domínio. Preservar a produção anterior para retorno e mudanças de terceiros. Essa orientação para o site não ativa serviços de banco ainda em homologação.
 - Base GitHub main: 332c39df41fb721f3364dec819a9d0c2ca20a2f8 (PR 83, primeiro carregamento de Explorar). Backup de código: backup/global-20261230-332c39d. Trabalho: feature/global-20261230. Atualizar main somente a partir da ponta conferida, sem forçar o histórico.
 - Não havia SWAPSTAY_PROGRESS.md na base. Site estático, sem build React/Vite, módulos JS, CSS versionado, SW v73, Supabase Postgres/Auth/Storage/Edge. O checkout foi completado e conferido pela árvore Git. Backup de dados e restauração ainda sem confirmação.
@@ -197,3 +197,10 @@ Ler a última seção deste arquivo e consultar o histórico da branch. As conta
   7. Idiomas, localização, confiança e documentação institucional.
   8. Homologação integrada, acessibilidade, regressões e aceite final.
 - Próxima ação para a primeira frente. Ao abrir o link de Explorar com as requisições externas interrompidas, o navegador levou cerca de 14 segundos para mostrar o catálogo local. Priorizar esse caso e manter a recuperação quando a rede voltar.
+
+## Checkpoint 26 — Explorar com conexão instável em 31/12/2026
+- A produção 985527c e a integração ad8bed9 passaram nas seis e quatro verificações respectivas. Publicação 197837a61b59e57550713d5f51cf6648f7433d3c, Pages db7860a7, versão global-v17 e cache v90. Verificados 16 arquivos servidos em https://swapstay.com.br/ com resposta 200 e conteúdo idêntico ao da publicação. O ponto de retorno do código é backup/cloudflare-985527c. Nenhuma mudança no Supabase.
+- O carregamento em Explorar repetia consultas indisponíveis em sequência. Ao retomar ou abrir pelo link, a tela limita a espera da consulta ao catálogo. O aviso de falha tem opção de atualização em português, espanhol e inglês. A pessoa pode repetir o carregamento sem perder a busca ou ser levada de volta se já tiver saído. A lista pública em cache e os guias locais são informativos. A tela separa falha de consulta de ausência de anúncios de membros.
+- Simulação controlada em Chromium com o site servido localmente e as chamadas externas interrompidas. Em 390 px o link abriu em 14,47 s na base e em 0,21 a 0,28 s nas repetições da nova versão. Em 320 px foram exibidos dez guias, zero anúncios de usuários e largura igual à da tela. Não é uma medição da rede de produção.
+- Passaram 93 testes locais de navegador, com o diagnóstico externo de imagens omitido, 13 scripts da publicação, 21 da integração e a atualização local do worker v89 para v90. Dois novos cenários cobriram a recuperação após falha, toque duplicado e resposta atrasada após navegação. Não houve teste de entrega de push em aparelho real.
+- Continuam oito frentes abertas, descritas no checkpoint 25. A primeira avançou com o desempenho da busca. O número de checkpoints depende dos resultados das validações e não deriva das 31 seções. No próximo checkpoint, conferir a ponta da main e da branch, revisar instalação e ativação das notificações no domínio oficial e separar o que pode ser reproduzido localmente dos testes que exigem aparelhos reais. Preservar os retornos de recuperação de senha até validar a configuração de autenticação.

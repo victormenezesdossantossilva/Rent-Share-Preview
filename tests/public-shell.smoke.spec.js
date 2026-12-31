@@ -2646,3 +2646,69 @@ test('Explore public link on a new document takes priority over the previous mem
   await expect(page.locator('[data-filter="Todos"]')).toHaveClass(/active/);
   await expect(page.locator('#helpSearch')).toHaveCount(0);
 });
+
+test('Explore interrupted connection offers one retry and restores the latest results',async({page})=>{
+  let disconnected=true,reads=0,hosts=0;
+  await page.route('**/rest/v1/resorts?*',route=>{
+    if(route.request().method()==='OPTIONS')return route.fallback();
+    reads++;
+    return disconnected?route.abort('internetdisconnected'):route.fallback();
+  });
+  await page.route('**/rest/v1/host_properties?*',route=>{
+    if(route.request().method()==='OPTIONS')return route.fallback();
+    hosts++;
+    return disconnected?route.abort('internetdisconnected'):route.fallback();
+  });
+  await page.goto(new URL('/#explore',baseURL).href,{waitUntil:'domcontentloaded'});
+  const retry=page.locator('#exploreRetryCatalog');
+  await expect(retry).toBeVisible();
+  await expect(page.locator('#exploreRetryHosts')).toBeVisible();
+  expect([reads,hosts]).toEqual([1,1]);
+  await expect(page.locator('.explore-resort-grid .resort-card').first()).toBeVisible();
+  await expect(page.locator('.explore-offer-grid .market-card')).toHaveCount(0);
+  await retry.click();
+  await expect(page.locator('#exploreCatalogStatus [role="status"]')).toContainText('Confira sua conexão');
+  await expect(retry).toBeEnabled();
+  expect(reads).toBe(2);
+  await page.locator('#exploresearch').fill('Aquiraz');
+  await page.locator('#exploresearch').press('Tab');
+  await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(0);
+  disconnected=false;
+  await retry.evaluate(b=>{b.click();b.click()});
+  await expect(retry).toHaveCount(0);
+  await expect(page.locator('#exploreRetryHosts')).toHaveCount(0);
+  await expect(page.locator('#exploresearch')).toHaveValue('Aquiraz');
+  await expect(page.locator('.explore-resort-grid')).toContainText('Beach Park');
+  expect(reads).toBe(3);
+});
+
+test('Explore interrupted connection keeps the cached view and ignores a late retry after navigation',async({page})=>{
+  const rows=await prepareExploreReload(page);
+  await page.evaluate(rows=>{
+    localStorage.setItem('swapstay:public-resort-catalog:v3',JSON.stringify({rows,savedAt:Date.now()}));
+  },rows);
+  let count=0,release,started;
+  const paused=new Promise(resolve=>{release=resolve});
+  const pending=new Promise(resolve=>{started=resolve});
+  await page.route('**/rest/v1/resorts?*',async route=>{
+    if(route.request().method()==='OPTIONS')return route.fallback();
+    if(++count===1)return route.abort('internetdisconnected');
+    started();await paused;return route.fallback();
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  const retry=page.locator('#exploreRetryCatalog');
+  await expect(retry).toBeVisible();
+  await expect(page.locator('.explore-resort-grid .resort-card')).toHaveCount(48);
+  const finished=page.waitForResponse(r=>r.url().includes('/rest/v1/resorts?')&&r.request().method()==='GET');
+  try {
+    await retry.click();
+    await pending;
+    await expect(retry).toBeDisabled();
+    await page.evaluate(()=>window.go('help'));
+  } finally {release()}
+  await finished;
+  await page.waitForFunction(()=>!window.catalogUnavailable);
+  await expect(page.locator('#helpSearch')).toBeVisible();
+  await expect(page.locator('#exploresearch')).toHaveCount(0);
+  expect(count).toBe(2);
+});
