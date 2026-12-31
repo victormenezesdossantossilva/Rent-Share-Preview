@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261230-global-v14');
+const staysModule=()=>import('./stays.js?v=20261231-global-v15');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -2096,7 +2096,7 @@ async function deleteOwnPostModal(id){if(!user)return;const [postRes,mediaRes]=a
 
 async function deleteOwnStory(id){if(!user)return;const r=await sb.from('stories').select('id,author_id,media_url').eq('id',id).eq('author_id',user.id).single();if(r.error)throw r.error;modal('Excluir story','<p>Deseja excluir este story? Ele deixará de aparecer para todos.</p><div class="row"><button class="btn light" data-close>Cancelar</button><button class="btn red" id="confirmDeleteOwnStory">Excluir story</button></div>');$('confirmDeleteOwnStory').onclick=async()=>{const btn=$('confirmDeleteOwnStory');btn.disabled=true;try{const del=await sb.from('stories').delete().eq('id',id).eq('author_id',user.id);if(del.error)throw del.error;const marker='/storage/v1/object/public/post-media/',raw=(r.data.media_url||'').split(marker)[1]?.split('?')[0];if(raw){const rm=await sb.storage.from('post-media').remove([raw.split('/').map(decodeURIComponent).join('/')]);if(rm.error)console.warn('Mídia do story não removida:',rm.error.message)}closeModal();toast('Story excluído.');await go('profile')}catch(ex){err(ex);btn.disabled=false}}}
 
-async function sharePost(id){const post=posts.find(p=>p.id===id);const url=location.origin+location.pathname+'?post='+encodeURIComponent(id)+'#post-'+id;try{if(navigator.share){await navigator.share({title:'SwapStay — publicação',url});await track('post_share',post?.location,post?.resort_id,{post_id:id,author_id:post?.author_id})}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);await track('post_share',post?.location,post?.resort_id,{post_id:id,author_id:post?.author_id});toast('Link da publicação copiado.')}else toast('Copie o endereço da página para compartilhar.')}catch(ex){if(ex.name!=='AbortError')err(ex)}}
+async function sharePost(id){const post=posts.find(p=>p.id===id);const url='https://swapstay.com.br/?post='+encodeURIComponent(id)+'#post-'+encodeURIComponent(id);try{if(navigator.share){await navigator.share({title:'SwapStay — publicação',url});await track('post_share',post?.location,post?.resort_id,{post_id:id,author_id:post?.author_id})}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);await track('post_share',post?.location,post?.resort_id,{post_id:id,author_id:post?.author_id});toast('Link da publicação copiado.')}else toast('Copie o endereço da página para compartilhar.')}catch(ex){if(ex.name!=='AbortError')err(ex)}}
 
 async function openPostDetail(id){
  if(!id)return;

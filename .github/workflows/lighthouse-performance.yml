@@ -6,7 +6,7 @@ on:
       base_url:
         description: Public URL to audit
         required: false
-        default: https://rent-share-preview2.pages.dev
+        default: https://swapstay.com.br
   push:
     branches: [main]
     paths:
@@ -34,13 +34,13 @@ jobs:
         run: npm install --no-save lighthouse
       - name: Audit production (mobile)
         env:
-          TARGET_URL: ${{ github.event.inputs.base_url || 'https://rent-share-preview2.pages.dev' }}
+          TARGET_URL: ${{ github.event.inputs.base_url || 'https://swapstay.com.br' }}
         run: |
           mkdir -p lighthouse-results
           npx lighthouse "$TARGET_URL" --chrome-path="$(which chrome)" --chrome-flags="--headless --no-sandbox" --preset=perf --form-factor=mobile --throttling-method=simulate --output=json --output=html --output-path=./lighthouse-results/mobile
       - name: Audit production (desktop)
         env:
-          TARGET_URL: ${{ github.event.inputs.base_url || 'https://rent-share-preview2.pages.dev' }}
+          TARGET_URL: ${{ github.event.inputs.base_url || 'https://swapstay.com.br' }}
         run: |
           npx lighthouse "$TARGET_URL" --chrome-path="$(which chrome)" --chrome-flags="--headless --no-sandbox" --preset=desktop --output=json --output=html --output-path=./lighthouse-results/desktop
       - name: Summarize key metrics

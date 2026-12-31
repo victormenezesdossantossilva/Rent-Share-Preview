@@ -346,7 +346,7 @@ function aiAddOffers(offers){
   if(item.listing_type==='rental'&&item.price!=null){try{price.textContent=new Intl.NumberFormat(locale,{style:'currency',currency:item.currency||'BRL'}).format(Number(item.price))}catch{price.textContent=String(item.price)}}else price.textContent=appLanguage==='en'?'Exchange offer':appLanguage==='es'?'Propuesta de intercambio':'Oferta para troca';
   const action=document.createElement('button');action.type='button';action.className='swap-ai-offer-action';action.textContent=appLanguage==='en'?'View week and request →':appLanguage==='es'?'Ver semana y solicitar →':'Ver semana e solicitar →';action.dataset.listing=item.id;
   bottom.append(price,action);card.appendChild(bottom);
-  const link=document.createElement('a');link.className='swap-ai-offer-link';link.href='https://rent-share-preview2.pages.dev/?openListing='+encodeURIComponent(item.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent=appLanguage==='en'?'Open shareable link ↗':appLanguage==='es'?'Abrir enlace ↗':'Abrir link direto ↗';card.appendChild(link);wrap.appendChild(card);
+  const link=document.createElement('a');link.className='swap-ai-offer-link';link.href='https://swapstay.com.br/?openListing='+encodeURIComponent(item.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent=appLanguage==='en'?'Open shareable link ↗':appLanguage==='es'?'Abrir enlace ↗':'Abrir link direto ↗';card.appendChild(link);wrap.appendChild(card);
  });
  aiMsgs.appendChild(wrap);aiMsgs.scrollTop=aiMsgs.scrollHeight;
 }
@@ -363,7 +363,7 @@ function aiAddResorts(resorts){
   const title=document.createElement('strong');title.textContent=item.name||'Resort';const badge=document.createElement('span');badge.textContent='CATÁLOGO';top.append(title,badge);card.appendChild(top);
   const place=document.createElement('div');place.className='swap-ai-offer-place';place.textContent=[item.city,item.state,item.country].filter(Boolean).join(' · ');card.appendChild(place);
   if(item.description){const desc=document.createElement('p');desc.className='swap-ai-resort-description';desc.textContent=item.description;card.appendChild(desc)}
-  const link=document.createElement('a');link.className='swap-ai-offer-link';link.href='https://rent-share-preview2.pages.dev/?openResort='+encodeURIComponent(item.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Ver fotos e detalhes ↗';card.appendChild(link);
+  const link=document.createElement('a');link.className='swap-ai-offer-link';link.href='https://swapstay.com.br/?openResort='+encodeURIComponent(item.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Ver fotos e detalhes ↗';card.appendChild(link);
   if(item.website_url){const official=document.createElement('a');official.className='swap-ai-offer-link';official.href=item.website_url;official.target='_blank';official.rel='noopener noreferrer';official.textContent='Site oficial do resort ↗';card.appendChild(official)}
   wrap.appendChild(card);
  });
