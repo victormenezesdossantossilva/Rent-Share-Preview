@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261231-global-v17');
+const staysModule=()=>import('./stays.js?v=20261231-global-v18');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -2723,7 +2723,16 @@ let pushRegistrationTask=null;
 function enablePushNotifications(){
  const owner=user?.id;
  if(pushRegistrationTask&&pushRegistrationTask.owner!==owner)return Promise.reject(new Error('A conta mudou. Tente novamente.'));
- if(!pushRegistrationTask)pushRegistrationTask={owner,promise:activatePush().finally(()=>{pushRegistrationTask=null})};
+ if(!pushRegistrationTask){
+  const promise=activatePush().catch(error=>{
+   // Permission can succeed even when enrollment fails. Re-read this device only.
+   if(owner&&owner===user?.id&&page==='notifications'){
+    void refreshPushPanel(document.querySelector('.device-push'),owner);
+   }
+   throw error;
+  }).finally(()=>{pushRegistrationTask=null});
+  pushRegistrationTask={owner,promise};
+ }
  return pushRegistrationTask.promise;
 }
 async function activatePush(){
@@ -2805,8 +2814,7 @@ const pushMessages={
  unknown:['Não foi possível conferir este aparelho. Verifique a conexão e tente de novo.','Could not check this device. Check your connection and retry.','No se pudo comprobar este dispositivo. Revisa la conexión e inténtalo de nuevo.']
 };
 function pushEnvironment(){
- const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
- if(ios&&navigator.standalone!==true&&!matchMedia('(display-mode: standalone)').matches)return 'install';
+ if(window.swapstayInstall.isIOS()&&!window.swapstayInstall.isStandalone())return 'install';
  if(!window.isSecureContext||!navigator.serviceWorker||!window.PushManager||!window.Notification)return 'unsupported';
  return Notification.permission==='granted'?null:Notification.permission==='denied'?'denied':'permission';
 }
@@ -2851,13 +2859,15 @@ const pushReads=new WeakMap();
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden||page!=='notifications'||!user?.id)return;
  const root=document.querySelector('.device-push');
- if(root&&root.dataset.permission!==(pushEnvironment()||'granted'))void refreshPushPanel(root,user.id);
+ // Subscriptions and account preferences can change without a permission change.
+ if(root&&!pushRegistrationTask&&!root.querySelector('[aria-busy="true"]'))void refreshPushPanel(root,user.id);
 });
 async function refreshPushPanel(root,owner){
  if(!root||!owner||!root.isConnected||user?.id!==owner)return;
  const read={};
  pushReads.set(root,read);
  root.dataset.permission=pushEnvironment()||'granted';
+ root.dataset.state='checking';
  const current=()=>pushReads.get(root)===read&&root.isConnected&&owner===user?.id&&page==='notifications';
  const status=root.querySelector('[role=status]'),actions=root.querySelector('.device-actions');
  status.textContent=pushText(...pushMessages.checking);
