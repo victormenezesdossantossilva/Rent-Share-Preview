@@ -13,6 +13,15 @@ if(!window.supabase?.createClient){
 }
 const SUPA_URL='https://zefkspyjhpdcsqtyobck.supabase.co';
 const SUPA_KEY='sb_publishable_dcCHrPRnjKNHjkN4HdGcag_g1OWSVjq';
+// Only the Auth SDK can confirm recovery. A URL alone must never select an account.
+const recoveryLanding=[new URLSearchParams(location.hash.slice(1)),new URLSearchParams(location.search)]
+ .some(params=>params.get('type')==='recovery');
+let recovery=null;
+if(recoveryLanding){
+ let confirm;
+ const verified=new Promise(resolve=>{confirm=resolve});
+ recovery={verified,confirm,owner:null,busy:false,leaving:false};
+}
 const sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 window.__swapstaySupabase=sb;
 const $=id=>document.getElementById(id);
@@ -100,11 +109,16 @@ async function translateSwapStay(lang,save=true,root=document.body){
  if(description){const next=translateValue(description.content);if(next!==description.content)description.content=next}}
  document.querySelectorAll('[data-language]').forEach(button=>button.classList.toggle('active',button.dataset.language===appLanguage));
 }
+function preferredLanguage(){
+ let lang;
+ try{lang=localStorage.getItem('swapstay-language')}catch{}
+ return ['pt','en','es'].includes(lang)?lang:'pt';
+}
 function initLanguage(){
- let lang='pt';try{lang=localStorage.getItem('swapstay-language')||'pt'}catch(e){}
+ const lang=preferredLanguage();
  // O idioma padrão da interface já é português. Evite percorrer todo o DOM e
  // executar centenas de substituições regex no primeiro carregamento.
- appLanguage=['pt','en','es'].includes(lang)?lang:'pt';
+ appLanguage=lang;
  if(appLanguage==='pt'){
   document.documentElement.lang='pt-BR';
   document.querySelectorAll('[data-language]').forEach(button=>button.classList.toggle('active',button.dataset.language==='pt'));
@@ -214,7 +228,7 @@ function err(e){
  toast(match?match[1]:(raw||'Ocorreu um erro. Tente novamente.'));
 }
 const nativeAddEventListener=EventTarget.prototype.addEventListener;
-EventTarget.prototype.addEventListener=function(type,listener,options){if(type==='submit'&&this instanceof HTMLFormElement&&this.id!=='authform'&&this.id!=='eraseForm'&&this.id!=='sendform'&&this.id!=='cpfRegistrationForm'&&this.id!=='ssCustomGroupForm'&&typeof listener==='function'){const form=this;const wrapped=async function(event){if(form.dataset.busySubmit==='1'){event.preventDefault();return}form.dataset.busySubmit='1';const button=form.querySelector('button[type="submit"],button:not([type])');const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Processando…'}startLoading('Salvando informações…');try{return await listener.call(this,event)}finally{if(button){button.disabled=false;button.textContent=previous||'Enviar'}delete form.dataset.busySubmit;finishLoading()}};return nativeAddEventListener.call(this,type,wrapped,options)}return nativeAddEventListener.call(this,type,listener,options)}
+EventTarget.prototype.addEventListener=function(type,listener,options){if(type==='submit'&&this instanceof HTMLFormElement&&this.id!=='authform'&&this.id!=='recoverywrap'&&this.id!=='eraseForm'&&this.id!=='sendform'&&this.id!=='cpfRegistrationForm'&&this.id!=='ssCustomGroupForm'&&typeof listener==='function'){const form=this;const wrapped=async function(event){if(form.dataset.busySubmit==='1'){event.preventDefault();return}form.dataset.busySubmit='1';const button=form.querySelector('button[type="submit"],button:not([type])');const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Processando…'}startLoading('Salvando informações…');try{return await listener.call(this,event)}finally{if(button){button.disabled=false;button.textContent=previous||'Enviar'}delete form.dataset.busySubmit;finishLoading()}};return nativeAddEventListener.call(this,type,wrapped,options)}return nativeAddEventListener.call(this,type,listener,options)}
 function head(t,s,extra){return '<div class="head"><div><h1>'+t+'</h1><div class="muted small">'+(s||'')+'</div></div>'+(extra||'')+'</div>'}
 function navIcon(name){const p={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plane:'<path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/>', 'layout-dashboard':'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>', 'user-round':'<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>', 'users-round':'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', 'message-circle':'<path d="M21 11.5a8.5 8.5 0 0 1-12.7 7.4L3 21l2.1-5.3A8.5 8.5 0 1 1 21 11.5Z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>', 'briefcase-business':'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>',heart:'<path d="M20.8 8.7c0 5.5-8.8 11.3-8.8 11.3S3.2 14.2 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z"/>','calendar-days':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',luggage:'<rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2M8 21v-3M16 21v-3M8 11v6M16 11v6"/>','messages-square':'<path d="M21 15a3 3 0 0 1-3 3H8l-5 3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/><path d="M8 9h8M8 13h5"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',star:'<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>','circle-help':'<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.7c-1.2 1.2-1.9 1.4-1.9 3M12 17h.01"/>','chart-no-axes-combined':'<path d="M3 3v18h18M7 14l4-4 4 3 6-7"/><path d="M17 6h4v4"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};return '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(p[name]||p['circle-help'])+'</svg>'}
 function navMarkup(){return navs.filter(n=>n[0]!=='executive'||isLumaAdmin).map(n=>'<button class="navbtn '+(page===n[0]?'active':'')+'" data-page="'+n[0]+'" '+(page===n[0]?'aria-current="page"':'')+'><span>'+navIcon(n[1])+'</span>'+n[2]+(n[0]==='notifications'&&unreadNotificationCount?'<i class="nav-unread-count">'+(unreadNotificationCount>99?'99+':unreadNotificationCount)+'</i>':'')+(n[0]==='chat'&&unreadMessageCount?'<i class="nav-unread-count">'+(unreadMessageCount>99?'99+':unreadMessageCount)+'</i>':'')+'</button>').join('')}
@@ -323,9 +337,98 @@ async function callApi(op,body,expectedOwner){
 function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261231-global-v18').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261231-global-v19').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
-async function savePassword(){const module=await ensureAuthScreens();return module.savePassword()}
+function resetText(pt,en,es){return ({pt,en,es})[appLanguage]||pt}
+function showPasswordForm(){
+ document.documentElement.lang=appLanguage==='pt'?'pt-BR':appLanguage;
+ $('brandIntro')?.remove();
+ $('app').classList.add('hidden');
+ $('auth').classList.add('recovering');
+ $('auth').setAttribute('aria-labelledby','resetTitle');
+ $('authmsg').setAttribute('data-no-translate','');
+ $('closeauth').setAttribute('aria-label',resetText('Cancelar recuperação','Cancel recovery','Cancelar recuperación'));
+ $('resetTitle').textContent=resetText('Crie uma nova senha','Create a new password','Crea una nueva contraseña');
+ $('resetLabel').textContent=resetText('Nova senha','New password','Nueva contraseña');
+ $('resetHint').textContent=resetText('Use pelo menos 8 caracteres, com letra maiúscula, minúscula, número e símbolo.',
+  'Use at least 8 characters with uppercase and lowercase letters, a number and a symbol.',
+  'Usa al menos 8 caracteres con mayúscula, minúscula, número y símbolo.');
+ $('savepassword').textContent=resetText('Salvar nova senha','Save password','Guardar contraseña');
+ $('recoverywrap').classList.remove('hidden');
+ $('newpassword').value='';
+ openAuth();authMsg('');$('newpassword').focus();
+}
+function clearPasswordForm(){
+ recovery=null;
+ $('newpassword').value='';
+ $('recoverywrap').classList.add('hidden');
+ $('auth').classList.remove('recovering');
+ $('auth').setAttribute('aria-labelledby','authheading');
+ $('authmsg').removeAttribute('data-no-translate');
+ $('closeauth').setAttribute('aria-label',resetText('Fechar janela de login','Close login','Cerrar inicio de sesión'));
+ authMsg('');
+}
+function exitChangedRecovery(){
+ clearPasswordForm();
+ clearAccountUI();
+ location.replace(location.pathname);
+}
+async function savePassword(cancel=false){
+ const task=recovery;
+ if(!task?.owner||task.busy)return;
+ task.busy=true;
+ const button=$('savepassword');
+ button.disabled=true;button.setAttribute('aria-busy','true');
+ $('closeauth').disabled=true;
+ $('newpassword').readOnly=true;
+ try{
+  const module=cancel?null:await ensureAuthScreens();
+  const {data,error}=await sb.auth.getSession();
+  if(task!==recovery)return;
+  if(error)throw error;
+  if(data?.session?.user?.id!==task.owner){exitChangedRecovery();return}
+  if(!cancel&&!task.saved){
+   if(!await module.savePassword(task.owner)||task!==recovery)return;
+   task.saved=true;
+   $('newpassword').value='';
+  }
+  // The older Pages host and the official domain cannot share the recovery session.
+  // End only this local session before opening the official login, without URL credentials.
+  if(cancel||location.origin==='https://rent-share-preview2.pages.dev'){
+   task.leaving=true;
+   // Local sign-out emits SIGNED_OUT even if the final network request fails.
+   const result=await sb.auth.signOut({scope:'local'}).catch(error=>({error}));
+   if(task!==recovery)return;
+   task.leaving=false;
+   if(result.error&&!task.localEnded)throw result.error;
+   clearPasswordForm();clearAccountUI();
+   location.replace(cancel?location.pathname+'?login=1':'https://swapstay.com.br/?login=1');
+   return;
+  }
+  clearPasswordForm();
+  $('auth').classList.add('hidden');
+  toast(resetText('Senha atualizada.','Password updated.','Contraseña actualizada.'));
+  await boot();
+ }catch{
+  if(task!==recovery)return;
+  task.leaving=false;
+  if(task.saved){
+   button.textContent=resetText('Continuar','Continue','Continuar');
+   authMsg(resetText('Senha atualizada. Verifique a conexão e toque em Continuar para sair desta sessão.',
+    'Password updated. Check your connection and tap Continue to sign out.',
+    'Contraseña actualizada. Comprueba tu conexión y pulsa Continuar para cerrar la sesión.'));
+  }else authMsg(resetText('Verifique sua conexão e tente novamente.','Check your connection and try again.','Comprueba tu conexión e inténtalo de nuevo.'));
+ }finally{
+  if(!recovery||task===recovery){
+   task.busy=false;button.disabled=false;button.removeAttribute('aria-busy');
+   $('newpassword').readOnly=!!recovery?.saved;$('closeauth').disabled=false;
+  }
+ }
+}
+// Both password recovery entry points use the same confirmed return origin.
+function requestPasswordReset(email){
+ return sb.auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:'https://rent-share-preview2.pages.dev/'});
+}
 async function forgot(){const module=await ensureAuthScreens();return module.forgot()}
 async function oauth(provider){const module=await ensureAuthScreens();return module.oauth(provider)}
 async function sendOtp(){const module=await ensureAuthScreens();return module.sendOtp()}
@@ -346,6 +449,7 @@ window.addEventListener('hashchange',()=>{
 });
 
 function boot(){
+ if(recovery)return Promise.resolve();
  initLanguage();
  if(bootPromise)return bootPromise;
  startLoading('Conectando ao SwapStay…','Verificando sua sessão e carregando seus dados');
@@ -1391,6 +1495,7 @@ const lazyScreenBridge = {
   get revealApp(){return revealApp},
   get runInstallPrompt(){return runInstallPrompt},
   get saveFeedPreferences(){return saveFeedPreferences},
+  get requestPasswordReset(){return requestPasswordReset},
   get savePassword(){return savePassword},
   get sendOtp(){return sendOtp},
   get setAuthMode(){return setAuthMode},
@@ -1425,17 +1530,17 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261231-global-v18';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261231-global-v19';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261231-global-v18&retry='+secondaryRetries):import('/secondary-screens.js?v=20261231-global-v18')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261231-global-v19&retry='+secondaryRetries):import('/secondary-screens.js?v=20261231-global-v19')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
-function openAuth(message){$('auth').classList.remove('hidden');if(message)authMsg(message)}function closeAuth(){$('auth').classList.add('hidden')}let signingOut=false;
+function openAuth(message){$('auth').classList.remove('hidden');if(message)authMsg(message)}function closeAuth(){if(recovery){void savePassword(true);return}$('auth').classList.add('hidden')}let signingOut=false;
 try{
  const notice=sessionStorage.getItem('ss-erased');
  if(notice){sessionStorage.removeItem('ss-erased');setTimeout(()=>toast(notice),750)}
@@ -1542,7 +1647,7 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSwapstayNoticePopover()});
 
-document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const busy=!!(b.dataset.notificationOpenchat||b.dataset.notificationExchanges||b.dataset.notificationRentals||b.dataset.follow||b.dataset.msgrequestaccept||b.dataset.msgrequestdecline||b.dataset.chatmain||b.dataset.chatrequesttab||b.dataset.postdelete||b.dataset.postmenu||b.dataset.profilepostmenu||b.dataset.profiledelete||b.dataset.profilestorydelete||b.dataset.storymenu||b.dataset.storyedit||b.dataset.storydeleteconfirm||b.dataset.storydelete||b.id==='savepassword'||b.id==='verifyotp'||b.id==='signout'||b.dataset.listing||b.dataset.resort||b.dataset.saveListing||b.dataset.interestRent||b.dataset.interestExchange||b.dataset.rent||b.dataset.confirmexchange||b.dataset.weekstatus||b.dataset.contact||b.dataset.createstory||b.dataset.story||b.dataset.publishquick||b.dataset.like||b.dataset.postsave||b.dataset.postreport||b.dataset.follow||b.dataset.messageuser||b.dataset.respond||b.dataset.rentalrespond||b.dataset.cancelexchange||b.dataset.openchat||b.dataset.readnotice||b.hasAttribute('data-readall')||b.hasAttribute('data-enablepush')||b.hasAttribute('data-disablepush')||b.dataset.verification||b.dataset.reload||b.dataset.findmatches);const oldButtonText=b.textContent;if(busy){b.disabled=true;b.setAttribute('aria-busy','true')}try{
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const busy=!!(b.dataset.notificationOpenchat||b.dataset.notificationExchanges||b.dataset.notificationRentals||b.dataset.follow||b.dataset.msgrequestaccept||b.dataset.msgrequestdecline||b.dataset.chatmain||b.dataset.chatrequesttab||b.dataset.postdelete||b.dataset.postmenu||b.dataset.profilepostmenu||b.dataset.profiledelete||b.dataset.profilestorydelete||b.dataset.storymenu||b.dataset.storyedit||b.dataset.storydeleteconfirm||b.dataset.storydelete||b.id==='verifyotp'||b.id==='signout'||b.dataset.listing||b.dataset.resort||b.dataset.saveListing||b.dataset.interestRent||b.dataset.interestExchange||b.dataset.rent||b.dataset.confirmexchange||b.dataset.weekstatus||b.dataset.contact||b.dataset.createstory||b.dataset.story||b.dataset.publishquick||b.dataset.like||b.dataset.postsave||b.dataset.postreport||b.dataset.follow||b.dataset.messageuser||b.dataset.respond||b.dataset.rentalrespond||b.dataset.cancelexchange||b.dataset.openchat||b.dataset.readnotice||b.hasAttribute('data-readall')||b.hasAttribute('data-enablepush')||b.hasAttribute('data-disablepush')||b.dataset.verification||b.dataset.reload||b.dataset.findmatches);const oldButtonText=b.textContent;if(busy){b.disabled=true;b.setAttribute('aria-busy','true')}try{
 if(b.hasAttribute('data-mobile-more-page')){const targetPage=b.dataset.page;closeModal();if(targetPage)await go(targetPage);return}if(b.hasAttribute('data-mobile-more')){openMobileNavigationMenu();return}if(b.id==='accountbtn'){openAuth();return}if(b.id==='closeauth'){closeAuth();return}if(b.hasAttribute('data-authopen')){openAuth('Entre ou crie sua conta para participar da comunidade.');return}if(b.hasAttribute('data-newpost')){if(!user){openAuth('Entre ou crie uma conta para publicar.');return}if(page==='community'&&$('quickpost')){$('quickpost').scrollIntoView({block:'center',behavior:'smooth'});$('quickpost').focus();return}await openPostComposerModal();return}if(b.dataset.page){
  if(b.dataset.page==='explore'&&window.__swapstayScreens?.useExploreBack?.())return;
  await go(b.dataset.page);return
@@ -1551,7 +1656,6 @@ if(b.dataset.authmode){setAuthMode(b.dataset.authmode);return}
 if(b.dataset.oauth){await oauth(b.dataset.oauth);return}
 if(b.id==='forgot'){await forgot();return}
 
-if(b.id==='savepassword'){await savePassword();return}
 if(b.id==='sendotp'){await sendOtp();return}
 if(b.id==='verifyotp'){await verifyOtp();return}
 if(b.id==='signout'){await signOut();return}
@@ -1604,10 +1708,26 @@ if(b.hasAttribute('data-close')){closeModal();return}
 }catch(ex){err(ex)}finally{if(busy){b.disabled=false;b.removeAttribute('aria-busy');finishLoading()}}});
 document.addEventListener('click',e=>{const x=e.target.closest('[data-backdrop]');if(x&&e.target===x)closeModal()});
 $('authform').addEventListener('submit',authSubmit);
+$('recoverywrap').addEventListener('submit',e=>{e.preventDefault();void savePassword()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeStoryViewer();closeModal();closeAuth()}if(e.target.id==='homesearch'&&e.key==='Enter'){searchText=e.target.value.trim();go('explore')}});
 window.addEventListener('online',()=>toast('Conexão restabelecida. Seus dados serão atualizados.'));
 window.addEventListener('offline',()=>toast('Você está offline. Clubs e histórico salvo continuam disponíveis para consulta.'));
-sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){returnToLogin()}else if(event==='PASSWORD_RECOVERY'){$('auth').classList.remove('hidden');$('app').classList.add('hidden');$('recoverywrap').classList.remove('hidden');$('newpassword').focus();authMsg('Link validado. Defina sua nova senha abaixo.')}else if(event==='SIGNED_IN'&&session){
+sb.auth.onAuthStateChange((event,session)=>{
+ if(event==='SIGNED_OUT'){
+  if(recovery?.leaving){recovery.localEnded=true;return}
+  if(recovery)clearPasswordForm();
+  returnToLogin();return;
+ }
+ if(recovery){
+  if(recovery.owner&&session?.user?.id&&session.user.id!==recovery.owner){exitChangedRecovery();return}
+  if(event==='PASSWORD_RECOVERY'&&session?.user?.id&&!recovery.owner)recovery.confirm(session.user.id);
+  return;
+ }
+ // A recovery in a different tab must not open a password form here.
+ if(event==='PASSWORD_RECOVERY'&&session?.user?.id!==user?.id){
+  clearAccountUI();location.replace(location.pathname);return;
+ }
+ if(event==='SIGNED_IN'&&session){
  const changed=session.user?.id!==user?.id;
  if(changed&&user?.id){
   // Never keep the other account's DOM, cached state or conversations on screen.
@@ -1617,15 +1737,61 @@ sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){returnToLog
  boot().then(()=>{if(changed&&session.user?.id===user?.id)window.dispatchEvent(new Event('ss-login'))}).catch(err)
 }});
 wireLocationFields($('authform'));setAuthMode('login');
-const callbackParams=new URLSearchParams(location.hash.slice(1));
-const callbackQuery=new URLSearchParams(location.search);
-const callbackError=callbackParams.get('error_description')||callbackQuery.get('error_description');
-const callbackCode=callbackParams.get('error_code')||callbackQuery.get('error_code')||'';
-if(callbackError){const decoded=(()=>{try{return decodeURIComponent(callbackError.replace(/\\+/g,' '))}catch{return callbackError}})();authCallbackMessage=(/otp_expired|invalid|expired|token/i.test(callbackCode+' '+decoded))?'Este link de confirmação já foi utilizado ou expirou. Se você acabou de confirmar, entre com sua senha. Se ainda não confirmou, entre em contato com o suporte.':'Não foi possível concluir a confirmação: '+decoded;authMsg(authCallbackMessage);$('auth').classList.remove('hidden');history.replaceState({},document.title,location.pathname)}
-else if(callbackParams.get('access_token')||callbackParams.get('type')==='signup'){authCallbackMessage='';toast('E-mail confirmado! Carregando sua conta...')}
-
-sb.auth.getSession().then(r=>{const start=()=>boot().then(async()=>{const sharedPost=new URLSearchParams(location.search).get('post');if(sharedPost){await go('community');setTimeout(()=>openPostDetail(sharedPost),180)}}).catch(err);if(r.error){authMsg(r.error.message);start();return}start()}).catch(err);
-
+function readAuthReturn(){
+ const hash=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search);
+ const failed=[hash,query].some(params=>['error','error_description','error_code'].some(key=>params.has(key)));
+ if(failed||recoveryLanding)appLanguage=preferredLanguage();
+ if(failed){
+  authCallbackMessage=invalidLinkMessage();
+  history.replaceState({},document.title,location.pathname);
+ }else if(!recoveryLanding&&hash.get('type')==='signup'){
+  toast('E-mail confirmado! Carregando sua conta...');
+ }
+}
+function invalidLinkMessage(){
+ return resetText('O link expirou ou não pôde ser validado. Para criar uma nova senha, digite seu e-mail e toque em “Esqueci minha senha?”.',
+  'This link expired or could not be verified. Enter your email and select “Forgot password?” to request another link.',
+  'El enlace caducó o no se pudo verificar. Escribe tu correo y pulsa “Olvidé mi contraseña” para solicitar otro.');
+}
+async function startSession(){
+ readAuthReturn();
+ const task=recovery;
+ const result=await sb.auth.getSession();
+ if(window.__ssSignedOut||task!==recovery)return;
+ if(task){
+  // The SDK can finish reading its session before it dispatches PASSWORD_RECOVERY.
+  // Never use an older, still-valid session as evidence for a rejected link.
+  const id=result.data?.session?.user?.id;
+  let timer;
+  const confirmed=id&&!result.error&&!authCallbackMessage&&await Promise.race([
+   task.verified,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),2000)})
+  ]);
+  clearTimeout(timer);
+  if(task!==recovery)return;
+  history.replaceState({},document.title,location.pathname);
+  if(confirmed&&confirmed===id){
+   task.owner=id;bindTabToAccount(id);
+   showPasswordForm();return;
+  }
+  recovery=null;
+  authCallbackMessage=invalidLinkMessage();
+ }
+ await boot();
+ if(authCallbackMessage){
+  openAuth(authCallbackMessage);
+  $('authemail').focus();
+  return;
+ }
+ const sharedPost=new URLSearchParams(location.search).get('post');
+ if(sharedPost){await go('community');setTimeout(()=>openPostDetail(sharedPost),180)}
+}
+startSession().catch(error=>{
+ if(!recovery){err(error);return}
+ history.replaceState({},document.title,location.pathname);
+ clearPasswordForm();
+ authCallbackMessage=invalidLinkMessage();
+ void boot().catch(err);
+});
 
 const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';
 const lumaImageFallback='assets/luma/luma-main.webp?v=20261228';
@@ -1731,7 +1897,7 @@ function ensureLumaStyles(){
 async function ensureLuma(){
  if(!lumaModulePromise)lumaModulePromise=(async()=>{
   await ensureLumaStyles();
-  const module=await import('/luma.js?v=20261231-global-v18');
+  const module=await import('/luma.js?v=20261231-global-v19');
   return module.initLuma({sb,toast,getUser:()=>user,getLanguage:()=>appLanguage});
  })().catch(error=>{lumaModulePromise=null;throw error});
  return lumaModulePromise;

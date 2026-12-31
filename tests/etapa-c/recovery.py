@@ -12,10 +12,13 @@ with sync_playwright() as p:
  const $=id=>document.getElementById(id),esc=x=>x,authenticatedUser={id:'test'},user=authenticatedUser;
  const field={},status={},cpfSaving=new Set(),digits=()=>null,validCPF=()=>true;
  let calls=0, mode='limited';
- const sb={rpc:async()=>({data:false}),auth:{getSession:async()=>({data:{session:{user}}}),resetPasswordForEmail:async email=>{
-   calls++; if(email!=='original@example.invalid')throw Error();return {error:mode==='limited'?{status:429}:null}
+ const sb={rpc:async()=>({data:false}),auth:{getSession:async()=>({data:{session:{user}}}),resetPasswordForEmail:async (email,options)=>{
+   calls++;
+   if(email!=='original@example.invalid'||options.redirectTo!=='https://rent-share-preview2.pages.dev/')throw Error();
+   if(mode==='timeout')return new Promise(()=>{});
+   return {error:mode==='limited'?{status:429}:null}
  }}};
- """+a[a.index('function modal('):a.index('let mobileMenuScrollY')]+s[s.index('function recoverCpfAccount'):s.index('async function profilePage')]+submit)
+ """+a[a.index('function requestPasswordReset('):a.index('async function forgot(')]+a[a.index('function modal('):a.index('let mobileMenuScrollY')]+s[s.index('function recoverCpfAccount'):s.index('async function profilePage')]+submit)
  messages=[]
  def confirm(d):
   messages.append(d.message)
@@ -25,12 +28,19 @@ with sync_playwright() as p:
  t.click('button');assert t.locator('#cpfRegistrationForm').is_visible()
  t.click('button');assert messages==['CPF já cadastrado. Deseja recuperar sua conta?']*2
  assert t.evaluate('calls')==0
- t.fill('#cpfRecoveryEmail','original@example.invalid')
+ t.fill('#cpfRecoveryEmail','Original@EXAMPLE.INVALID')
  t.click('#cpfRecoveryForm button')
  assert 'Aguarde' in t.inner_text('#cpfRecoveryStatus')
+ t.clock.install()
+ t.evaluate("mode='timeout'")
+ t.locator('#cpfRecoveryForm button').evaluate('(b)=>{b.click();b.click()}')
+ assert t.evaluate('calls')==2
+ t.clock.fast_forward(15500)
+ assert 'caixa de entrada' in t.inner_text('#cpfRecoveryStatus')
+ assert t.locator('#cpfRecoveryForm button').is_enabled()
  t.evaluate("mode='ok'")
  t.click('#cpfRecoveryForm button')
- assert t.evaluate('calls')==2 and t.locator('#cpfRecoveryForm button').is_disabled()
+ assert t.evaluate('calls')==3 and t.locator('#cpfRecoveryForm button').is_disabled()
  assert 'Se houver' in t.inner_text('#cpfRecoveryStatus')
  b.close()
 print('Conflict, cancel, recovery form, rate limit and simulated submission OK')
