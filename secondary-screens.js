@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261231-global-v16');
+const staysModule=()=>import('./stays.js?v=20261231-global-v17');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -1007,6 +1007,14 @@ function bindExperiences(){
  cleanup.observe($('main'),{childList:true});
 }
 
+function catalogStatus(){
+ if(!catalogUnavailable)return '';
+ const [notice,action]=({
+  en:['The catalog could not be updated. Only previously loaded properties are shown.','Refresh catalog'],
+  es:['No se pudo actualizar el catálogo. Solo se muestran los alojamientos ya cargados.','Actualizar catálogo']
+ })[appLanguage]||['Não foi possível atualizar o catálogo. Mostramos apenas as hospedagens já carregadas.','Atualizar catálogo'];
+ return '<div class="card" id="exploreCatalogStatus"><p class="muted" role="status">'+notice+'</p><button class="btn light sm" id="exploreRetryCatalog">'+action+'</button></div>';
+}
 async function explore(returnTrip){
  const initialPage=page,requestSequence=++exploreRequestSequence;
  let marketLoadError=null;
@@ -1015,13 +1023,23 @@ async function explore(returnTrip){
  if(page!==initialPage||requestSequence!==exploreRequestSequence)return;
  const stays=await staysModule(),types=await stays.getTypes(sb);
  const hostResult={data:[],error:null};
- for(let offset=0;;offset+=100){
-  const block=await sb.from('host_properties').select(types.length?stays.fields:stays.baseFields).eq('publication_status','published').order('created_at',{ascending:false}).order('id').range(offset,offset+99);
-  if(page!==initialPage||requestSequence!==exploreRequestSequence)return;
-  if(block.error){hostResult.error=block.error;break}
-  hostResult.data.push(...(block.data||[]));
-  if((block.data||[]).length<100)break;
- }
+ const hostController=new AbortController();
+ const hostDeadline=setTimeout(()=>hostController.abort(),5000);
+ try{
+  for(let offset=0;;offset+=100){
+   const query=sb.from('host_properties').select(types.length?stays.fields:stays.baseFields).eq('publication_status','published').order('created_at',{ascending:false}).order('id').range(offset,offset+99);
+   query.retry?.(false);
+   query.abortSignal?.(hostController.signal);
+   const block=await query;
+   if(page!==initialPage||requestSequence!==exploreRequestSequence)return;
+   if(block.error)throw block.error;
+   hostResult.data.push(...(block.data||[]));
+   if((block.data||[]).length<100)break;
+  }
+ }catch(error){
+  hostResult.error=error||new Error('Host listings unavailable');
+  hostResult.data=[];
+ }finally{clearTimeout(hostDeadline)}
  const typeName=p=>types.find(t=>t.code===p.property_type)?.[appLanguage]||({multiproperty:'Multipropriedade',room:'Quarto',house:'Casa',hotel:'Hotel',inn:'Pousada'})[p.property_type]||'Hospedagem';
  if(page!==initialPage||requestSequence!==exploreRequestSequence)return;
  const hostLoadError=hostResult.error||null;
@@ -1067,6 +1085,7 @@ async function explore(returnTrip){
  $('main').innerHTML=
  '<section class="explore-hero"><div><span class="home-overline">DESCUBRA SUA PRÓXIMA ESTADIA</span><h1>Explore possibilidades.</h1><p>Resorts para conhecer. Semanas para alugar. Experiências para trocar.</p></div><div class="explore-hero-mark">⌕</div></section>'+
  '<section class="explore-search-panel"><div class="explore-search-wrap"><span>⌕</span><input class="input" id="exploresearch" aria-label="Descreva a viagem que procura" placeholder="Ex.: quero paz na serra em julho..." value="'+esc(searchText)+'"><button class="btn light sm" id="exploreclear" type="button">Limpar</button><button class="btn blue sm" id="saveTravelSearch" type="button">♡ Salvar busca</button></div><div class="explore-search-hint">Descreva a viagem que imagina. A busca interpreta destino, clima, estilo e mês quando essas informações aparecem nos anúncios.</div>'+stateChoices(intent,candidates)+'</section>'+
+ catalogStatus()+
  (!destinationQuery&&filterType==='Todos'?experienceRail(catalog):'')+
  '<section class="explore-block"><div class="explore-heading"><div><span class="home-overline">OPORTUNIDADES ENTRE VIAJANTES</span><h2>Semanas para alugar ou trocar</h2><p>'+(user?total+' ofertas cadastradas na plataforma':'Entre para consultar oportunidades e falar com proprietários')+'</p></div><div class="explore-count">'+(user?list.length:'—')+' <small>resultados</small></div></div>'+
  '<div class="explore-toolbar"><div class="chips">'+['Todos','Aluguel','Troca'].map(x=>'<button class="chip '+(filterType===x?'active':'')+'" data-filter="'+x+'">'+(x==='Todos'?'Todas':x)+'</button>').join('')+'</div><span class="explore-live-label">Anúncios publicados por usuários</span></div>'+
@@ -1105,6 +1124,20 @@ async function explore(returnTrip){
    if(page===initialPage&&$('exploresearch')?.value===searchText)$('exploresearch').focus({preventScroll:true});
   };
  }
+ $('exploreRetryCatalog')?.addEventListener('click',async event=>{
+  const button=event.currentTarget,owner=viewer();
+  if(button.disabled)return;
+  button.disabled=true;
+  const refreshed=await refreshExploreCatalog();
+  if(!button.isConnected||page!=='explore'||viewer()!==owner||requestSequence!==exploreRequestSequence)return;
+  if(!refreshed){
+   button.disabled=false;
+   button.previousElementSibling.textContent=({en:'Still unavailable. Check your connection and try again.',es:'Sigue sin estar disponible. Revisa tu conexión e inténtalo de nuevo.'})[appLanguage]||'O catálogo continua indisponível. Confira sua conexão e tente novamente.';
+   return;
+  }
+  const state=captureExploreSession();
+  await explore(state?resumeExploreSession({page,explore:state}):null);
+ });
  $('exploreRetryMarket')?.addEventListener('click',()=>explore());
  $('exploreRetryHosts')?.addEventListener('click',()=>explore());
  $('exploreclear')?.addEventListener('click',()=>{searchText='';stayFilters={};explore()});

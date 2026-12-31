@@ -294,7 +294,7 @@ async function callApi(op,body,expectedOwner){
 function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261231-global-v16').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261231-global-v17').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 async function savePassword(){const module=await ensureAuthScreens();return module.savePassword()}
 async function forgot(){const module=await ensureAuthScreens();return module.forgot()}
@@ -552,25 +552,44 @@ function wireLocationFields(form){
  wireCepField(form,city,state,country,address);
 }
 
-async function loadBase(options={}){
- const catalogCacheKey='swapstay:public-resort-catalog:v3';let hasCatalogCache=false;
- try{const cached=JSON.parse(localStorage.getItem(catalogCacheKey)||'null');if(Array.isArray(cached?.rows)&&cached.rows.length&&Date.now()-Number(cached.savedAt||0)<7*86400000){resorts=cached.rows;hasCatalogCache=true}}catch(cacheError){}
- const refreshPublicCatalog=async signal=>{
+const catalogCacheKey='swapstay:public-resort-catalog:v3';
+let catalogUnavailable=false;
+async function refreshPublicCatalog(signal){
   const rows=[];
   for(let start=0;;start+=750){
    const query=sb.from('resorts').select('id,name,city,state,country,description,cover_url,created_at,model,operational_status,website_url,source_url,is_catalog,address,amenities,differentiators,gallery_urls,rating,review_count,rating_source,details_verified_at,latitude,longitude').order('name').order('id').range(start,start+749);
-   const result=await (signal?query.abortSignal(signal):query);
-   if(result.error)throw new Error('Falha ao carregar resorts: '+result.error.message);
+   // In Explore the reader controls retries. Other pages retain the SDK defaults.
+   if(signal){query.retry?.(false);query.abortSignal?.(signal)}
+   const result=await query;
+   if(result.error){
+    catalogUnavailable=true;
+    throw new Error('Falha ao carregar resorts: '+result.error.message);
+   }
    rows.push(...(result.data||[]));if((result.data||[]).length<750)break;
   }
-  resorts=rows;const cacheRows=resorts;const saveCatalogCache=()=>{if(cacheRows!==resorts)return;try{localStorage.setItem(catalogCacheKey,JSON.stringify({savedAt:Date.now(),rows:cacheRows}))}catch(storageError){}};const scheduleAfterLoad=()=>setTimeout(()=>{if('requestIdleCallback'in window)requestIdleCallback(saveCatalogCache,{timeout:15000});else setTimeout(saveCatalogCache,5000)},5000);if(document.readyState==='complete')scheduleAfterLoad();else window.addEventListener('load',scheduleAfterLoad,{once:true});return resorts};
+  catalogUnavailable=false;
+  resorts=rows;const cacheRows=resorts;const saveCatalogCache=()=>{if(cacheRows!==resorts)return;try{localStorage.setItem(catalogCacheKey,JSON.stringify({savedAt:Date.now(),rows:cacheRows}))}catch(storageError){}};const scheduleAfterLoad=()=>setTimeout(()=>{if('requestIdleCallback'in window)requestIdleCallback(saveCatalogCache,{timeout:15000});else setTimeout(saveCatalogCache,5000)},5000);if(document.readyState==='complete')scheduleAfterLoad();else window.addEventListener('load',scheduleAfterLoad,{once:true});return resorts;
+}
+async function refreshExploreCatalog(){
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),resorts.length?2200:4500);
+ try{
+  await refreshPublicCatalog(controller.signal);
+  return true;
+ }catch{
+  // Keep only the previous public directory. Never substitute cached member offers.
+  catalogUnavailable=true;
+  return false;
+ }finally{clearTimeout(timeout)}
+}
+
+async function loadBase(options={}){
+ let hasCatalogCache=false;
+ try{const cached=JSON.parse(localStorage.getItem(catalogCacheKey)||'null');if(Array.isArray(cached?.rows)&&cached.rows.length&&Date.now()-Number(cached.savedAt||0)<7*86400000){resorts=cached.rows;hasCatalogCache=true}}catch(cacheError){}
  // A late background render would discard the restored filters and reading position.
  if(options.resumeExplore){
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),hasCatalogCache?2200:8000);
-  try{await refreshPublicCatalog(controller.signal)}
-  catch{if(!hasCatalogCache)resorts=[]}
-  finally{clearTimeout(timeout)}
+  if(!hasCatalogCache)resorts=[];
+  await refreshExploreCatalog();
  }else if(hasCatalogCache){refreshPublicCatalog().then(()=>{if(page==='home')home().catch(error=>console.warn('Atualização da página inicial adiada:',error));else if(page==='explore')explore().catch(error=>console.warn('Atualização da exploração adiada:',error));else if(page==='resort')resortDetails().catch(error=>console.warn('Atualização do empreendimento adiada:',error))}).catch(error=>console.warn('Catálogo público em cache mantido temporariamente:',error))}else if(options.deferCatalog&&!new URLSearchParams(location.search).get('openResort')){refreshPublicCatalog().then(()=>{if(page==='home')home().catch(error=>console.warn('Atualização da página inicial adiada:',error));else if(page==='explore')explore().catch(error=>console.warn('Atualização da exploração adiada:',error));else if(page==='resort')resortDetails().catch(error=>console.warn('Atualização do empreendimento adiada:',error))}).catch(error=>{console.warn('Catálogo indisponível; o restante do SwapStay continuará acessível:',error);resorts=[]})}else{try{await refreshPublicCatalog()}catch(error){console.warn('Catálogo indisponível; o restante do SwapStay continuará acessível:',error);resorts=[]}}
  weeks=[];market=[];notifications=[];savedListingIds=[];if(user){const settled=await Promise.allSettled([sb.from('weeks').select('id,ownership_id,start_date,end_date,status,ownerships(id,resort_id,resorts(id,name,city,state,cover_url))').order('start_date'),sb.rpc('marketplace_listings'),sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(100),sb.from('saved_listings').select('listing_id').eq('user_id',user.id)]);const [w,m,n,s]=settled.map((x,i)=>x.status==='fulfilled'?x.value:(console.warn('Módulo inicial indisponível:', ['semanas','marketplace','notificações','favoritos'][i],x.reason),{data:[],error:x.reason}));for(const [label,result] of [['semanas',w],['marketplace',m],['notificações',n],['favoritos',s]])if(result.error)console.warn('Carregamento parcial:',label,result.error);weeks=w.data||[];market=(m.data||[]).filter(l=>l.owner_id!==user.id);notifications=n.data||[];savedListingIds=(s.data||[]).map(x=>x.listing_id)}}let marketRequest=0;
 async function refreshMarket(){
@@ -1331,6 +1350,8 @@ const lazyScreenBridge = {
   get refreshMarket(){return refreshMarket},
   get resortResponsiveImageUrl(){return resortResponsiveImageUrl},
   get resortDirectory(){return resortDirectory},
+  get catalogUnavailable(){return catalogUnavailable},
+  get refreshExploreCatalog(){return refreshExploreCatalog},
   get stayVisual(){return stayVisual},
   get stayPhoto(){return stayPhoto},
   get safeStayUrl(){return safeStayUrl},
@@ -1372,13 +1393,13 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261231-global-v16';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261231-global-v17';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261231-global-v16&retry='+secondaryRetries):import('/secondary-screens.js?v=20261231-global-v16')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261231-global-v17&retry='+secondaryRetries):import('/secondary-screens.js?v=20261231-global-v17')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
@@ -1678,7 +1699,7 @@ function ensureLumaStyles(){
 async function ensureLuma(){
  if(!lumaModulePromise)lumaModulePromise=(async()=>{
   await ensureLumaStyles();
-  const module=await import('/luma.js?v=20261231-global-v16');
+  const module=await import('/luma.js?v=20261231-global-v17');
   return module.initLuma({sb,toast,getUser:()=>user,getLanguage:()=>appLanguage});
  })().catch(error=>{lumaModulePromise=null;throw error});
  return lumaModulePromise;
