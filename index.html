@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071735"><link rel="preconnect" href="https://zefkspyjhpdcsqtyobck.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="dns-prefetch" href="//images.unsplash.com"><link rel="dns-prefetch" href="//media.omnibees.com"><meta name="description" content="SwapStay — Compartilhe a liberdade. Sinta-se em casa. Alugue, troque e compartilhe semanas de hospedagem."><link rel="ard" href="/.well-known/ard.json" type="application/ard+json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SwapStay"><meta name="swapstay-services" content="rent_listing"><meta name="swapstay-release" content="2026.12.31-global-v20"><meta name="format-detection" content="telephone=no"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><link rel="icon" href="/icon-512.svg" type="image/svg+xml" sizes="512x512"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="canonical" href="https://swapstay.com.br/">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071735"><link rel="preconnect" href="https://zefkspyjhpdcsqtyobck.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="dns-prefetch" href="//images.unsplash.com"><link rel="dns-prefetch" href="//media.omnibees.com"><meta name="description" content="SwapStay — Compartilhe a liberdade. Sinta-se em casa. Alugue, troque e compartilhe semanas de hospedagem."><link rel="ard" href="/.well-known/ard.json" type="application/ard+json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SwapStay"><meta name="swapstay-services" content="rent_listing"><meta name="swapstay-release" content="2026.12.31-global-v21"><meta name="format-detection" content="telephone=no"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.svg" type="image/svg+xml"><link rel="icon" href="/icon-512.svg" type="image/svg+xml" sizes="512x512"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="canonical" href="https://swapstay.com.br/">
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR">
 <meta property="og:title" content="SwapStay • Comunidade de viajantes">
 <meta property="og:description" content="Compartilhe suas viagens, conheça outros viajantes e descubra hospedagens para alugar ou trocar.">
@@ -224,7 +224,16 @@
  #auth.recovering #closeauth{top:7px;right:10px}
 }
 </style>
+<style>
+html[data-session-check] body > :not(#resumeSessionGate),
+html[data-session-check] body > :not(#resumeSessionGate) *{visibility:hidden!important;pointer-events:none!important}
+#resumeSessionGate:not([hidden]){position:fixed;inset:0;z-index:2147483647;display:grid;align-content:center;justify-items:center;gap:18px;padding:24px;background:#f4f7fb;color:#142451;text-align:center;font-size:15px;line-height:1.5}
+#resumeSessionGate [hidden],#resumeSessionGate[hidden]{display:none!important}
+#resumeSessionGate strong{font-size:24px;letter-spacing:-.04em}
+#resumeSessionRetry{min-height:46px}
+</style>
 </head><body>
+<section id="resumeSessionGate" hidden data-no-translate><strong>SwapStay</strong><span role="status" id="resumeSessionMessage"></span><button type="button" class="btn blue" id="resumeSessionRetry" hidden>Tentar novamente</button></section>
 <div id="brandIntro" class="brand-intro" aria-label="SwapStay — Compartilhe a liberdade. Sinta-se em casa."><div class="brand-intro-inner"><div class="intro-lockup"><svg class="swapstay-symbol intro-brand-symbol" viewBox="0 0 88 64" role="img" aria-label="Símbolo SwapStay com rota e avião" xmlns="http://www.w3.org/2000/svg"><path d="M8 49C20 57 34 53 37 43C40 34 25 31 28 21C30 12 43 9 53 14" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/><path d="M48 12L75 3L65 29L59 19L48 12Z" fill="#BFC8D5"/><path d="M59 19L39 36" fill="none" stroke="#BFC8D5" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 4"/></svg><div class="intro-wordmark">Swap<span>Stay</span></div></div><div class="intro-rule"></div><p>Compartilhe a liberdade.<br><span>Sinta-se em casa.</span></p><button id="enterBrandIntro" class="intro-enter" type="button">Entrar no SwapStay</button></div><div class="intro-bottom">TROQUE&nbsp; · &nbsp;ALUGUE&nbsp; · &nbsp;DESCANSE</div></div>
 <div id="auth" class="authwrap hidden" role="dialog" aria-modal="true" aria-labelledby="authheading"><div class="auth-brandline"><div class="authlogo"><span>Swap<em>Stay</em></span></div><span class="auth-trust"><span>✦</span> SUA PRÓXIMA EXPERIÊNCIA COMEÇA AQUI</span></div><p class="auth-tagline">Compartilhe a liberdade. Sinta-se em casa. Conecte-se a novas experiências, destinos e oportunidades.</p><div class="authcard"><button class="close authclose" id="closeauth" type="button" aria-label="Fechar janela de login">×</button><div class="auth-card-intro"><span class="auth-eyebrow">BEM-VINDO AO SWAPSTAY</span><h2 id="authheading">Viaje mais. Compartilhe experiências.</h2><p>Acesse sua conta ou crie seu perfil gratuitamente.</p></div><div class="chips"><button class="chip active" type="button" data-authmode="login">Entrar</button><button class="chip" type="button" data-authmode="signup">Criar conta</button></div><form id="authform"><div id="namewrap" class="hidden" aria-hidden="true"><label class="label" for="authname">Nome completo (opcional)</label><input class="input" id="authname" name="full_name" autocomplete="name" maxlength="100"></div><div id="signupHandle" class="hidden"><label class="label" for="authusername">Crie seu @</label><input class="input" id="authusername" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="@seunome" required><div class="small muted">Seu identificador único na comunidade. Use letras, números, ponto ou underline.</div></div><div id="signupLocation" class="hidden" aria-hidden="true"><div class="notice">Sua localização ajuda a encontrar viajantes e resorts próximos. É opcional.</div><label class="label">País</label><input class="input" name="country" maxlength="80" value="Brasil" placeholder="Digite para sugerir países"><label class="label">Estado</label><input class="input" name="state" maxlength="80" placeholder="UF ou nome do estado"><label class="label">Cidade</label><input class="input" name="city" maxlength="80" placeholder="Digite para sugerir municípios"></div><div id="signupConsents" class="hidden" style="display:grid;gap:10px;margin:14px 0;padding:13px;border:1px solid #dfe3ef;border-radius:12px;background:#f8f9fd"><label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45"><input id="termsAccepted" type="checkbox" style="margin-top:3px;flex:none"><span>Li e concordo com os <a href="/termos.html" target="_blank" rel="noopener">Termos de Uso</a> e declaro que tive acesso à <a href="/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>. <b>(obrigatório)</b></span></label><label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45"><input id="personalizationConsent" type="checkbox" style="margin-top:3px;flex:none"><span>Autorizo a Luma a usar minhas preferências de viagem para personalizar recomendações e acompanhamento. Posso revogar essa autorização.</span></label><label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45"><input id="marketingConsent" type="checkbox" style="margin-top:3px;flex:none"><span>Quero receber novidades e ofertas do SwapStay por e-mail. Posso cancelar quando quiser.</span></label><small style="color:#66708a">As autorizações de personalização e marketing são opcionais e não condicionam a criação da conta.</small></div><label class="label" for="authemail">E-mail</label><input class="input" id="authemail" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" required><label class="label" for="authpass">Senha</label><input class="input" id="authpass" name="password" type="password" autocomplete="current-password" required><button class="btn blue block" id="authsubmit" type="submit">Entrar</button></form><button class="auth-forgot" id="forgot" type="button">Esqueci minha senha?</button><form id="recoverywrap" data-no-translate class="hidden" novalidate>
 <h2 id="resetTitle">Crie uma nova senha</h2>
@@ -251,7 +260,7 @@
  });
  window.__swapstaySupabaseReady.catch(()=>{});
 })();
-</script><script src="/app.js?v=20261231-global-v20" defer></script><script>
+</script><script src="/app.js?v=20261231-global-v21" defer></script><script>
 (function(){
  const intro=document.getElementById('brandIntro'),app=document.getElementById('app');
  if(!intro)return;
@@ -552,8 +561,9 @@
   if(['chat','chatroom','settings','executive','profile','notifications'].includes(window.page))return false;
   if(el.disabled||el.readOnly||el.closest('#auth,#recoverywrap,.authwrap,[data-private-form],#swapAiPanel'))return false;
   const type=(el.type||'').toLowerCase();
-  if(['password','hidden','file','submit','button','reset','image'].includes(type))return false;
-  if(/pass|senha|token|secret|cpf|payment|card|cvv|otp|code|email|phone|telefone|message|mensagem|consent|metrics/i.test((el.id||'')+' '+(el.name||'')))return false;
+  if(['password','hidden','file','submit','button','reset','image','email','tel','url'].includes(type))return false;
+  if(el.matches('textarea')||/^(?:cc-|tel|email|one-time-code|current-password|new-password|street-address|address-line)/i.test(el.autocomplete||''))return false;
+  if(/pass|senha|token|secret|cpf|payment|card|cvv|otp|code|email|phone|telefone|message|mensagem|consent|metrics|quickpost|caption|comment|document|address|endereco|pix/i.test((el.id||'')+' '+(el.name||'')))return false;
   return el.matches('input,textarea,select');
  };
  function collect(){
@@ -580,7 +590,7 @@
    savedAt:Date.now()};
  }
  function save(){
-  if(window.__ssSignedOut)return;try{const data=collect();sessionStorage.setItem(KEY,JSON.stringify(data));
+  if(window.__ssSignedOut||document.documentElement.hasAttribute('data-session-check'))return;try{const data=collect();sessionStorage.setItem(KEY,JSON.stringify(data));
    if(data.page)sessionStorage.setItem('swapstay-current-page',data.page);
   }catch(e){}
  }
@@ -643,7 +653,7 @@
  window.addEventListener('beforeunload',save);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save()});
  window.addEventListener('pageshow',event=>{
-  if(event.persisted){restored=false;window.__swapstayRestoreSnapshot?.()}
+  if(event.persisted&&!window.user?.id&&!document.documentElement.hasAttribute('data-session-check')){restored=false;window.__swapstayRestoreSnapshot?.()}
  });
  // Não gravar no carregamento inicial: isso sobrescreveria a posição salva antes do boot restaurar a tela.
 })();

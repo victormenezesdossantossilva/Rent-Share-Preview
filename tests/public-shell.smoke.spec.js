@@ -1326,7 +1326,7 @@ test('logout disconnects just this browser and clears private tab state',async({
   const sub={endpoint:'https://test.invalid/device',unsubscribe:async()=>{sessionStorage.setItem('qa.unsubscribed','yes');return true}};
   Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{getRegistration:async()=>({pushManager:{getSubscription:async()=>sub}})}});
   window.sb.from=table=>({delete(){return this},eq(k,v){filters.push([table,k,v]);return this}});
-  window.sb.auth.signOut=async()=>{sessionStorage.setItem('qa.filters',JSON.stringify(filters));return {}};
+  window.sb.auth.signOut=async options=>{sessionStorage.setItem('qa.scope',String(options?.scope));sessionStorage.setItem('qa.filters',JSON.stringify(filters));return {}};
   void window.signOut();
  });
  await loggedOut;
@@ -1336,6 +1336,7 @@ test('logout disconnects just this browser and clears private tab state',async({
    sensitive:Object.values(sessionStorage).includes('sensitive'),
    a:localStorage.getItem('swapstay:bookings:v1:a'),b:localStorage.getItem('swapstay:bookings:v1:b')
  }));
+ expect(await page.evaluate(()=>sessionStorage.getItem('qa.scope'))).toBe('local');
  expect(after).toEqual({calls:[['push_subscriptions','user_id','a'],['push_subscriptions','endpoint','https://test.invalid/device']],detached:'yes',sensitive:false,a:null,b:'other'});
 });
 
@@ -3019,4 +3020,149 @@ test('recovery lets the user return to login when sign-out is local but the serv
  await expect(page.locator('#newpassword')).toBeHidden();
  expect(state.updates).toBe(0);
  expect(state.logouts).toEqual(['local']);
+});
+
+// Loopback fixtures exercise the bundled Auth client without contacting the real service.
+const tabAuthKey='sb-zefkspyjhpdcsqtyobck-auth-token';
+async function openSessionTab(page){
+ test.skip(!offlineQA,'Local sessions only');
+ await page.setViewportSize({width:390,height:780});
+ await page.addInitScript(key=>{
+  if(sessionStorage.getItem('seeded-tab'))return;
+  sessionStorage.setItem('seeded-tab','yes');
+  localStorage.setItem(key,JSON.stringify({access_token:'local-access',refresh_token:'local-refresh',
+   expires_at:Math.floor(Date.now()/1000)+3600,user:{id:'reader-a',user_metadata:{}}}));
+ },tabAuthKey);
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+ await enterPublicApp(page);
+ await page.waitForFunction(()=>window.user?.id==='reader-a'&&!!document.querySelector('#main [data-page]')&&document.querySelector('#signout:not(.hidden)'));
+ await page.evaluate(async()=>{
+  await window.boot();
+  window.page='chatroom';
+  document.querySelector('#main').innerHTML='<input id="private-draft" value="local draft">';
+  sessionStorage.setItem('swapstay-active-chat','previous-chat');
+  sessionStorage.setItem('swapstay-current-page','chatroom');
+  sessionStorage.setItem('swapstay_luma_visitor_history','previous-history');
+ });
+}
+async function tabVisibility(page,hidden){
+ await page.evaluate(hidden=>{
+  Object.defineProperty(document,'hidden',{configurable:true,value:hidden});
+  Object.defineProperty(document,'visibilityState',{configurable:true,value:hidden?'hidden':'visible'});
+  document.dispatchEvent(new Event('visibilitychange'));
+ },hidden);
+}
+test('session resume keeps the same draft on a repeated sign-in notification',async({page})=>{
+ await openSessionTab(page);
+ await page.route('**/auth/v1/token**',async route=>{
+  const r=route.request(),headers={'access-control-allow-origin':new URL(baseURL).origin,'access-control-allow-methods':'POST, OPTIONS',
+   'access-control-allow-headers':r.headers()['access-control-request-headers']||'*'};
+  if(r.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  return route.fulfill({headers,json:{access_token:'second-local',refresh_token:'local-refresh',expires_in:3600,token_type:'bearer',user:{id:'reader-a',user_metadata:{}}}});
+ });
+ const id=await page.evaluate(async()=>{
+  const {data}=await window.sb.auth.signInWithPassword({email:'a@example.invalid',password:'FakeSignIn29!'});
+  return data.user?.id;
+ });
+ expect(id).toBe('reader-a');
+ await expect(page.locator('#private-draft')).toHaveValue('local draft');
+ await expect(page.locator('#private-draft')).toBeVisible();
+});
+test('session resume checks a suspended tab before displaying its private UI and keeps live fields',async({page})=>{
+ await openSessionTab(page);
+ await page.evaluate(()=>{
+  window.savedSessionReader=window.sb.auth.getSession.bind(window.sb.auth);
+  window.sb.auth.getSession=()=>new Promise(resolve=>{window.resumeRead=()=>resolve({data:{session:{user:{id:'reader-a'}}}})});
+ });
+ await tabVisibility(page,true);
+ await tabVisibility(page,false);
+ await expect(page.locator('#private-draft')).toBeHidden();
+ await page.waitForFunction(()=>!!window.resumeRead);
+ await page.evaluate(()=>{window.sb.auth.getSession=window.savedSessionReader;window.resumeRead()});
+ await expect(page.locator('#private-draft')).toBeVisible();
+ await expect(page.locator('#private-draft')).toHaveValue('local draft');
+ expect(await page.evaluate(()=>sessionStorage.getItem('swapstay-active-chat'))).toBe('previous-chat');
+});
+for(const next of ['reader-b',null])test('session resume detects a missed account event in a second tab '+(next||'logout'),async({page,context})=>{
+ await openSessionTab(page);
+ const second=await context.newPage();await allowLocalSupabaseCors(second);
+ await second.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(second);
+ await tabVisibility(page,true);
+ await second.evaluate(({key,next})=>{
+  if(!next)localStorage.removeItem(key);
+  else localStorage.setItem(key,JSON.stringify({access_token:'other-local',refresh_token:'local-refresh',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:next,user_metadata:{}}}));
+ },{key:tabAuthKey,next});
+ await tabVisibility(page,false);
+ await expect(page.locator('#private-draft')).toBeHidden();
+ if(next)await page.waitForFunction(id=>window.user?.id===id,next,{timeout:6000});
+ else await expect(page.locator('#authform')).toBeVisible();
+ const state=await page.evaluate(()=>[window.user?.id||null,sessionStorage.getItem('swapstay-active-chat'),sessionStorage.getItem('swapstay_luma_visitor_history')]);
+ expect(state).toEqual([next,null,null]);
+});
+test('session resume after browser Back validates the account without reloading the page',async({page})=>{
+ await openSessionTab(page);
+ await page.evaluate(()=>{
+  window.sessionReads=0;
+  window.sb.auth.getSession=async()=>{window.sessionReads++;return {data:{session:{user:{id:'reader-a'}}}}};
+  window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+  window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+ });
+ await page.waitForFunction(()=>window.sessionReads>0,null,{timeout:3000});
+ await expect(page.locator('#private-draft')).toHaveValue('local draft');
+ await expect(page.locator('#private-draft')).toBeVisible();
+});
+test('session resume recovers from a failed session read without logging the user out',async({page})=>{
+ await openSessionTab(page);
+ await page.evaluate(()=>{
+  window.savedSessionReader=window.sb.auth.getSession.bind(window.sb.auth);
+  window.sb.auth.getSession=async()=>({data:{session:null},error:{message:'offline fixture'}});
+ });
+ await tabVisibility(page,true);await tabVisibility(page,false);
+ await expect(page.locator('#private-draft')).toBeHidden();
+ await expect(page.locator('#resumeSessionRetry')).toBeVisible();
+ await page.evaluate(()=>{window.sb.auth.getSession=window.savedSessionReader});
+ await page.locator('#resumeSessionRetry').click();
+ await expect(page.locator('#private-draft')).toBeVisible();
+ await expect(page.locator('#private-draft')).toHaveValue('local draft');
+});
+test('session resume snapshots omit contact fields, payment details and private drafts',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ const fields=await page.evaluate(()=>{
+  window.page='community';
+  document.querySelector('#main').innerHTML='<input id="destination" value="Recife"><input type="email" name="address" value="fixture@example.invalid"><input type="tel" name="contact" value="private"><input id="number" autocomplete="cc-number" value="private"><textarea id="quickpost">private</textarea>';
+  window.dispatchEvent(new Event('pagehide'));
+  return JSON.parse(sessionStorage.getItem('swapstay:resume-snapshot:v1')).fields.map(x=>x.id||x.name);
+ });
+ expect(fields).toEqual(['destination']);
+});
+test('session resume ignores a delayed read from an earlier foreground cycle',async({page})=>{
+ await openSessionTab(page);
+ await page.evaluate(()=>{
+  window.readers=[];
+  window.sb.auth.getSession=()=>new Promise(resolve=>window.readers.push(resolve));
+ });
+ await tabVisibility(page,true);await tabVisibility(page,false);
+ await tabVisibility(page,true);await tabVisibility(page,false);
+ await page.waitForFunction(()=>window.readers.length===2,null,{timeout:3000});
+ await page.evaluate(()=>window.readers[0]({data:{session:{user:{id:'reader-a'}}}}));
+ await expect(page.locator('#private-draft')).toBeHidden();
+ await page.evaluate(()=>window.readers[1]({data:{session:{user:{id:'reader-a'}}}}));
+ await expect(page.locator('#private-draft')).toHaveValue('local draft');
+ await expect(page.locator('#private-draft')).toBeVisible();
+});
+test('session resume gets a fresh login in both tabs after signing out locally',async({page,context})=>{
+ await openSessionTab(page);
+ const second=await context.newPage();await allowLocalSupabaseCors(second);
+ await second.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(second);
+ await second.waitForFunction(()=>window.user?.id==='reader-a');
+ await second.evaluate(()=>{
+  document.querySelector('#main').innerHTML='<input id="other-draft" value="second tab">';
+  sessionStorage.setItem('swapstay-active-chat','other-chat');
+ });
+ await page.evaluate(()=>{void window.signOut()});
+ for(const current of [page,second]){
+  await expect(current.locator('#authform')).toBeVisible({timeout:9000});
+  await expect(current.locator('#private-draft,#other-draft')).toHaveCount(0);
+  expect(await current.evaluate(key=>[localStorage.getItem(key),sessionStorage.getItem('swapstay-active-chat')],tabAuthKey)).toEqual([null,null]);
+ }
 });
