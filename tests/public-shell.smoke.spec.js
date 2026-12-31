@@ -1975,3 +1975,77 @@ test('Explore restricts themed searches to the named city across weeks, homes an
  await expect(page.locator('#main .market-card-photo[data-listing="nat"]')).toBeVisible();
  await expect(page.locator('#main [data-listing="for"]')).toHaveCount(0);
 });
+
+test('Explore lets a phone select the right Santa Maria without losing dates or offer type',async({page})=>{
+ await page.setViewportSize({width:320,height:720});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'guest'};window.profile={id:'guest',full_name:'QA'};
+  const locations=[{id:'south',state:'Rio Grande do Sul'},{id:'north',state:'RN'}];
+  window.resorts=locations.map(row=>({...row,name:'Estada de teste',city:'Santa Maria',country:'Brasil',is_catalog:true}));
+  const weeks=locations.map(row=>({...row,city:'Santa Maria',title:'Apartamento',resort_id:row.id,listing_id:row.id,
+   owner_id:'host',listing_type:'rental',price:970,currency:'BRL',start_date:'2030-07-05',end_date:'2030-07-12'}));
+  weeks.push({...weeks[0],listing_id:'august',start_date:'2030-08-01',end_date:'2030-08-08'},
+   {...weeks[0],listing_id:'swap',listing_type:'exchange'});
+  window.sb.rpc=async name=>({data:name==='marketplace_listings'?weeks:[]});
+  const from=window.sb.from.bind(window.sb);window.saves=[];
+  window.sb.from=table=>table==='saved_searches'?{upsert:async row=>{window.saves.push(row);return {error:null}}}:from(table);
+  window.searchText='aluguel em Santa Maria em julho';window.filterType='Todos';
+  await window.go('explore');
+ });
+ const locations=page.locator('.ss-state-options');
+ await expect(locations.getByRole('button')).toHaveCount(2);
+ const listings=page.locator('.market-card-photo[data-listing]');
+ await expect(listings).toHaveCount(2);
+ expect(await locations.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().right<=innerWidth)).toBe(true);
+ await locations.scrollIntoViewIfNeeded();
+ await page.screenshot({path:'artifacts/state-picker.png'});
+ await locations.getByRole('button',{name:/Rio Grande do Sul/}).click();
+ const input=page.locator('#exploresearch');
+ await expect(input).toHaveValue('aluguel em Santa Maria em julho, RS');
+ await expect(listings).toHaveCount(1);await expect(listings).toHaveAttribute('data-listing','south');
+ await expect(page.locator('.explore-resort-grid [data-resort="north"]')).toHaveCount(0);
+ await expect(page.locator('.explore-resort-grid [data-resort="south"]')).toHaveCount(1);
+ await page.locator('#saveTravelSearch').click();
+ await expect.poll(()=>page.evaluate(()=>window.saves.length)).toBe(1);
+ const previous=await page.evaluate(()=>window.saves[0]);
+ expect(previous).not.toHaveProperty('destination_filter');
+ expect(previous.search_terms).toContain('santa maria rs');expect(previous.search_terms).not.toContain('santa maria');
+ await page.evaluate(()=>{document.querySelector('meta[name="swapstay-services"]').content+=' saved_search_destination'});
+ await input.fill('Santa Maria/RN em julho');
+ await expect(listings).toHaveAttribute('data-listing','north');
+ await page.locator('#saveTravelSearch').click();
+ await expect.poll(()=>page.evaluate(()=>window.saves[1])).toMatchObject({month:'07',destination_filter:{city:'santa maria',state:'rn',country:'brasil'}});
+ expect(previous).toMatchObject({month:'07',listing_type:'rental'});
+ await page.locator('#exploreclear').click();
+ await expect(locations).toHaveCount(0);
+ await expect(listings).toHaveCount(4);
+});
+
+test('saving the same search once, retrying after a failure and changing accounts',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'traveler'};window.profile={id:'traveler',full_name:'QA'};
+  const from=window.sb.from.bind(window.sb);window.savedAttempts=[];
+  window.sb.from=table=>table==='saved_searches'?{upsert:row=>new Promise(done=>{
+   window.savedAttempts.push(row);window.resolveSave=done;
+  })}:from(table);
+  window.searchText='Aquiraz';await window.go('explore');
+ });
+ const save=page.locator('#saveTravelSearch');
+ await save.evaluate(el=>{el.click();el.click()});
+ await expect(save).toBeDisabled();
+ expect(await page.evaluate(()=>window.savedAttempts.length)).toBe(1);
+ await page.evaluate(()=>window.resolveSave({error:{message:'synthetic'}}));
+ await expect(page.locator('#toast')).toContainText('Não foi possível salvar');
+ await expect(save).toBeEnabled();
+ await save.click();
+ await page.evaluate(()=>{
+  window.user={id:'another'};document.querySelector('#toast').textContent='Outra conta';
+  window.resolveSave({error:null});
+ });
+ expect(await page.evaluate(()=>window.savedAttempts.map(row=>row.user_id))).toEqual(['traveler','traveler']);
+ await expect(page.locator('#toast')).toHaveText('Outra conta');
+});

@@ -654,7 +654,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261230-global-v11');
+const staysModule=()=>import('./stays.js?v=20261230-global-v12');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -677,6 +677,49 @@ function placeKey(value,field){
  }
  return key;
 }
+const stateByName=new Map();
+for(const [uf,name] of brStates){
+ const state={uf,name,key:placeText(uf),full:placeText(name)};
+ stateByName.set(state.key,state);
+ stateByName.set(state.full,state);
+}
+function brazilianState(row){
+ const country=placeKey(row?.country,'country');
+ return !country||country==='brasil'?stateByName.get(placeText(row?.state)):undefined;
+}
+function findState(text,raw){
+ const phrase=' '+text+' ';
+ let found=null;
+ for(const [name,state] of stateByName){
+  if(!phrase.includes(' '+name+' ')||found&&found.value.length>=name.length)continue;
+  // Distinguish the state of Pará from the preposition in "viajar para a praia".
+  if(name==='para'&&placeText(raw)!=='para'&&!/\bpará(?=\s|$|[,.])/iu.test(raw))continue;
+  if(name==='se'&&name!==text&&!/\bSE\b/.test(raw))continue;
+  found={...state,value:name};
+ }
+ return found;
+}
+function locationTerms(place,region){
+ const names=place?[place.key,place.original]:[];
+ if(!region)return [...new Set(names)];
+ const states=[region.key,region.full,region.name.toLowerCase()];
+ // Older deployments search contiguous city + state words in listing text.
+ return [...new Set(names.length?names.flatMap(name=>states.map(s=>name+' '+s)):states)];
+}
+function stateChoices(intent,rows){
+ if(intent.place?.field!=='city'||intent.region)return '';
+ const options=new Map();
+ for(const row of rows){
+  if(placeText(row.city)!==intent.place.key)continue;
+  const state=brazilianState(row);
+  if(state)options.set(state.uf,state.name);
+ }
+ if(options.size<2)return '';
+ const label=({en:'Which state?',es:'¿En qué estado?'})[appLanguage]||'Em qual estado?';
+ const choices=[...options].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([uf,name])=>
+  '<button type="button" data-destination-state="'+esc(uf)+'">'+esc(name)+' <span>'+esc(uf)+'</span></button>');
+ return '<fieldset class="ss-state-options"><legend>'+label+'</legend><div>'+choices.join('')+'</div></fieldset>';
+}
 function travelDestination(q,rows){
  if(!q)return null;
  const phrase=' '+q+' ';
@@ -684,6 +727,7 @@ function travelDestination(q,rows){
  // Prefer a specific city over an identically named state.
  for(const field of ['city','state','country']){
   for(const row of rows){
+   if(field==='state'&&brazilianState(row))continue;
    const name=placeText(row[field]);
    if(name.length<2)continue;
    const key=field==='country'?placeKey(name,field):name;
@@ -701,8 +745,17 @@ function travelDestination(q,rows){
 }
 
 function interpretTravelIntent(value,rows=[]){
- const q=placeText(value),place=travelDestination(q,rows);
- const rest=(place?(' '+q+' ').replace(' '+place.value+' ',' '):q).replace(/\brio de janeiro\b/g,'rio').trim();
+ const q=placeText(value);
+ const stateOnly=/^estado (de|do|da) /.test(q);
+ let rest=q.replace(/^estado (de|do|da) /,'');
+ const place=stateOnly?null:travelDestination(rest,rows);
+ const remove=term=>(' '+rest+' ').replace(' '+term+' ',' ').trim();
+ if(place)rest=remove(place.value);
+ const region=findState(rest,value);
+ if(region)rest=remove(region.value);
+ rest=rest.replace(/\brio de janeiro\b/g,'rio');
+ const destination=place?{[place.field]:place.key}:region?{}:null;
+ if(region){destination.state=region.key;destination.country='brasil'}
  const stop=new Set(['quero','queria','procuro','busco','uma','um','para','pra','por','com','sem','na','no','nas','nos','em','de','do','da','dos','das','me','minha','meu','viagem','viajar','ferias','passar','semana','hospedagem','lugar','algum','alguma','que','tenha','ter','ser','e','ou','alugar','aluguel','locar','locacao','trocar','troca','intercambio']);
  const months=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
  const words=rest.split(' ');
@@ -717,9 +770,9 @@ function interpretTravelIntent(value,rows=[]){
  if(/romant|casal|lua de mel/.test(rest))themes.push('romantico','casal','spa','vista');
  if(/aventura|trilha|ecoturismo|natureza/.test(topics))themes.push('aventura','trilha','natureza','ecoturismo');
  const terms=[...new Set([...tokens,...themes])];
- const savedTerms=place?[...new Set([place.key,place.original])]:terms;
+ const savedTerms=destination?locationTerms(place,region):terms;
  const year=month?words.find(word=>/^20\d{2}$/.test(word)):null;
- return {q,place,terms,savedTerms,month,year,rental:/\b(alugar|aluguel|locar|locacao)\b/.test(rest),exchange:/\b(trocar|troca|intercambio)\b/.test(rest)};
+ return {q,place,region,destination,terms,savedTerms,month,year,rental:/\b(alugar|aluguel|locar|locacao)\b/.test(rest),exchange:/\b(trocar|troca|intercambio)\b/.test(rest)};
 }
 
 // The end date is checkout. Only an overnight stay counts, including across New Year.
@@ -733,10 +786,11 @@ function includesNight(start,end,month,year){
 function matchesTravelIntent(row,blob,intent,start,end,catalogOnly=false){
  if(!intent.q)return true;
  const place=intent.place;
+ if(intent.region&&brazilianState(row)?.key!==intent.region.key)return false;
  if(place&&placeKey(row[place.field],place.field)!==place.key)return false;
  if(intent.month&&!catalogOnly&&!includesNight(start,end,intent.month,intent.year))return false;
  // Catalog entries describe properties, never bookable dates.
- if(!intent.terms.length)return !!place||(!catalogOnly&&!!(intent.month||intent.rental||intent.exchange));
+ if(!intent.terms.length)return !!intent.destination||(!catalogOnly&&!!(intent.month||intent.rental||intent.exchange));
  const hay=normalizeTravelSearch(blob);
  return intent.terms.some(term=>term==='mar'?/\bmar\b/.test(hay):hay.includes(term));
 }
@@ -815,7 +869,7 @@ async function explore(){
  const total=activeMarket.length;
  $('main').innerHTML=
  '<section class="explore-hero"><div><span class="home-overline">DESCUBRA SUA PRÓXIMA ESTADIA</span><h1>Explore possibilidades.</h1><p>Resorts para conhecer. Semanas para alugar. Experiências para trocar.</p></div><div class="explore-hero-mark">⌕</div></section>'+
- '<section class="explore-search-panel"><div class="explore-search-wrap"><span>⌕</span><input class="input" id="exploresearch" aria-label="Descreva a viagem que procura" placeholder="Ex.: quero paz na serra em julho..." value="'+esc(searchText)+'"><button class="btn light sm" id="exploreclear" type="button">Limpar</button><button class="btn blue sm" id="saveTravelSearch" type="button">♡ Salvar busca</button></div><div class="explore-search-hint">Descreva a viagem que imagina. A busca interpreta destino, clima, estilo e mês quando essas informações aparecem nos anúncios.</div></section>'+
+ '<section class="explore-search-panel"><div class="explore-search-wrap"><span>⌕</span><input class="input" id="exploresearch" aria-label="Descreva a viagem que procura" placeholder="Ex.: quero paz na serra em julho..." value="'+esc(searchText)+'"><button class="btn light sm" id="exploreclear" type="button">Limpar</button><button class="btn blue sm" id="saveTravelSearch" type="button">♡ Salvar busca</button></div><div class="explore-search-hint">Descreva a viagem que imagina. A busca interpreta destino, clima, estilo e mês quando essas informações aparecem nos anúncios.</div>'+stateChoices(intent,candidates)+'</section>'+
  (!destinationQuery&&filterType==='Todos'?experienceRail(catalog):'')+
  '<section class="explore-block"><div class="explore-heading"><div><span class="home-overline">OPORTUNIDADES ENTRE VIAJANTES</span><h2>Semanas para alugar ou trocar</h2><p>'+(user?total+' ofertas cadastradas na plataforma':'Entre para consultar oportunidades e falar com proprietários')+'</p></div><div class="explore-count">'+(user?list.length:'—')+' <small>resultados</small></div></div>'+
  '<div class="explore-toolbar"><div class="chips">'+['Todos','Aluguel','Troca'].map(x=>'<button class="chip '+(filterType===x?'active':'')+'" data-filter="'+x+'">'+(x==='Todos'?'Todas':x)+'</button>').join('')+'</div><span class="explore-live-label">Anúncios publicados por usuários</span></div>'+
@@ -846,11 +900,51 @@ async function explore(){
  const inp=$('exploresearch');let debounce;inp.addEventListener('change',()=>{clearTimeout(debounce);searchText=inp.value;explore()});
  if(restoreExploreFocus&&inp){inp.focus();try{inp.setSelectionRange(restoreExploreCursor,restoreExploreCursor)}catch(e){}}
  inp.addEventListener('input',()=>{searchText=inp.value;clearTimeout(debounce);debounce=setTimeout(()=>{if(inp.isConnected)explore()},650)});
+ for(const choice of $('main').querySelectorAll('[data-destination-state]')){
+  choice.onclick=async()=>{
+   if(!inp||!choice.isConnected||placeText(inp.value)!==intent.q)return;
+   clearTimeout(debounce);
+   searchText=inp.value.trim()+', '+choice.dataset.destinationState;
+   await explore();
+   if(page===initialPage&&$('exploresearch')?.value===searchText)$('exploresearch').focus({preventScroll:true});
+  };
+ }
  $('exploreRetryMarket')?.addEventListener('click',()=>explore());
  $('exploreRetryHosts')?.addEventListener('click',()=>explore());
  $('exploreclear')?.addEventListener('click',()=>{searchText='';stayFilters={};explore()});
  $('exploreclear2')?.addEventListener('click',()=>{searchText='';stayFilters={};filterType='Todos';explore()});
- $('saveTravelSearch')?.addEventListener('click',async()=>{if(!user){openAuth('Entre para salvar esta busca e receber alertas de novas ofertas.');return}const query=String(inp?.value||'').trim();if(query.length<2){toast('Descreva primeiro o tipo de viagem que procura.');inp?.focus();return}const intent=interpretTravelIntent(query,candidates);const type=filterType==='Aluguel'?'rental':filterType==='Troca'?'exchange':intent.rental?'rental':intent.exchange?'exchange':null;const saved=await sb.from('saved_searches').upsert({user_id:user.id,query,search_terms:intent.savedTerms,month:intent.month,listing_type:type,active:true,updated_at:new Date().toISOString()},{onConflict:'user_id,query'});if(saved.error){err(saved.error);return}toast(intent.year?({en:'Search saved. Alerts for this month repeat every year.',es:'Búsqueda guardada. Los avisos para este mes se repiten cada año.'})[appLanguage]||'Busca salva. Os alertas para esse mês se repetem a cada ano.':'Busca salva! Você receberá um aviso dentro do SwapStay quando surgir uma oferta compatível.');});
+ const saveButton=$('saveTravelSearch');
+ saveButton?.addEventListener('click',async()=>{
+  if(!user){openAuth('Entre para salvar esta busca e receber alertas de novas ofertas.');return}
+  const query=String(inp?.value||'').trim(),owner=user.id;
+  if(query.length<2){toast('Descreva primeiro o tipo de viagem que procura.');inp?.focus();return}
+  if(query.length>240){toast('Use até 240 caracteres para salvar a busca.');inp?.focus();return}
+  const intent=interpretTravelIntent(query,candidates);
+  const type=filterType==='Aluguel'?'rental':filterType==='Troca'?'exchange':intent.rental?'rental':intent.exchange?'exchange':null;
+  const payload={user_id:owner,query,search_terms:intent.savedTerms,month:intent.month,listing_type:type,active:true,updated_at:new Date().toISOString()};
+  const scoped=supportsService('saved_search_destination');
+  if(scoped){
+   payload.destination_filter=intent.destination;
+   if(intent.destination)payload.search_terms=intent.terms;
+  }
+  await runCriticalActionOnce('save-search:'+owner+':'+query,async()=>{
+   const current=()=>user?.id===owner&&saveButton.isConnected;
+   if(!current())return;
+   saveButton.disabled=true;
+   try{
+    const saved=await sb.from('saved_searches').upsert(payload,{onConflict:'user_id,query'});
+    if(!current())return;
+    if(saved.error)throw saved.error;
+    if(!scoped&&intent.region){
+     toast(({en:'Saved. State matching in alerts is still approximate.',es:'Guardada. El filtro de estado de las alertas aún es aproximado.'})[appLanguage]||'Busca salva. O filtro por estado nos alertas ainda é aproximado.');
+    }else if(intent.year){
+     toast(({en:'Search saved. Alerts for this month repeat every year.',es:'Búsqueda guardada. Los avisos para este mes se repiten cada año.'})[appLanguage]||'Busca salva. Os alertas para esse mês se repetem a cada ano.');
+    }else toast('Busca salva! Você receberá um aviso dentro do SwapStay quando surgir uma oferta compatível.');
+   }catch{
+    if(current())toast(({en:'Could not save your search. Please try again.',es:'No se pudo guardar la búsqueda. Inténtalo de nuevo.'})[appLanguage]||'Não foi possível salvar a busca. Tente novamente.');
+   }finally{if(current())saveButton.disabled=false}
+  });
+ });
 }
 
 async function resortDetails(){
