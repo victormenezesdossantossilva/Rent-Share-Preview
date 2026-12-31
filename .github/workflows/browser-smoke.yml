@@ -6,7 +6,7 @@ on:
       base_url:
         description: Public SwapStay URL to validate
         required: false
-        default: https://rent-share-preview2.pages.dev
+        default: https://swapstay.com.br
   push:
     branches: [main]
     paths:
@@ -55,7 +55,7 @@ jobs:
           expected="$(sed -n 's/.*name="swapstay-release" content="\([^"]*\)".*/\1/p' index.html)"
           test -n "$expected"
           for attempt in {1..12}; do
-            live="$(curl -fsS https://rent-share-preview2.pages.dev/ || true)"
+            live="$(curl -fsS https://swapstay.com.br/ || true)"
             if printf '%s' "$live" | grep -q "swapstay-release.*$expected"; then
               echo "Production is serving release $expected."
               exit 0

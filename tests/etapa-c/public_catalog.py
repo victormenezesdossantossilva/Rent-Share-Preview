@@ -2,7 +2,7 @@
 import os
 from playwright.sync_api import sync_playwright
 
-url = os.getenv('SWAPSTAY_BASE_URL', 'https://rent-share-preview2.pages.dev/')
+url = os.getenv('SWAPSTAY_BASE_URL', 'https://swapstay.com.br/')
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv('CHROME'))
     tab = browser.new_page(viewport={'width': 390, 'height': 844}, has_touch=True)

@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const ORIGIN = "https://rent-share-preview2.pages.dev";
+const ORIGIN = "https://swapstay.com.br";
+const SITE_ORIGINS = new Set([ORIGIN, "https://rent-share-preview2.pages.dev"]);
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || (() => { try { return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default || ""; } catch { return ""; } })();
 const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") || Deno.env.get("GOOGLE_API_KEY") || "";
@@ -21,7 +22,7 @@ async function callOpenAIFallback(systemText: string, history: any[], maxTokens 
     const useRouter = !OPENAI_KEY && !!OPENROUTER_KEY;
     const response = await fetch(useRouter ? "https://openrouter.ai/api/v1/chat/completions" : "https://api.openai.com/v1/chat/completions", {
       method: "POST",
-      headers: { "Authorization": "Bearer " + (useRouter ? OPENROUTER_KEY : OPENAI_KEY), "Content-Type": "application/json", ...(useRouter ? { "HTTP-Referer": "https://rent-share-preview2.pages.dev", "X-Title": "SwapStay Luma" } : {}) },
+      headers: { "Authorization": "Bearer " + (useRouter ? OPENROUTER_KEY : OPENAI_KEY), "Content-Type": "application/json", ...(useRouter ? { "HTTP-Referer": "https://swapstay.com.br", "X-Title": "SwapStay Luma" } : {}) },
       body: JSON.stringify({ model: useRouter ? OPENROUTER_MODEL : OPENAI_MODEL, messages, max_tokens: maxTokens, temperature: 0.65 }),
       signal: AbortSignal.timeout(12000),
     });
@@ -40,8 +41,11 @@ async function callOpenAIFallback(systemText: string, history: any[], maxTokens 
 
 const MODEL = "gemini-3.5-flash-lite";
 const MODEL_FALLBACKS = ["gemini-3.1-flash-lite"];
+function acceptsOrigin(origin: string) {
+  return SITE_ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.rent-share-preview2\.pages\.dev$/.test(origin);
+}
 function cors(origin: string | null) {
-  const allowed = origin === ORIGIN || (origin && /^https:\/\/[a-z0-9-]+\.rent-share-preview2\.pages\.dev$/.test(origin)) ? origin : ORIGIN;
+  const allowed = origin && acceptsOrigin(origin) ? origin : ORIGIN;
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -121,7 +125,7 @@ async function getVisitorMarketplace(message: string, history: any[]) {
       available_from: l.available_from, available_to: l.available_to, image_urls: safeImages,
       weeks: Array.isArray(l.weeks) ? l.weeks.filter((w: any) => w.status === "available" || w.status === "active").slice(0, 4) : [],
       resort: resort ? { name: resort.name, city: resort.city, state: resort.state, country: resort.country } : null,
-      url: "https://rent-share-preview2.pages.dev/?openListing=" + encodeURIComponent(l.id),
+      url: ORIGIN + "/?openListing=" + encodeURIComponent(l.id),
     };
   });
   return {
@@ -213,7 +217,7 @@ Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
-  if (origin !== ORIGIN && !/^https:\/\/[a-z0-9-]+\.rent-share-preview2\.pages\.dev$/.test(origin || "")) return json({ error: "Origin not allowed" }, 403, origin);
+  if (!origin || !acceptsOrigin(origin)) return json({ error: "Origin not allowed" }, 403, origin);
   try {
     const body = await req.json().catch(() => ({}));
     const message = String(body?.message || "").trim();

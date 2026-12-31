@@ -4,7 +4,7 @@ const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? (() => {
   try { return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default ?? ""; } catch { return ""; }
 })();
-const ALLOWED = new Set(["https://rent-share-preview2.pages.dev"]);
+const ALLOWED = new Set(["https://swapstay.com.br", "https://rent-share-preview2.pages.dev"]);
 function cors(origin: string | null) {
   const allow = origin && (ALLOWED.has(origin) || /^https:\/\/[a-z0-9-]+\.rent-share-preview2\.pages\.dev$/.test(origin)) ? origin : "https://rent-share-preview2.pages.dev";
   return {"Access-Control-Allow-Origin":allow,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};

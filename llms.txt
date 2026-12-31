@@ -2,14 +2,14 @@
 
 > SwapStay é uma comunidade de viagens para descobrir, anunciar, alugar, trocar e compartilhar hospedagens em destinos turísticos.
 
-Site oficial: [https://rent-share-preview2.pages.dev/](https://rent-share-preview2.pages.dev/)
+Site oficial: [https://swapstay.com.br/](https://swapstay.com.br/)
 
 ## Páginas e documentos
 
-- [Página inicial](https://rent-share-preview2.pages.dev/)
-- [Explorar hospedagens](https://rent-share-preview2.pages.dev/#explore)
-- [Política de privacidade](https://rent-share-preview2.pages.dev/privacidade.html)
-- [Termos de uso](https://rent-share-preview2.pages.dev/termos.html)
+- [Página inicial](https://swapstay.com.br/)
+- [Explorar hospedagens](https://swapstay.com.br/#explore)
+- [Política de privacidade](https://swapstay.com.br/privacidade)
+- [Termos de uso](https://swapstay.com.br/termos)
 
 ## Sobre a plataforma
 

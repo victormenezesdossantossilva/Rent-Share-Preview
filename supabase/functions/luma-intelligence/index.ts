@@ -1,16 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const ORIGIN = "https://rent-share-preview2.pages.dev";
-const cors = {
-  "Access-Control-Allow-Origin": ORIGIN,
-  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Vary": "Origin",
-};
-const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
-  status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
-});
 
 function parseModelJson(raw: string): any {
   const text = String(raw || "").replace(/^\uFEFF/, "").replace(/^\s*\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}\s*$/i, "").trim();
@@ -27,10 +17,23 @@ function parseModelJson(raw: string): any {
     }
   }
 }
+const OFFICIAL_ORIGIN = "https://swapstay.com.br";
+const SITE_ORIGINS = new Set([OFFICIAL_ORIGIN, "https://rent-share-preview2.pages.dev"]);
 Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin") || "";
+  const originAllowed = SITE_ORIGINS.has(origin);
+  const cors = {
+    "Access-Control-Allow-Origin": originAllowed ? origin : OFFICIAL_ORIGIN,
+    "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+    status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  if (req.headers.get("origin") && req.headers.get("origin") !== ORIGIN) return json({ error: "Origin not allowed" }, 403);
+  if (origin && !originAllowed) return json({ error: "Origin not allowed" }, 403);
   try {
     const url = Deno.env.get("SUPABASE_URL") || "";
     const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";

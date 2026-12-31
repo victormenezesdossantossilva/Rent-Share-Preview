@@ -1,13 +1,16 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-const ORIGIN="https://rent-share-preview2.pages.dev";
-const cors={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const allowed=new Set(["page_view","listing_view","resort_view","search","signup_start","signup_complete","login","favorite","exchange_request_start","exchange_request_complete","chat_open","chat_message","contact_click","listing_create","travel_service_outbound_click"]);
-const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json", "Cache-Control":"no-store"}});
+const OFFICIAL_ORIGIN = "https://swapstay.com.br";
+const SITE_ORIGINS = new Set([OFFICIAL_ORIGIN, "https://rent-share-preview2.pages.dev"]);
 Deno.serve(async(req:Request)=>{
+ const origin = req.headers.get("origin") || "";
+ const originAllowed = SITE_ORIGINS.has(origin);
+ const cors={"Access-Control-Allow-Origin": originAllowed ? origin : OFFICIAL_ORIGIN,"Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+ const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json", "Cache-Control":"no-store"}});
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return reply({error:"Method not allowed"},405);
- if(req.headers.get("origin")!==ORIGIN)return reply({error:"Origin not allowed"},403);
+ if (!originAllowed) return reply({error:"Origin not allowed"},403);
  try{
   const url=Deno.env.get("SUPABASE_URL")||"";
   const anon=Deno.env.get("SUPABASE_ANON_KEY")||Deno.env.get("SUPABASE_PUBLISHABLE_KEY")||"";

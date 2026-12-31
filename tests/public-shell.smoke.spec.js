@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 
-const baseURL = process.env.SWAPSTAY_BASE_URL || 'https://rent-share-preview2.pages.dev';
+const baseURL = process.env.SWAPSTAY_BASE_URL || 'https://swapstay.com.br';
 
 const offlineQA = process.env.SWAPSTAY_OFFLINE_QA === '1' || (process.env.SWAPSTAY_OFFLINE_QA === undefined && ['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname));
 if (offlineQA && !['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname)) {
@@ -2380,4 +2380,50 @@ test('Explore return keeps the horizontal position of featured destinations',asy
  await expect(strip.locator('[data-resort="'+position+'"]')).toBeFocused();
  expect(await page.evaluate(()=>window.railOffset)).toBeGreaterThan(0);
  await expect.poll(()=>strip.evaluate(el=>Math.abs(el.scrollLeft-window.railOffset))).toBeLessThan(3);
+});
+
+test('official domain is used for search, previews and public discovery', async ({ page, request }) => {
+  const official = 'https://swapstay.com.br/';
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', official);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', official);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', official + 'apple-touch-icon.png');
+  for (const path of ['robots.txt', 'sitemap.xml', 'llms.txt', '.well-known/ard.json']) {
+    const response = await request.get(new URL('/' + path, baseURL).href);
+    expect(response.ok()).toBe(true);
+    const body = await response.text();
+    expect(body).not.toContain('rent-share-preview2.pages.dev');
+    expect(body).toContain(official);
+    if (path === 'sitemap.xml') expect(body).toContain('<loc>' + official + '</loc>');
+    if (path === 'robots.txt') expect(body).toContain('Sitemap: ' + official + 'sitemap.xml');
+    if (path.endsWith('.json')) expect(JSON.parse(body).entries[0].url).toBe(official);
+  }
+});
+
+test('sharing a post from another origin preserves the post and omits the current query', async ({ page }) => {
+  await page.goto(new URL('/?source=test', baseURL).href, { waitUntil: 'domcontentloaded' });
+  await enterPublicApp(page);
+  const url = await page.evaluate(async () => {
+    const screens = await window.__swapstayEnsureSecondaryScreens();
+    let captured;
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async data => { captured = data.url; } });
+    await screens.sharePost('qa-123');
+    return captured;
+  });
+  expect(url).toBe('https://swapstay.com.br/?post=qa-123#post-qa-123');
+});
+
+test('Luma uses the official domain for offer and resort cards', async ({ page }) => {
+  await page.route('**/functions/v1/swapstay-luma-visitor', route => route.fulfill({
+    json: { answer: 'Confira as opções.', marketplace: { active_listings: [{ id: 'offer&1' }] },
+      catalog_resorts: [{ id: 'resort+2', name: 'Resort de teste' }] }
+  }));
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+  await enterPublicApp(page);
+  await page.locator('#swapAiLauncher').click();
+  await page.locator('#swapAiInput').fill('Quais as opções?');
+  await page.locator('#swapAiComposer button[type="submit"]').click();
+  const links = page.locator('.swap-ai-offer-link');
+  await expect(links.nth(0)).toHaveAttribute('href', 'https://swapstay.com.br/?openListing=offer%261');
+  await expect(links.nth(1)).toHaveAttribute('href', 'https://swapstay.com.br/?openResort=resort%2B2');
 });
