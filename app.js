@@ -53,6 +53,7 @@ async function translateSwapStay(lang,save=true,root=document.body){
  if(save)try{localStorage.setItem('swapstay-language',appLanguage)}catch(e){}
  document.documentElement.lang=appLanguage==='pt'?'pt-BR':appLanguage==='en'?'en':'es';
  compactLabels();
+ if(save)localizeSaved();
  if(save)document.querySelectorAll('.traveler-center,#ssClubRoom,#helpSearch,#travelServices,[data-archive-credit],[data-archive-note]').forEach(panel=>panel.dispatchEvent(new Event('ss-panel-language')));
  const dictionary=await loadTranslations();
  if(!dictionary){appLanguage='pt';document.documentElement.lang='pt-BR';compactLabels();return}
@@ -377,7 +378,7 @@ async function callApi(op,body,expectedOwner){
 function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20270101-global-v32').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20270101-global-v33').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 function resetText(pt,en,es){return ({pt,en,es})[appLanguage]||pt}
 function showPasswordForm(){
@@ -758,15 +759,49 @@ async function refreshExploreCatalog(){
  }finally{clearTimeout(timeout)}
 }
 
+// Pending reads and writes belong to one login, including when the same member signs back in.
+let accountGeneration=0,baseRequest=0,marketRequest=0;
+let pendingSaves=new Set();
+window.addEventListener('ss-account-change',()=>{
+ accountGeneration++;baseRequest++;marketRequest++;
+ pendingSaves=new Set();
+ weeks=[];market=[];notifications=[];savedListingIds=[];posts=[];
+ document.querySelectorAll('#main [data-saved-page],#main .feed-preferences').forEach(node=>node.remove());
+ document.querySelectorAll('[data-save-listing]').forEach(button=>setListingButton(button,false));
+});
+function accountContext(){
+ const owner=user?.id,login=accountGeneration,route=navigationVersion;
+ const active=()=>login===accountGeneration&&owner===user?.id&&!window.__ssSignedOut;
+ return {owner,active,here:()=>active()&&route===navigationVersion};
+}
 async function loadBase(options={}){
+ const context=accountContext(),request=++baseRequest;
+ const current=()=>request===baseRequest&&context.active();
  let hasCatalogCache=false;
  try{const cached=JSON.parse(localStorage.getItem(catalogCacheKey)||'null');if(Array.isArray(cached?.rows)&&cached.rows.length&&Date.now()-Number(cached.savedAt||0)<7*86400000){resorts=cached.rows;hasCatalogCache=true}}catch(cacheError){}
  // A late background render would discard the restored filters and reading position.
  if(options.resumeExplore){
   if(!hasCatalogCache)resorts=[];
   await refreshExploreCatalog();
- }else if(hasCatalogCache){refreshPublicCatalog().then(()=>{if(page==='home')home().catch(error=>console.warn('Atualização da página inicial adiada:',error));else if(page==='explore')explore().catch(error=>console.warn('Atualização da exploração adiada:',error));else if(page==='resort')resortDetails().catch(error=>console.warn('Atualização do empreendimento adiada:',error))}).catch(error=>console.warn('Catálogo público em cache mantido temporariamente:',error))}else if(options.deferCatalog&&!new URLSearchParams(location.search).get('openResort')){refreshPublicCatalog().then(()=>{if(page==='home')home().catch(error=>console.warn('Atualização da página inicial adiada:',error));else if(page==='explore')explore().catch(error=>console.warn('Atualização da exploração adiada:',error));else if(page==='resort')resortDetails().catch(error=>console.warn('Atualização do empreendimento adiada:',error))}).catch(error=>{console.warn('Catálogo indisponível; o restante do SwapStay continuará acessível:',error);resorts=[]})}else{try{await refreshPublicCatalog()}catch(error){console.warn('Catálogo indisponível; o restante do SwapStay continuará acessível:',error);resorts=[]}}
- weeks=[];market=[];notifications=[];savedListingIds=[];if(user){const settled=await Promise.allSettled([sb.from('weeks').select('id,ownership_id,start_date,end_date,status,ownerships(id,resort_id,resorts(id,name,city,state,cover_url))').order('start_date'),sb.rpc('marketplace_listings'),sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(100),sb.from('saved_listings').select('listing_id').eq('user_id',user.id)]);const [w,m,n,s]=settled.map((x,i)=>x.status==='fulfilled'?x.value:(console.warn('Módulo inicial indisponível:', ['semanas','marketplace','notificações','favoritos'][i],x.reason),{data:[],error:x.reason}));for(const [label,result] of [['semanas',w],['marketplace',m],['notificações',n],['favoritos',s]])if(result.error)console.warn('Carregamento parcial:',label,result.error);weeks=w.data||[];market=(m.data||[]).filter(l=>l.owner_id!==user.id);notifications=n.data||[];savedListingIds=(s.data||[]).map(x=>x.listing_id)}}let marketRequest=0;
+ }else if(hasCatalogCache){refreshPublicCatalog().then(()=>{if(!current())return;if(page==='home')home().catch(error=>console.warn('Atualização da página inicial adiada:',error));else if(page==='explore')explore().catch(error=>console.warn('Atualização da exploração adiada:',error));else if(page==='resort')resortDetails().catch(error=>console.warn('Atualização do empreendimento adiada:',error))}).catch(error=>console.warn('Catálogo público em cache mantido temporariamente:',error))}else if(options.deferCatalog&&!new URLSearchParams(location.search).get('openResort')){refreshPublicCatalog().then(()=>{if(!current())return;if(page==='home')home().catch(error=>console.warn('Atualização da página inicial adiada:',error));else if(page==='explore')explore().catch(error=>console.warn('Atualização da exploração adiada:',error));else if(page==='resort')resortDetails().catch(error=>console.warn('Atualização do empreendimento adiada:',error))}).catch(error=>{console.warn('Catálogo indisponível; o restante do SwapStay continuará acessível:',error);resorts=[]})}else{try{await refreshPublicCatalog()}catch(error){console.warn('Catálogo indisponível; o restante do SwapStay continuará acessível:',error);resorts=[]}}
+ if(!current())return;
+ weeks=[];market=[];notifications=[];savedListingIds=[];
+ if(!context.owner)return;
+ const marketVersion=++marketRequest;
+ const settled=await Promise.allSettled([
+  sb.from('weeks').select('id,ownership_id,start_date,end_date,status,ownerships(id,resort_id,resorts(id,name,city,state,cover_url))').order('start_date'),
+  sb.rpc('marketplace_listings'),
+  sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(100),
+  sb.from('saved_listings').select('listing_id').eq('user_id',context.owner)
+ ]);
+ if(!current())return;
+ const [w,m,n,s]=settled.map(x=>x.status==='fulfilled'?x.value:{data:[],error:x.reason});
+ for(const [label,result] of [['semanas',w],['marketplace',m],['notificações',n],['favoritos',s]])if(result.error)console.warn('Carregamento parcial:',label,result.error);
+ weeks=w.data||[];
+ if(marketVersion===marketRequest)market=(m.data||[]).filter(l=>l.owner_id!==context.owner);
+ notifications=n.data||[];
+ savedListingIds=(s.data||[]).map(x=>x.listing_id);
+}
 async function refreshMarket(){
  const request=++marketRequest,owner=user?.id;
  const r=await sb.rpc('marketplace_listings');
@@ -774,10 +809,79 @@ async function refreshMarket(){
  if(r.error)throw r.error;
  market=(r.data||[]).filter(l=>!user||l.owner_id!==user.id)
 }
-async function toggleSavedListing(id){const exists=savedListingIds.includes(id);const r=exists?await sb.from('saved_listings').delete().eq('user_id',user.id).eq('listing_id',id):await sb.from('saved_listings').insert({user_id:user.id,listing_id:id});if(r.error)throw r.error;savedListingIds=exists?savedListingIds.filter(x=>x!==id):[...savedListingIds,id];toast(exists?'Oferta removida dos salvos.':'Oferta salva.');if(page==='saved')await savedPage();else if(page==='explore')await explore();else if(page==='home')await home();else if(page==='details')await details()}async function savedPage(){
+function saveLabel(saved){
+ return saved?resetText('Remover dos salvos','Remove from saved','Quitar de guardados'):resetText('Salvar oferta','Save offer','Guardar oferta');
+}
+function saveCaption(saved){
+ return saved?resetText('♥ Salvo','♥ Saved','♥ Guardada'):resetText('♡ Salvar','♡ Save','♡ Guardar');
+}
+function setListingButton(button,saved){
+ button.setAttribute('aria-pressed',String(saved));
+ button.setAttribute('aria-label',saveLabel(saved));
+ button.textContent=saveCaption(saved);
+}
+function savedCopy(){
+ return {
+  title:resetText('Salvos','Saved','Guardados'),
+  intro:resetText('Suas ofertas e publicações favoritas ficam guardadas na sua conta.','Your favorite offers and posts are saved to your account.','Tus ofertas y publicaciones favoritas se guardan en tu cuenta.'),
+  offers:resetText('Ofertas salvas','Saved offers','Ofertas guardadas'),
+  social:resetText('Publicações salvas','Saved posts','Publicaciones guardadas'),
+  noOffers:resetText('Você ainda não salvou ofertas. Explore o catálogo e toque em ♡ Salvar.','No saved offers yet. Explore the catalog and tap ♡ Save.','Todavía no has guardado ofertas. Explora el catálogo y toca ♡ Guardar.'),
+  noPosts:resetText('Você ainda não salvou publicações. Toque em ☆ Salvar no feed para guardá-las aqui.','No saved posts yet. Tap ☆ Save in the feed to keep them here.','Todavía no has guardado publicaciones. Toca ☆ Guardar en el feed para verlas aquí.')
+ };
+}
+function localizeSaved(){
+ const labels=savedCopy();
+ document.querySelectorAll('[data-saved-text]').forEach(node=>{node.textContent=labels[node.dataset.savedText]});
+ document.querySelectorAll('[data-save-listing]').forEach(button=>setListingButton(button,savedListingIds.includes(button.dataset.saveListing)));
+}
+function removeSavedCard(type,id){
+ const grid=document.querySelector(type==='offer'?'[data-saved-page] .grid':'[data-saved-page] .saved-social-grid');
+ if(!grid)return;
+ const controls=[...grid.querySelectorAll(type==='offer'?'[data-save-listing]':'[data-profilepost]')];
+ const target=controls.find(b=>(b.dataset.saveListing||b.dataset.profilepost)===id);
+ if(!target)return;
+ const card=target.closest('article'),move=card.contains(document.activeElement);
+ const next=controls[controls.indexOf(target)+1]||controls[controls.indexOf(target)-1];
+ card.remove();
+ if(!grid.childElementCount){
+  const empty=document.createElement('div');
+  empty.className='card empty';empty.dataset.savedText=type==='offer'?'noOffers':'noPosts';
+  empty.setAttribute('role','status');empty.setAttribute('data-no-translate','');
+  empty.textContent=savedCopy()[empty.dataset.savedText];grid.append(empty);
+ }
+ if(move)(next||grid.previousElementSibling)?.focus();
+}
+async function toggleSavedListing(id){
+ const context=accountContext(),pending=pendingSaves;
+ if(!context.owner){openAuth(resetText('Entre para salvar ofertas.','Sign in to save offers.','Inicia sesión para guardar ofertas.'));return}
+ if(!id||!context.active()||pending.has(id))return;
+ const exists=savedListingIds.includes(id);
+ pending.add(id);
+ try{
+  const r=exists?await sb.from('saved_listings').delete().eq('user_id',context.owner).eq('listing_id',id)
+   :await sb.from('saved_listings').insert({user_id:context.owner,listing_id:id});
+  if(!context.active())return;
+  if(r.error&&(exists||r.error.code!=='23505'))throw r.error;
+  savedListingIds=savedListingIds.filter(x=>x!==id);
+  if(!exists)savedListingIds.push(id);
+  document.querySelectorAll('[data-save-listing]').forEach(button=>{
+   if(button.dataset.saveListing===id)setListingButton(button,!exists);
+  });
+  if(exists)removeSavedCard('offer',id);
+  if(context.here())toast(exists?resetText('Oferta removida dos salvos.','Offer removed from saved.','Oferta eliminada de guardados.'):resetText('Oferta salva.','Offer saved.','Oferta guardada.'));
+ }catch(error){if(context.here())throw error}
+ finally{pending.delete(id)}
+}
+async function savedPage(){
+ const context=accountContext();
+ const current=()=>context.owner&&context.here()&&page==='saved';
+ if(!current())return;
+ try{
  await refreshMarket();
- const list=market.filter(l=>savedListingIds.includes(l.listing_id));
- const savedRows=await sb.from('saved_posts').select('post_id,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
+ if(!current())return;
+ const savedRows=await sb.from('saved_posts').select('post_id,created_at').eq('user_id',context.owner).order('created_at',{ascending:false}).limit(100);
+ if(!current())return;
  if(savedRows.error)throw savedRows.error;
  const ids=(savedRows.data||[]).map(x=>x.post_id);
  let savedPosts=[],savedMedia=[];
@@ -786,6 +890,7 @@ async function toggleSavedListing(id){const exists=savedListingIds.includes(id);
    sb.from('posts').select('id,author_id,content,media_url,created_at,location,profiles!posts_author_id_fkey(full_name,username,avatar_url)').in('id',ids),
    sb.from('post_media').select('post_id,media_url,media_type,position').in('post_id',ids).order('position')
   ]);
+  if(!current())return;
   if(postRows.error)throw postRows.error;if(mediaRows.error)throw mediaRows.error;
   const order=new Map(ids.map((id,index)=>[id,index]));
   savedMedia=mediaRows.data||[];
@@ -793,9 +898,15 @@ async function toggleSavedListing(id){const exists=savedListingIds.includes(id);
  }
  const postCards=savedPosts.map(post=>{
   const media=savedMedia.find(m=>m.post_id===post.id),cover=media?.media_url||post.media_url;
-  return '<article class="saved-social-post"><button type="button" data-profilepost="'+post.id+'" class="saved-social-post-open">'+(cover?(media?.media_type==='video'?'<video muted playsinline src="'+esc(cover)+'"></video>':'<img loading="lazy" src="'+esc(cover)+'" alt="">'):'<span>✦</span>')+'<span><b>'+esc(post.profiles?.full_name||'Viajante')+'</b><small>@'+esc(post.profiles?.username||'viajante')+'</small></span></button><p>'+esc(post.content||'Momento de viagem compartilhado.')+'</p></article>';
+  return '<article class="saved-social-post" data-no-translate><button type="button" data-profilepost="'+post.id+'" class="saved-social-post-open">'+(cover?(media?.media_type==='video'?'<video muted playsinline src="'+esc(cover)+'"></video>':'<img loading="lazy" src="'+esc(cover)+'" alt="">'):'<span>✦</span>')+'<span><b>'+esc(post.profiles?.full_name||'Viajante')+'</b><small>@'+esc(post.profiles?.username||'viajante')+'</small></span></button><p>'+esc(post.content||'Momento de viagem compartilhado.')+'</p></article>';
  }).join('');
- $('main').innerHTML=head('Salvos','Suas ofertas e publicações favoritas ficam guardadas na sua conta.')+'<section class="saved-section"><h2>Ofertas salvas</h2><div class="grid">'+(list.map(listingCard).join('')||'<div class="card empty">Você ainda não salvou ofertas. Explore o catálogo e toque em ♡ Salvar.</div>')+'</div></section><section class="saved-section"><h2>Publicações salvas</h2><div class="saved-social-grid">'+(postCards||'<div class="card empty">Você ainda não salvou publicações. Toque em ☆ Salvar no feed para guardá-las aqui.</div>')+'</div></section>';
+ const list=market.filter(l=>savedListingIds.includes(l.listing_id));
+ const text=savedCopy();
+ const section=(key,grid,items,empty)=>'<section class="saved-section"><h2 tabindex="-1" data-no-translate data-saved-text="'+key+'">'+text[key]+'</h2><div class="'+grid+'">'+
+  (items||'<div class="card empty" data-no-translate data-saved-text="'+empty+'">'+text[empty]+'</div>')+'</div></section>';
+ $('main').innerHTML='<div data-saved-page><div class="head" data-no-translate><div><h1 data-saved-text="title">'+text.title+'</h1><div class="muted small" data-saved-text="intro">'+text.intro+'</div></div></div>'+
+  section('offers','grid',list.map(listingCard).join(''),'noOffers')+section('social','saved-social-grid',postCards,'noPosts')+'</div>';
+ }catch(error){if(current())throw error}
 }
 async function track(type,destination,resortId,metadata={}){
  if(!user?.id||!window.ssMetricsAllowed?.())return;
@@ -806,13 +917,28 @@ async function track(type,destination,resortId,metadata={}){
    resort_id:resortId||null,metadata:{source:'mobile_web',...metadata}});
  }catch{console.warn('Falha ao registrar atividade.')}
 }
-async function saveFeedPreferences(){if(!user)return;const split=id=>($(id)?.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,30);const preferences={destinations:split('feedprefdest'),interests:split('feedprefinterest'),resorts:split('feedprefresort')};const r=await sb.from('user_preferences').upsert({user_id:user.id,preferences,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(r.error)throw r.error;await track('feed_preferences_updated');toast('Preferências salvas. Seu feed será recalculado.');await go('community')}
-
-
-
-
-
-
+const savingPreferences=new WeakSet();
+async function saveFeedPreferences(){
+ const context=accountContext(),field=$('feedprefdest');
+ if(!context.owner||!context.here()||!field||savingPreferences.has(field))return;
+ const ids=['feedprefdest','feedprefinterest','feedprefresort'];
+ const values=ids.map(id=>$(id)?.value||'');
+ const [destinations,interests,resorts]=values.map(value=>value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,30));
+ const current=()=>context.here()&&field===$('feedprefdest')&&ids.every((id,i)=>($(id)?.value||'')===values[i]);
+ const button=document.querySelector('[data-saveinterests]');
+ savingPreferences.add(field);
+ if(button)button.disabled=true;
+ try{
+  const r=await sb.from('user_preferences').upsert({user_id:context.owner,preferences:{destinations,interests,resorts},updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(!current())return;
+  if(r.error)throw r.error;
+  await track('feed_preferences_updated');
+  if(!current())return;
+  toast(resetText('Preferências salvas. Seu feed será recalculado.','Preferences saved. Your feed will refresh.','Preferencias guardadas. Tu feed se actualizará.'));
+  await go('community');
+ }catch(error){if(current())throw error}
+ finally{savingPreferences.delete(field);if(button)button.disabled=false}
+}
 let navigationVersion=0;
 async function go(p){return navigateToPage(p)}
 async function navigateToPage(p,resume=null){if(page==='trips'&&p!=='trips')window.__swapstayCleanupTripsRealtime?.();if(!user&&!['home','explore','community','clubs','resort','stays','help','socialsearch'].includes(p)){openAuth('Entre ou crie uma conta para acessar esta área.');return}if(p==='executive'&&!isLumaAdmin){toast('Acesso restrito à administração.');return}window.__swapstayScreens?.closeClubRoom?.(false);const version=++navigationVersion;if(p!=='home')await ensureSecondaryStyles();if(version!==navigationVersion)return;
@@ -1074,7 +1200,7 @@ document.addEventListener('error',event=>{
 function listingCard(l){
  const saved=savedListingIds.includes(l.listing_id);
  const kind=l.listing_type==='exchange'?'Troca':'Aluguel';
- return '<article class="card listing market-card"><button class="market-card-photo" data-listing="'+l.listing_id+'" aria-label="Ver oferta de '+esc(l.title||l.resort_name)+'">'+offerPhoto(l)+'<span class="market-kind '+(l.listing_type==='exchange'?'exchange':'')+'">'+kind+'</span></button><div class="content"><h3>'+esc(l.title||l.resort_name)+'</h3>'+(l.resort_id?'<button class="market-resort-link" data-resort="'+l.resort_id+'">⌖ '+esc(l.resort_name||'Conhecer resort')+' · Ver informações →</button>':'<div class="market-location">⌖ '+esc([l.city,l.state].filter(Boolean).join(', ')||'Localização a confirmar')+'</div>')+'<div class="market-date">▦ '+date(l.start_date)+' – '+date(l.end_date)+'</div><p class="muted small">'+esc(l.description||'Consulte os detalhes desta oportunidade.')+'</p><div class="market-card-bottom"><div><small>'+(l.listing_type==='rental'?'Valor anunciado':'Modalidade')+'</small><strong>'+(l.listing_type==='rental'?money(l.price):'Proposta de troca')+'</strong></div><button class="btn light sm" data-save-listing="'+l.listing_id+'" aria-label="'+(saved?'Remover dos salvos':'Salvar oferta')+'">'+(saved?'♥ Salvo':'♡ Salvar')+'</button></div>'+(l.listing_type==='exchange'?'<p class="muted small">Confirme as regras e a elegibilidade de troca do empreendimento antes de enviar sua proposta.</p><button class="btn blue block market-exchange-cta" data-interest-exchange="'+l.listing_id+'">⇄ Quero trocar</button>':'<button class="btn green block" data-rent="'+l.listing_id+'">⌂ Quero locar</button><button class="btn light block" data-listing="'+l.listing_id+'">Ver oportunidade <span>→</span></button>')+'</div></article>'
+ return '<article class="card listing market-card"><button class="market-card-photo" data-listing="'+l.listing_id+'" aria-label="Ver oferta de '+esc(l.title||l.resort_name)+'">'+offerPhoto(l)+'<span class="market-kind '+(l.listing_type==='exchange'?'exchange':'')+'">'+kind+'</span></button><div class="content"><h3>'+esc(l.title||l.resort_name)+'</h3>'+(l.resort_id?'<button class="market-resort-link" data-resort="'+l.resort_id+'">⌖ '+esc(l.resort_name||'Conhecer resort')+' · Ver informações →</button>':'<div class="market-location">⌖ '+esc([l.city,l.state].filter(Boolean).join(', ')||'Localização a confirmar')+'</div>')+'<div class="market-date">▦ '+date(l.start_date)+' – '+date(l.end_date)+'</div><p class="muted small">'+esc(l.description||'Consulte os detalhes desta oportunidade.')+'</p><div class="market-card-bottom"><div><small>'+(l.listing_type==='rental'?'Valor anunciado':'Modalidade')+'</small><strong>'+(l.listing_type==='rental'?money(l.price):'Proposta de troca')+'</strong></div><button class="btn light sm" data-save-listing="'+l.listing_id+'" data-no-translate aria-pressed="'+saved+'" aria-label="'+saveLabel(saved)+'">'+saveCaption(saved)+'</button></div>'+(l.listing_type==='exchange'?'<p class="muted small">Confirme as regras e a elegibilidade de troca do empreendimento antes de enviar sua proposta.</p><button class="btn blue block market-exchange-cta" data-interest-exchange="'+l.listing_id+'">⇄ Quero trocar</button>':'<button class="btn green block" data-rent="'+l.listing_id+'">⌂ Quero locar</button><button class="btn light block" data-listing="'+l.listing_id+'">Ver oportunidade <span>→</span></button>')+'</div></article>'
 }
 
 function resortImageProxyUrl(raw,width,height,quality=70){
@@ -1589,6 +1715,7 @@ const lazyScreenBridge = {
   get head(){return head},
   get loadBase(){return loadBase},
   get listingCard(){return listingCard},
+  get removeSavedCard(){return removeSavedCard},
   get modal(){return modal},
   get money(){return money},
   get navIcon(){return navIcon},
@@ -1645,21 +1772,21 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20270101-global-v32';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20270101-global-v33';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20270101-global-v32&retry='+secondaryRetries):import('/secondary-screens.js?v=20270101-global-v32')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20270101-global-v33&retry='+secondaryRetries):import('/secondary-screens.js?v=20270101-global-v33')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>{
- const route=navigationVersion,owner=user?.id;
+ const route=navigationVersion,owner=user?.id,login=accountGeneration;
  return ensureSecondaryScreens().then(api=>{
   if((name==='publicProfileModal'||name==='followUser'||name==='openSwapstayNoticePopover'||name==='joinCustomGroup'||name==='openCustomGroupRoom'||name==='chats'||name==='chatroom'||name==='openChat'||
-      ['customerDashboard','executivePage','travelerCenterPage','openClubRoom','publishPost','createStory','newStoryModal','reviewModal','sendExchange','exchangeModal','respondRental','respondExchange','cancelRental','cancelExchange','confirmExchangeCompletion','confirmRentalCompletion','rentListing'].includes(name))&&
-     (route!==navigationVersion||owner!==user?.id||window.__ssSignedOut))return;
+      ['savePost','likePost','postOptionsModal','commentModal','reportPostModal','openPostDetail','customerDashboard','executivePage','travelerCenterPage','openClubRoom','publishPost','createStory','newStoryModal','reviewModal','sendExchange','exchangeModal','respondRental','respondExchange','cancelRental','cancelExchange','confirmExchangeCompletion','confirmRentalCompletion','rentListing'].includes(name))&&
+     (login!==accountGeneration||route!==navigationVersion||owner!==user?.id||window.__ssSignedOut))return;
   return api[name](...args);
  });
 }})}}
@@ -2108,7 +2235,7 @@ function ensureLumaStyles(){
 async function ensureLuma(){
  if(!lumaModulePromise)lumaModulePromise=(async()=>{
   await ensureLumaStyles();
-  const module=await import('/luma.js?v=20270101-global-v32');
+  const module=await import('/luma.js?v=20270101-global-v33');
   return module.initLuma({sb,toast,getUser:()=>user,getLanguage:()=>appLanguage});
  })().catch(error=>{lumaModulePromise=null;throw error});
  return lumaModulePromise;
