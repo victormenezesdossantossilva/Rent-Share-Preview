@@ -1,7 +1,7 @@
 # SwapStay • Global Edition • 30/12/2026
 
 ## Continuidade
-- Última publicação no checkpoint 35, main 07e7f85. Cópia de código anterior em backup/cloudflare-3763957.
+- Última publicação no checkpoint 36, main f0b93cc. Cópia de código anterior em backup/cloudflare-07e7f85.
 - Orientação de Victor em 31/12/2026 para as próximas entregas do site. Depois de validar o que mudou, publicar a interface compatível no domínio oficial https://swapstay.com.br/ e incluir o link na resposta. Conferir os arquivos servidos pelo domínio. Preservar a produção anterior para retorno e mudanças de terceiros. Essa orientação para o site não ativa serviços de banco ainda em homologação.
 - Base GitHub main: 332c39df41fb721f3364dec819a9d0c2ca20a2f8 (PR 83, primeiro carregamento de Explorar). Backup de código: backup/global-20261230-332c39d. Trabalho: feature/global-20261230. Atualizar main somente a partir da ponta conferida, sem forçar o histórico.
 - Não havia SWAPSTAY_PROGRESS.md na base. Site estático, sem build React/Vite, módulos JS, CSS versionado, SW v73, Supabase Postgres/Auth/Storage/Edge. O checkout foi completado e conferido pela árvore Git. Backup de dados e restauração ainda sem confirmação.
@@ -286,3 +286,10 @@ Ler a última seção deste arquivo e consultar o histórico da branch. As conta
 
 ### Continuidade
 - Conferir a execução de navegador e o teste de versão do domínio oficial no GitHub para o commit 07e7f85. A próxima frente de código é revisar a publicação em rede interrompida e a preservação de edições durante o envio, seguida de acessibilidade e idiomas na Central do viajante e nos Clubs. Registrar separadamente o que depende de aparelhos, licenças e homologação externa.
+
+## Checkpoint 36 — preservar a próxima publicação em 01/01/2027
+- Produção anterior 07e7f85 com seis verificações aprovadas. O GitHub confirmou a rodada completa de 191 cenários de navegador com um diagnóstico externo omitido. Integração e08c042 aprovada nas quatro verificações. Backup de código conferido em backup/cloudflare-07e7f85.
+- Em uma simulação de envio lento, o post conservava o texto e a localização corretos, mas a conclusão apagava o próximo rascunho. A confirmação agora limpa apenas campos inalterados e remove somente as instâncias dos arquivos enviados. Conserva as edições e não fecha o compositor com um novo anexo. O cenário de falha de rede já preservava a foto e o rascunho. Adicionada cobertura para os três casos e mantido o envio explícito, sem repetição automática.
+- Passaram 17 testes locais focados em mídia, conta e publicação, 14 scripts de produção e 22 de integração. Cache v100 para v101 com navegação offline e push simulado em Chromium. Nenhuma postagem, transferência ou exclusão real feita nos testes.
+- Publicação f0b93cc7764d9d359e1ac0808c99046d11ce325b pelo Cloudflare Pages 30d65229, global-v28 em https://swapstay.com.br/. Os 24 arquivos do domínio e os oito da origem Pages retornaram HTTP 200 com conteúdo idêntico ao Git. A matriz do checkpoint 35 permanece aplicável. Oito migrações e funções pendentes preservadas fora da publicação.
+- Consultar os resultados de navegador, versão oficial e integração nas verificações do GitHub deste checkpoint. Próxima prioridade na matriz, acessibilidade e idiomas na Central do viajante e nos Clubs, seguida da revisão de fotos com fontes verificadas. A auditoria estática final e o aceite permanecem abertos.
