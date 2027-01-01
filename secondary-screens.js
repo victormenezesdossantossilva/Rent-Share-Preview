@@ -1139,7 +1139,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270101-global-v34');
+const staysModule=()=>import('./stays.js?v=20270101-global-v35');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -1795,31 +1795,40 @@ async function publicProfileModal(id){
 }
 
 async function editExchangePreferences(listingId){
+ const dialog=ownerDialog();if(!dialog.before()||!listingId)return;
  try{
-  const {data:listing,error}=await sb.from('listings').select('id,desired_regions,date_flexibility_days').eq('id',listingId).eq('owner_id',user.id).single();
+  const {data:listing,error}=await sb.from('listings').select('id,desired_regions,date_flexibility_days').eq('id',listingId).eq('owner_id',dialog.owner.id).single();
+  if(!dialog.before())return;
   if(error)throw error;
   modal('Preferências da sua troca','<form id="matchpreferencesform"><p class="muted">Defina para onde você gostaria de viajar. O sistema só considera matches em que o outro cotista também deseja o destino da sua semana.</p><label class="label">Destinos desejados (cidade ou estado)</label><input class="input" name="desired_regions" maxlength="500" required value="'+esc((listing.desired_regions||[]).join(', '))+'" placeholder="Ex.: Gramado, RS, Caldas Novas, GO"><label class="label">Flexibilidade de datas</label><select class="input" name="date_flexibility_days"><option value="0" '+(listing.date_flexibility_days===0?'selected':'')+'>Datas exatas</option><option value="3" '+(listing.date_flexibility_days===3?'selected':'')+'>Até 3 dias</option><option value="7" '+(listing.date_flexibility_days===7?'selected':'')+'>Até 7 dias</option><option value="14" '+(listing.date_flexibility_days===14?'selected':'')+'>Até 14 dias</option><option value="30" '+(listing.date_flexibility_days===30?'selected':'')+'>Até 30 dias</option></select><button class="btn blue block">Salvar preferências</button></form>');
-  $('matchpreferencesform').addEventListener('submit',async e=>{
-   e.preventDefault();
+  const editor=$('matchpreferencesform');
+  editor.addEventListener('submit',async e=>{
+   e.preventDefault();if(!dialog.active(editor))return;
+   try{
    const form=new FormData(e.target),regions=String(form.get('desired_regions')||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,20);
    if(!regions.length){toast('Informe pelo menos um destino desejado.');return}
-   const update=await sb.from('listings').update({desired_regions:regions,date_flexibility_days:Number(form.get('date_flexibility_days')||7)}).eq('id',listingId).eq('owner_id',user.id);
+   const update=await sb.from('listings').update({desired_regions:regions,date_flexibility_days:Number(form.get('date_flexibility_days')||7)}).eq('id',listingId).eq('owner_id',dialog.owner.id);
+   if(!dialog.active(editor))return;
    if(update.error)throw update.error;
+   if(editor.elements.desired_regions.value!==form.get('desired_regions')||editor.elements.date_flexibility_days.value!==form.get('date_flexibility_days'))return;
    closeModal();toast('Preferências de troca atualizadas.');await renderWeeks();
+   }catch(error){if(dialog.active(editor))err(error)}
   });
- }catch(error){err(error)}
+ }catch(error){if(dialog.before())err(error)}
 }
 
 async function findExchangeMatches(listingId){
+ const dialog=ownerDialog();if(!dialog.before()||!listingId)return;
  startLoading('Procurando trocas compatíveis nos dois sentidos…');
  try{
   const result=await sb.rpc('swapstay_find_exchange_matches',{p_listing_id:listingId});
+  if(!dialog.before())return;
   if(result.error)throw result.error;
   const rows=result.data||[];
   const html=rows.length?'<div class="match-results">'+rows.map(row=>'<article class="match-result-card"><div class="match-result-score"><b>'+Number(row.compatibility_score||0)+'</b><small>compatibilidade</small></div><div class="match-result-info"><h3>'+esc(row.title||row.resort_name)+'</h3><p>'+esc([row.resort_name,row.city,row.state].filter(Boolean).join(' · '))+'</p><small>'+date(row.start_date)+' – '+date(row.end_date)+'</small><ul>'+((row.match_reasons||[]).map(reason=>'<li>'+esc(reason)+'</li>').join(''))+'</ul><button class="btn blue sm" type="button" data-match-proposal="'+row.listing_id+'">Preparar proposta ↗</button></div></article>').join('')+'</div>':'<div class="account-empty"><h3>Ainda não encontramos uma troca recíproca.</h3><p>O motor só considera ofertas ativas em que os dois cotistas indicaram o destino um do outro e as datas respeitam a flexibilidade informada.</p><p>Edite sua oferta para incluir mais destinos desejados e aumentar as possibilidades.</p></div>';
-  modal('Matches de troca',html);
-  document.querySelectorAll('#modalroot [data-match-proposal]').forEach(button=>button.addEventListener('click',async event=>{event.preventDefault();event.stopPropagation();const row=rows.find(x=>x.listing_id===button.dataset.matchProposal);if(!row)return;const message='Encontrei este possível match recíproco no SwapStay. Gostaria de conversar para confirmar datas, condições, taxas e regras do empreendimento antes de avançarmos.';await exchangeModal(row.listing_id,message,row)}));
- }catch(error){err(error)}
+  modal('Matches de troca','<div data-week-matches>'+html+'</div>');
+  document.querySelectorAll('#modalroot [data-match-proposal]').forEach(button=>button.addEventListener('click',async event=>{event.preventDefault();event.stopPropagation();if(!dialog.active(button))return;const row=rows.find(x=>x.listing_id===button.dataset.matchProposal);if(!row)return;const message='Encontrei este possível match recíproco no SwapStay. Gostaria de conversar para confirmar datas, condições, taxas e regras do empreendimento antes de avançarmos.';await exchangeModal(row.listing_id,message,row)}));
+ }catch(error){if(dialog.before())err(error)}
  finally{finishLoading()}
 }
 
@@ -1996,36 +2005,227 @@ async function sendExchange(id,offeredWeekId,message){return runCriticalActionOn
  toast('Proposta enviada! Você pode acompanhar em Mensagens > Solicitações > Enviadas.');chatTab='requests';requestTab='sent';await go('chat')}catch(e){if(current()&&dialog===$('modalroot').firstElementChild)err(e)}
 })}
 
+let periodRequest=0;
+window.addEventListener('ss-account-change',()=>{
+ periodRequest++;
+ document.querySelector('#main [data-week-page]')?.remove();
+ if(document.querySelector('#modalroot [data-week-matches],#matchpreferencesform,#ownershipform,#weekform,#publishform,#resortform,#registerFirstResort'))closeModal();
+});
 async function renderWeeks(){
- const [wr,or,lr]=await Promise.all([sb.from('weeks').select('id,ownership_id,start_date,end_date,status,ownerships(id,resort_id,unit_identifier,ownership_type,verified,resorts(id,name,city,state))').order('start_date'),sb.from('ownerships').select('id,resort_id,unit_identifier,ownership_type,verified,resorts(id,name,city,state)').order('created_at',{ascending:false}),sb.from('listings').select('id,week_id,listing_type,status,title,desired_regions,desired_resort_ids,date_flexibility_days').eq('owner_id',user.id)]);
- if(wr.error)throw wr.error;if(or.error)throw or.error;if(lr.error)throw lr.error;weeks=wr.data||[];const own=or.data||[],listingByWeek=new Map((lr.data||[]).map(x=>[x.week_id,x]));
- $('main').innerHTML='<section class="account-page-hero"><div><span class="home-overline">ORGANIZE SEUS PERÍODOS</span><h1>Minhas semanas</h1><p>Cadastre suas propriedades e gerencie os períodos que pode disponibilizar.</p></div><div class="account-hero-actions"><button class="btn light" data-addresort>＋ Cadastrar resort</button><button class="btn blue" data-addownership>＋ Adicionar propriedade</button></div></section><div class="notice weeks-notice">Cadastre apenas propriedades e períodos que você realmente possui ou está autorizado a oferecer. A verificação ajuda a dar mais confiança aos outros viajantes.</div>'+
+ const context=decisionContext(),request=++periodRequest;
+ const current=()=>context()&&request===periodRequest;
+ if(!current())return;
+ try{
+ const [wr,or,lr]=await Promise.all([sb.from('weeks').select('id,ownership_id,start_date,end_date,status,ownerships(id,resort_id,unit_identifier,ownership_type,verified,resorts(id,name,city,state))').order('start_date'),sb.from('ownerships').select('id,resort_id,unit_identifier,ownership_type,verified,resorts(id,name,city,state)').eq('owner_id',user.id).order('created_at',{ascending:false}),sb.from('listings').select('id,week_id,listing_type,status,title,desired_regions,desired_resort_ids,date_flexibility_days').eq('owner_id',user.id)]);
+ if(!current())return;
+ if(wr.error)throw wr.error;if(or.error)throw or.error;if(lr.error)throw lr.error;const own=or.data||[],ids=new Set(own.map(o=>o.id));
+ weeks=(wr.data||[]).filter(w=>ids.has(w.ownership_id));
+ const listingByWeek=new Map((lr.data||[]).map(x=>[x.week_id,x]));
+ $('main').innerHTML='<div data-week-page><section class="account-page-hero"><div><span class="home-overline">ORGANIZE SEUS PERÍODOS</span><h1>Minhas semanas</h1><p>Cadastre suas propriedades e gerencie os períodos que pode disponibilizar.</p></div><div class="account-hero-actions"><button class="btn light" data-addresort>＋ Cadastrar resort</button><button class="btn blue" data-addownership>＋ Adicionar propriedade</button></div></section><div class="notice weeks-notice">Cadastre apenas propriedades e períodos que você realmente possui ou está autorizado a oferecer. A verificação ajuda a dar mais confiança aos outros viajantes.</div>'+
  '<section class="account-list-section"><div class="account-section-heading"><div><h2>Minhas propriedades</h2><p>Empreendimentos vinculados à sua conta.</p></div><span class="account-count">'+own.length+'</span></div>'+
  (own.map(o=>'<article class="week-property-card"><div class="week-property-icon">⌂</div><div class="week-property-info"><h3>'+esc(o.resorts?.name||'Resort')+'</h3><p>'+esc([o.resorts?.city,o.resorts?.state].filter(Boolean).join(', ')||'Localização não informada')+'</p><small>'+esc(o.ownership_type)+(o.unit_identifier?' · Unidade '+esc(o.unit_identifier):'')+'</small></div><span class="request-status '+(o.verified?'positive':'waiting')+'">'+(o.verified?'Verificada':'Não verificada')+'</span><button class="btn light sm" data-addweek="'+o.id+'">＋ Cadastrar semana</button></article>').join('')||'<div class="account-empty"><h3>Cadastre sua primeira propriedade</h3><p>Adicione o resort e as informações da sua titularidade para começar a organizar seus períodos.</p><button class="btn blue" data-addownership>Adicionar propriedade</button></div>')+'</section>'+
  '<section class="account-list-section"><div class="account-section-heading"><div><h2>Períodos cadastrados</h2><p>Altere a disponibilidade ou publique uma oferta.</p></div><span class="account-count">'+weeks.length+'</span></div>'+
- (weeks.map(w=>'<article class="week-period-card"><div class="week-period-icon">▦</div><div class="week-period-info"><h3>'+esc(w.ownerships?.resorts?.name||'Resort')+'</h3><p>'+date(w.start_date)+' – '+date(w.end_date)+'</p><small>'+esc([w.ownerships?.resorts?.city,w.ownerships?.resorts?.state].filter(Boolean).join(', '))+'</small></div><span class="request-status '+(w.status==='available'?'positive':'waiting')+'">'+esc(w.status==='available'?'Disponível':w.status)+'</span><div class="week-period-actions"><button class="btn light sm" data-weekstatus="'+w.id+'" data-status="'+w.status+'">Alterar status</button><button class="btn blue sm" data-publishweek="'+w.id+'">Publicar oferta</button>'+(listingByWeek.get(w.id)?.listing_type==='exchange'&&listingByWeek.get(w.id)?.status==='active'?(((listingByWeek.get(w.id)?.desired_regions||[]).length||(listingByWeek.get(w.id)?.desired_resort_ids||[]).length)?'<button class="btn light sm" data-findmatches="'+listingByWeek.get(w.id).id+'">✦ Ver matches</button>':'<button class="btn light sm" data-editmatchprefs="'+listingByWeek.get(w.id).id+'">Definir destinos</button>'):'')+'</div></article>').join('')||'<div class="account-empty">Nenhuma semana cadastrada. Adicione um período para começar.</div>')+'</section>'
+ (weeks.map(w=>'<article class="week-period-card"><div class="week-period-icon">▦</div><div class="week-period-info"><h3>'+esc(w.ownerships?.resorts?.name||'Resort')+'</h3><p>'+date(w.start_date)+' – '+date(w.end_date)+'</p><small>'+esc([w.ownerships?.resorts?.city,w.ownerships?.resorts?.state].filter(Boolean).join(', '))+'</small></div><span class="request-status '+(w.status==='available'?'positive':'waiting')+'">'+esc(w.status==='available'?'Disponível':w.status)+'</span><div class="week-period-actions"><button class="btn light sm" data-weekstatus="'+w.id+'" data-status="'+w.status+'" '+(['available','reserved'].includes(w.status)?'':'disabled')+'>Alterar status</button><button class="btn blue sm" data-publishweek="'+w.id+'">Publicar oferta</button>'+(listingByWeek.get(w.id)?.listing_type==='exchange'&&listingByWeek.get(w.id)?.status==='active'?(((listingByWeek.get(w.id)?.desired_regions||[]).length||(listingByWeek.get(w.id)?.desired_resort_ids||[]).length)?'<button class="btn light sm" data-findmatches="'+listingByWeek.get(w.id).id+'">✦ Ver matches</button>':'<button class="btn light sm" data-editmatchprefs="'+listingByWeek.get(w.id).id+'">Definir destinos</button>'):'')+'</div></article>').join('')||'<div class="account-empty">Nenhuma semana cadastrada. Adicione um período para começar.</div>')+'</section></div>'
  const root=$('main').querySelector('.account-page-hero');
- void staysModule().then(m=>m.myOffers(root)).catch(()=>{if(root?.isConnected)toast('Não foi possível listar suas hospedagens.')});
-
+ void staysModule().then(m=>current()&&root?.isConnected?m.myOffers(root):undefined).catch(()=>{if(root?.isConnected)toast('Não foi possível listar suas hospedagens.')});
+ }catch(error){if(current())throw error}
 }
 
-function resortModal(){modal('Cadastrar resort','<form id="resortform"><label class="label">Nome do resort</label><input class="input" name="name" maxlength="120" required placeholder="Nome oficial do resort"><label class="label">Cidade</label><input class="input" name="city" maxlength="80" required placeholder="Digite para sugerir municípios"><label class="label">Estado</label><input class="input" name="state" maxlength="80" placeholder="UF ou nome do estado"><label class="label">País</label><input class="input" name="country" maxlength="80" value="Brasil" placeholder="Digite para sugerir países"><label class="label">Modelo de férias</label><select class="input" name="model"><option>Multipropriedade imobiliária</option><option>Time-sharing / direito de uso</option><option>Clube de férias / pontos</option><option>Outro / a verificar</option></select><label class="label">Situação do empreendimento</label><select class="input" name="operational_status"><option>Em operação</option><option>Em construção / lançamento</option><option>Previsto / projeto</option><option>Não verificado</option></select><label class="label">Site oficial (opcional)</label><input class="input" type="url" name="website_url" maxlength="1000" placeholder="https://..."><label class="label">Fonte para conferência (opcional)</label><input class="input" type="url" name="source_url" maxlength="1000" placeholder="https://..."><label class="label">Descrição (opcional)</label><textarea class="input" name="description" maxlength="700" rows="3"></textarea><label class="label">Foto de capa</label><input class="input" type="file" name="cover_file" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG ou WEBP · até 8 MB. Também pode colar uma URL abaixo.</small><input class="input" type="url" name="cover_url" maxlength="1000" placeholder="https://..."><button class="btn blue block">Salvar resort</button></form>');wireLocationFields($('resortform'));$('resortform').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),file=f.get('cover_file');let path=null,coverUrl=f.get('cover_url').trim()||null;try{if(file&&file.size){if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Use uma foto JPG, PNG ou WEBP.');if(file.size>8*1024*1024)throw new Error('A foto de capa precisa ter até 8 MB.');path=user.id+'/resorts/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');const up=await uploadFileWithProgress('listing-images',path,file);if(up.error)throw new Error('Não foi possível enviar a foto: '+up.error.message);coverUrl=sb.storage.from('listing-images').getPublicUrl(path).data.publicUrl}const values={name:f.get('name').trim(),city:f.get('city').trim(),state:f.get('state').trim()||null,country:f.get('country').trim()||'Brasil',description:f.get('description').trim()||null,cover_url:coverUrl,model:f.get('model'),operational_status:f.get('operational_status'),website_url:f.get('website_url').trim()||null,source_url:f.get('source_url').trim()||null,is_catalog:false};const r=await sb.from('resorts').insert(values).select('id,name,city,state,country,description,cover_url,model,operational_status,website_url,source_url,is_catalog,created_at').single();if(r.error){if(path)await sb.storage.from('listing-images').remove([path]);throw r.error}resorts.unshift(r.data);closeModal();toast('Resort cadastrado. Agora cadastre sua propriedade.');ownershipModal()}catch(ex){if(path)await sb.storage.from('listing-images').remove([path]);err(ex)}})}
+function previewOfferPhoto(form,input){
+ let url;
+ const preview=document.createElement('img');
+ preview.dataset.offerPreview='';preview.hidden=true;
+ preview.alt=resetText('Prévia da foto selecionada','Selected photo preview','Vista previa de la foto seleccionada');
+ preview.style.cssText='display:none;max-width:100%;width:100%;height:160px;object-fit:contain;border-radius:12px;margin-top:8px';
+ input.insertAdjacentElement('afterend',preview);
+ function clear(){
+  if(url)URL.revokeObjectURL(url);
+  url=null;preview.hidden=true;preview.style.display='none';preview.removeAttribute('src');
+ }
+ const observer=new MutationObserver(()=>{if(!form.isConnected){observer.disconnect();clear()}});
+ observer.observe($('modalroot'),{childList:true});
+ input.addEventListener('change',()=>{
+  clear();
+  const file=input.files[0];
+  if(!file||!form.isConnected)return;
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024){
+   input.value='';toast(resetText('Use uma foto JPG, PNG ou WEBP de até 8 MB.','Use a JPG, PNG or WEBP photo up to 8 MB.','Usa una foto JPG, PNG o WEBP de hasta 8 MB.'));return;
+  }
+  url=URL.createObjectURL(file);
+  preview.src=url;preview.hidden=false;preview.style.display='block';
+ });
+ preview.addEventListener('error',()=>{
+  if(!url||!form.isConnected||preview.getAttribute('src')!==url)return;
+  clear();input.value='';toast(resetText('Escolha uma foto que possa ser aberta.','Choose a readable image.','Elige una foto que se pueda abrir.'));
+ });
+}
+async function uploadOfferPhoto(folder,file,owner){
+ if(!file?.size)return null;
+ const extension={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
+ if(!extension)throw new Error(resetText('Use uma foto JPG, PNG ou WEBP.','Use a JPG, PNG or WEBP image.','Usa una imagen JPG, PNG o WEBP.'));
+ if(file.size>8*1024*1024)throw new Error(resetText('O limite da foto é 8 MB.','Maximum image size is 8 MB.','El límite de la imagen es 8 MB.'));
+ const path=owner.id+'/'+folder+'/'+crypto.randomUUID()+'.'+extension;
+ const result=await uploadFileWithProgress('listing-images',path,file,owner.id);
+ if(result.error)throw result.error;
+ return path;
+}
+async function discardOfferPhoto(path,owner){
+ if(!owner.active()||!path)return;
+ try{const r=await sb.storage.from('listing-images').remove([path]);if(r.error)throw r.error}
+ catch{console.warn('Limpeza de foto temporária pendente.')}
+}
+function validPeriod(start,end){
+ return !!start&&!!end&&end>start&&Number.isFinite(Date.parse(start))&&Number.isFinite(Date.parse(end));
+}
+function checkPeriod(start,end,ownershipId){
+ if(!validPeriod(start,end)){
+  toast(resetText('A saída precisa ser posterior à entrada.','Check-out must be after check-in.','La salida debe ser posterior a la entrada.'));
+  return false;
+ }
+ const clash=ownershipId&&weeks.some(w=>w.ownership_id===ownershipId&&w.status!=='cancelled'&&start<w.end_date&&end>w.start_date);
+ if(clash)toast(resetText('Já existe um período nessa cota que inclui essas datas.','An existing period on this share overlaps these dates.','Ya existe un período de esta cuota que coincide con esas fechas.'));
+ return !clash;
+}
+function validOfferPeriod(week){
+ if(!week||week.status!=='available'){
+  toast(resetText('A semana precisa estar disponível.','This week must be available.','La semana debe estar disponible.'));
+  return false;
+ }
+ if(!checkPeriod(week.start_date,week.end_date))return false;
+ if(week.ownerships?.ownership_type==='fractional'&&Date.parse(week.end_date)-Date.parse(week.start_date)<7*86400000){
+  toast(resetText('Para anunciar uma fração de multipropriedade, selecione um período de pelo menos 7 dias.','Select at least 7 days to list a fractional ownership period.','Selecciona un período de al menos 7 días para anunciar una fracción de multipropiedad.'));
+  return false;
+ }
+ return true;
+}
 
-function ownershipModal(){
- if(!resorts.length){modal('Primeiro, cadastre o resort','<p class="muted">Não há resorts cadastrados no catálogo ainda. Adicione o empreendimento onde você possui a cota.</p><button class="btn blue block" data-addresort>＋ Cadastrar resort</button>');return}
- modal('Cadastro express de cotista','<p class="muted">Três informações para começar. Você poderá completar os detalhes e documentos depois.</p><form id="ownershipform"><label class="label">1. Empreendimento</label><div class="resort-autocomplete"><input class="input" name="resort_search" id="ownershipResortSearch" type="text" autocomplete="off" placeholder="Digite o nome do resort" required aria-autocomplete="list" aria-controls="ownershipResortSuggestions"><input type="hidden" name="resort_id" id="ownershipResortId"><div id="ownershipResortSuggestions" class="resort-suggestions hidden" role="listbox"></div><small class="muted small" id="ownershipResortHint">Selecione um empreendimento do catálogo.</small></div><label class="label">2. Cota / unidade</label><input class="input" name="unit_identifier" maxlength="100" required placeholder="Ex.: Cota 204 · Unidade 12"><div class="formgrid"><div><label class="label">3. Início do período</label><input class="input" type="date" name="start_date" required></div><div><label class="label">Fim do período</label><input class="input" type="date" name="end_date" required></div></div><div class="notice">O período será cadastrado como informação declarada por você. A validação documental e as regras específicas do resort continuam sujeitas à conferência. Nenhum vínculo será marcado como verificado automaticamente.</div><label class="row" style="align-items:flex-start;gap:10px;margin:12px 0"><input type="checkbox" name="ownership_declaration" required style="margin-top:4px"><span><b>Confirmo que as informações são verdadeiras</b><small class="muted">Declaro que tenho legitimidade ou autorização para cadastrar esta cota e este período. Entendo que o cadastro não substitui a validação documental nem as regras do empreendimento.</small></span></label><button class="btn blue block" id="ownershipExpressSubmit">Cadastrar cota e período →</button></form>');
+function resortModal(){
+ const dialog=ownerDialog();if(!dialog.before())return;
+ modal('Cadastrar resort','<form id="resortform"><label class="label">Nome do resort</label><input class="input" name="name" maxlength="120" required placeholder="Nome oficial do resort"><label class="label">Cidade</label><input class="input" name="city" maxlength="80" required placeholder="Digite para sugerir municípios"><label class="label">Estado</label><input class="input" name="state" maxlength="80" placeholder="UF ou nome do estado"><label class="label">País</label><input class="input" name="country" maxlength="80" value="Brasil" placeholder="Digite para sugerir países"><label class="label">Modelo de férias</label><select class="input" name="model"><option>Multipropriedade imobiliária</option><option>Time-sharing / direito de uso</option><option>Clube de férias / pontos</option><option>Outro / a verificar</option></select><label class="label">Situação do empreendimento</label><select class="input" name="operational_status"><option>Em operação</option><option>Em construção / lançamento</option><option>Previsto / projeto</option><option>Não verificado</option></select><label class="label">Site oficial (opcional)</label><input class="input" type="url" name="website_url" maxlength="1000" placeholder="https://..."><label class="label">Fonte para conferência (opcional)</label><input class="input" type="url" name="source_url" maxlength="1000" placeholder="https://..."><label class="label">Descrição (opcional)</label><textarea class="input" name="description" maxlength="700" rows="3"></textarea><label class="label" for="resortCoverFile">Foto de capa</label><input class="input" type="file" id="resortCoverFile" name="cover_file" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG ou WEBP · até 8 MB. Também pode colar uma URL abaixo.</small><input class="input" type="url" name="cover_url" maxlength="1000" placeholder="https://..."><button class="btn blue block">Salvar resort</button></form>');wireLocationFields($('resortform'));
+ const form=$('resortform');
+ previewOfferPhoto(form,form.elements.cover_file);
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(!dialog.active(form))return;
+  const f=new FormData(form),file=f.get('cover_file');
+  try{
+   const path=await uploadOfferPhoto('resorts',file,dialog.owner);
+   if(!dialog.active(form)){await discardOfferPhoto(path,dialog.owner);return}
+   const coverUrl=path?sb.storage.from('listing-images').getPublicUrl(path).data.publicUrl:f.get('cover_url').trim()||null;
+   const values={name:f.get('name').trim(),city:f.get('city').trim(),state:f.get('state').trim()||null,country:f.get('country').trim()||'Brasil',description:f.get('description').trim()||null,cover_url:coverUrl,model:f.get('model'),operational_status:f.get('operational_status'),website_url:f.get('website_url').trim()||null,source_url:f.get('source_url').trim()||null,is_catalog:false};const r=await sb.from('resorts').insert(values).select('id,name,city,state,country,description,cover_url,model,operational_status,website_url,source_url,is_catalog,created_at').single();
+   if(r.error){
+    if(r.status>=400&&r.status<500)await discardOfferPhoto(path,dialog.owner);
+    throw r.error;
+   }
+   if(!dialog.active(form))return;
+   closeModal();toast('Resort cadastrado. Agora cadastre sua propriedade.');ownershipModal(r.data);
+  }catch(error){if(dialog.active(form))err(error)}
+ });
+}
+
+function ownershipModal(createdResort){
+ const dialog=ownerDialog();if(!dialog.before())return;
+ const choices=createdResort?[createdResort,...resorts.filter(r=>r.id!==createdResort.id)]:resorts;
+ if(!choices.length){modal('Primeiro, cadastre o resort','<p class="muted">Não há resorts cadastrados no catálogo ainda. Adicione o empreendimento onde você possui a cota.</p><button class="btn blue block" data-addresort id="registerFirstResort">＋ Cadastrar resort</button>');return}
+ modal('Cadastro express de cotista','<p class="muted">Você poderá completar os detalhes e documentos depois.</p><form id="ownershipform"><label class="label" for="ownershipResortSearch">1. Empreendimento</label><div class="resort-autocomplete"><input class="input" name="resort_search" id="ownershipResortSearch" type="text" autocomplete="off" placeholder="Digite o nome do resort" required aria-autocomplete="list" aria-controls="ownershipResortSuggestions"><input type="hidden" name="resort_id" id="ownershipResortId"><div id="ownershipResortSuggestions" class="resort-suggestions hidden" role="listbox"></div><small class="muted small" id="ownershipResortHint">Selecione um empreendimento do catálogo.</small></div><label class="label" for="ownershipType">Tipo de vínculo</label><select class="input" id="ownershipType" name="ownership_type"><option value="fractional">Fração de multipropriedade</option><option value="timeshare">Direito de uso (timeshare)</option><option value="other">Outro vínculo autorizado</option></select><label class="label">2. Cota / unidade</label><input class="input" name="unit_identifier" maxlength="100" required placeholder="Ex.: Cota 204 · Unidade 12"><div class="formgrid"><div><label class="label">3. Início do período</label><input class="input" type="date" name="start_date" required></div><div><label class="label">Fim do período</label><input class="input" type="date" name="end_date" required></div></div><div class="notice">O período será cadastrado como informação declarada por você. A validação documental e as regras específicas do resort continuam sujeitas à conferência. Nenhum vínculo será marcado como verificado automaticamente.</div><label class="row" style="align-items:flex-start;gap:10px;margin:12px 0"><input type="checkbox" name="ownership_declaration" required style="margin-top:4px"><span><b>Confirmo que as informações são verdadeiras</b><small class="muted">Declaro que tenho legitimidade ou autorização para cadastrar esta cota e este período. Entendo que o cadastro não substitui a validação documental nem as regras do empreendimento.</small></span></label><button class="btn blue block" id="ownershipExpressSubmit">Cadastrar cota e período →</button></form>');
  const form=$('ownershipform'),search=$('ownershipResortSearch'),hidden=$('ownershipResortId'),list=$('ownershipResortSuggestions'),hint=$('ownershipResortHint');
  const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
  const choose=r=>{hidden.value=r.id;search.value=r.name;list.classList.add('hidden');hint.textContent=[r.city,r.state].filter(Boolean).join(' · ')+(r.model?' · '+r.model:'');hint.classList.add('resort-selected-hint')};
- search.addEventListener('input',()=>{hidden.value='';hint.textContent='Selecione um empreendimento do catálogo.';hint.classList.remove('resort-selected-hint');const q=normalize(search.value);if(q.length<2){list.classList.add('hidden');list.innerHTML='';return}const matches=resorts.filter(r=>r.is_catalog!==false&&normalize(r.name+' '+r.city+' '+r.state).includes(q)).sort((a,b)=>normalize(a.name).indexOf(q)-normalize(b.name).indexOf(q)).slice(0,10);list.innerHTML=matches.length?matches.map(r=>'<button type="button" class="resort-suggestion" data-resort-choice="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+esc([r.city,r.state].filter(Boolean).join(' · '))+'</small></button>').join(''):'<div class="resort-suggestion-empty">Nenhum empreendimento encontrado. Confira a grafia ou solicite o cadastro do resort.</div>';list.classList.remove('hidden')});
- list.addEventListener('mousedown',e=>{const b=e.target.closest('[data-resort-choice]');if(!b)return;e.preventDefault();const r=resorts.find(x=>x.id===b.dataset.resortChoice);if(r)choose(r)});
- search.addEventListener('keydown',e=>{if(e.key==='Escape')list.classList.add('hidden');if(e.key==='Enter'&&!list.classList.contains('hidden')){const first=list.querySelector('[data-resort-choice]');if(first){e.preventDefault();const r=resorts.find(x=>x.id===first.dataset.resortChoice);if(r)choose(r)}}});
- form.addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(form),resortId=f.get('resort_id'),start=f.get('start_date'),end=f.get('end_date'),submit=$('ownershipExpressSubmit');if(!resortId||!resorts.some(r=>r.id===resortId)){toast('Selecione um empreendimento válido na lista.');search.focus();return}if(!start||!end||end<=start){toast('A data final precisa ser posterior à data inicial.');return}if(f.get('ownership_declaration')!=='on'){toast('Confirme a declaração de legitimidade para continuar.');return}if(!String(f.get('unit_identifier')||'').trim()){toast('Informe sua cota ou unidade.');return}submit.disabled=true;submit.textContent='Validando e cadastrando…';let ownershipId=null;try{const created=await sb.from('ownerships').insert({owner_id:user.id,resort_id:resortId,ownership_type:'fractional',unit_identifier:String(f.get('unit_identifier')).trim(),purchase_reference:null}).select('id').single();if(created.error)throw created.error;ownershipId=created.data.id;const period=await sb.from('weeks').insert({ownership_id:ownershipId,start_date:start,end_date:end}).select('id').single();if(period.error){const cleanup=await sb.rpc('delete_ownership_draft',{p_ownership_id:ownershipId});if(cleanup.error)console.warn('Falha ao limpar cadastro incompleto:',cleanup.error);ownershipId=null;throw period.error}closeModal();toast('Cota e período cadastrados. A verificação do vínculo pode ser concluída depois.');await go('weeks')}catch(e){err(e)}finally{if($('ownershipExpressSubmit')){$('ownershipExpressSubmit').disabled=false;$('ownershipExpressSubmit').textContent='Cadastrar cota e período →'}}});
+ search.addEventListener('input',()=>{hidden.value='';hint.textContent='Selecione um empreendimento do catálogo.';hint.classList.remove('resort-selected-hint');const q=normalize(search.value);if(q.length<2){list.classList.add('hidden');list.innerHTML='';return}const matches=choices.filter(r=>(r===createdResort||r.is_catalog!==false)&&normalize(r.name+' '+r.city+' '+r.state).includes(q)).sort((a,b)=>Number(!normalize(a.name).includes(q))-Number(!normalize(b.name).includes(q))||normalize(a.name).indexOf(q)-normalize(b.name).indexOf(q)).slice(0,10);list.innerHTML=matches.length?matches.map(r=>'<button type="button" class="resort-suggestion" data-resort-choice="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+esc([r.city,r.state].filter(Boolean).join(' · '))+'</small></button>').join(''):'<div class="resort-suggestion-empty">Nenhum empreendimento encontrado. Confira a grafia ou solicite o cadastro do resort.</div>';list.classList.remove('hidden')});
+ if(createdResort)choose(createdResort);
+ list.addEventListener('click',e=>{const b=e.target.closest('[data-resort-choice]');if(!b)return;e.preventDefault();const r=choices.find(x=>x.id===b.dataset.resortChoice);if(r)choose(r)});
+ search.addEventListener('keydown',e=>{if(e.key==='Escape')list.classList.add('hidden');if(e.key==='Enter'&&!list.classList.contains('hidden')){const first=list.querySelector('[data-resort-choice]');if(first){e.preventDefault();const r=choices.find(x=>x.id===first.dataset.resortChoice);if(r)choose(r)}}});
+
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(!dialog.active(form))return;
+  const f=new FormData(form),resortId=f.get('resort_id'),start=f.get('start_date'),end=f.get('end_date'),type=f.get('ownership_type');
+  if(!resortId||!choices.some(r=>r.id===resortId&&(r===createdResort||r.is_catalog!==false))){toast('Selecione um empreendimento válido na lista.');search.focus();return}
+  if(!checkPeriod(start,end))return;
+  if(!['fractional','timeshare','other'].includes(type))return;
+  if(f.get('ownership_declaration')!=='on'){toast('Confirme a declaração de legitimidade para continuar.');return}
+  const unit=String(f.get('unit_identifier')||'').trim();
+  if(!unit){toast('Informe sua cota ou unidade.');return}
+  try{
+   const created=await sb.from('ownerships').insert({owner_id:dialog.owner.id,resort_id:resortId,ownership_type:type,unit_identifier:unit,purchase_reference:null}).select('id').single();
+   if(!dialog.owner.active())return;
+   if(created.error)throw created.error;
+   const ownershipId=created.data.id;
+   const period=await sb.from('weeks').insert({ownership_id:ownershipId,start_date:start,end_date:end}).select('id').single();
+   if(!dialog.owner.active())return;
+   if(period.error){
+    if(period.status>=400&&period.status<500){
+     const cleanup=await sb.rpc('delete_ownership_draft',{p_ownership_id:ownershipId});
+     if(cleanup.error)console.warn('Cadastro incompleto pendente de revisão.');
+    }
+    throw period.error;
+   }
+   if(!dialog.active(form))return;
+   closeModal();toast('Cota e período cadastrados. A verificação do vínculo pode ser concluída depois.');await go('weeks');
+  }catch(error){if(dialog.active(form))err(error)}
+ });
 }
 
-function weekModal(ownershipId){modal('Cadastrar semana','<form id="weekform"><input type="hidden" name="ownership_id" value="'+ownershipId+'"><label class="label">Data inicial</label><input class="input" type="date" name="start_date" required><label class="label">Data final</label><input class="input" type="date" name="end_date" required><button class="btn blue block">Salvar semana</button></form>');$('weekform').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),start=f.get('start_date'),end=f.get('end_date');if(end<start){toast('A data final precisa ser igual ou posterior à inicial.');return}try{const r=await sb.from('weeks').insert({ownership_id:ownershipId,start_date:start,end_date:end});if(r.error)throw r.error;closeModal();toast('Semana cadastrada.');await go('weeks')}catch(e){err(e)}})}
+function weekModal(ownershipId){
+ const dialog=ownerDialog();if(!ownershipId||!dialog.before())return;
+ modal('Cadastrar semana','<form id="weekform"><input type="hidden" name="ownership_id" value="'+ownershipId+'"><label class="label">Data inicial</label><input class="input" type="date" name="start_date" required><label class="label">Data final</label><input class="input" type="date" name="end_date" required><button class="btn blue block">Salvar semana</button></form>');
+ const form=$('weekform');
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(!dialog.active(form))return;
+  const f=new FormData(form),start=f.get('start_date'),end=f.get('end_date');
+  if(!checkPeriod(start,end,ownershipId))return;
+  try{
+   const r=await sb.from('weeks').insert({ownership_id:ownershipId,start_date:start,end_date:end});
+   if(!dialog.active(form))return;
+   if(r.error)throw r.error;
+   closeModal();toast('Semana cadastrada.');await go('weeks');
+  }catch(error){if(dialog.active(form))err(error)}
+ });
+}
 
-function publishModal(weekId){modal('Publicar semana','<form id="publishform"><input type="hidden" name="week_id" value="'+weekId+'"><label class="label">Tipo de oferta</label><select class="input" name="listing_type"><option value="rental">Aluguel</option><option value="exchange">Troca</option></select><div class="notice">Na modalidade troca, as regras dependem do contrato, da administradora e do programa de intercâmbio do empreendimento. Antes de publicar ou aceitar uma proposta, confirme prazos, taxas, períodos bloqueados, pontuação e elegibilidade. O SwapStay não presume que toda cota seja intercambiável.</div><section class="exchange-match-preferences"><b>✦ Preferências para encontrar trocas recíprocas</b><small>Informe os destinos que deseja receber em troca. O motor compara suas preferências com as do outro cotista.</small><label class="label">Destinos desejados (cidade ou estado)</label><input class="input" name="desired_regions" maxlength="500" placeholder="Ex.: Gramado, RS, Caldas Novas, GO"><label class="label">Flexibilidade das datas</label><select class="input" name="date_flexibility_days"><option value="0">Datas exatas</option><option value="3">Até 3 dias</option><option value="7" selected>Até 7 dias</option><option value="14">Até 14 dias</option><option value="30">Até 30 dias</option></select><small>Para um match bilateral, o outro cotista também precisa desejar o destino da sua semana.</small></section><label class="label">Título da oferta</label><input class="input" name="title" maxlength="120" required placeholder="Ex.: Semana de férias no resort"><label class="label">Descrição</label><textarea class="input" name="description" maxlength="1500" rows="3"></textarea><label class="label">Foto da oferta</label><input class="input" type="file" name="listing_image" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG ou WEBP · até 8 MB. A foto aparecerá no cartão da oferta.</small><label class="label">Preço total (R$) — apenas para aluguel</label><input class="input" type="number" name="price" min="0" step="0.01" value="0"><button class="btn blue block">Publicar oferta</button></form>');$('publishform').addEventListener('submit',async e=>{e.preventDefault();const form=e.target,f=new FormData(form),file=f.get('listing_image'),submit=form.querySelector('button[type="submit"],button:not([type])');if(submit){submit.disabled=true;submit.textContent='Publicando…'}let path=null;try{const w=weeks.find(x=>x.id===weekId);if(!w||w.status!=='available')throw new Error('A semana precisa estar disponível.');const type=f.get('listing_type'),price=Number(f.get('price')||0);if(type==='rental'&&(!Number.isFinite(price)||price<0))throw new Error('Informe um preço válido.');if(file&&file.size){if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Use uma foto JPG, PNG ou WEBP.');if(file.size>8*1024*1024)throw new Error('A foto da oferta precisa ter até 8 MB.');path=user.id+'/listings/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');const up=await uploadFileWithProgress('listing-images',path,file);if(up.error)throw new Error('Não foi possível enviar a foto: '+up.error.message)}const imageUrl=path?sb.storage.from('listing-images').getPublicUrl(path).data.publicUrl:null;const desiredRegions=type==='exchange'?String(f.get('desired_regions')||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,20):[];const flexibility=type==='exchange'?Number(f.get('date_flexibility_days')||7):7;const r=await sb.rpc('create_listing',{p_week_id:weekId,p_listing_type:type,p_title:f.get('title').trim(),p_description:f.get('description').trim()||null,p_price:type==='rental'?price:null,p_image_urls:imageUrl?[imageUrl]:[],p_desired_regions:desiredRegions,p_date_flexibility_days:flexibility});if(r.error){if(path)await sb.storage.from('listing-images').remove([path]);throw r.error}closeModal();await refreshMarket();toast('Oferta publicada com foto.');await go('explore')}catch(e){if(path&&e?.code!=='23505')await sb.storage.from('listing-images').remove([path]);err(e)}finally{if(submit){submit.disabled=false;submit.textContent='Publicar oferta'}}})}
+function publishModal(weekId){
+ const dialog=ownerDialog();if(!weekId||!dialog.before())return;
+ modal('Publicar semana','<form id="publishform"><input type="hidden" name="week_id" value="'+weekId+'"><label class="label">Tipo de oferta</label><select class="input" name="listing_type"><option value="rental">Aluguel</option><option value="exchange">Troca</option></select><div class="notice">Na modalidade troca, as regras dependem do contrato, da administradora e do programa de intercâmbio do empreendimento. Antes de publicar ou aceitar uma proposta, confirme prazos, taxas, períodos bloqueados, pontuação e elegibilidade. O SwapStay não presume que toda cota seja intercambiável.</div><section class="exchange-match-preferences"><b>✦ Preferências para encontrar trocas recíprocas</b><small>Informe os destinos que deseja receber em troca. O motor compara suas preferências com as do outro cotista.</small><label class="label">Destinos desejados (cidade ou estado)</label><input class="input" name="desired_regions" maxlength="500" placeholder="Ex.: Gramado, RS, Caldas Novas, GO"><label class="label">Flexibilidade das datas</label><select class="input" name="date_flexibility_days"><option value="0">Datas exatas</option><option value="3">Até 3 dias</option><option value="7" selected>Até 7 dias</option><option value="14">Até 14 dias</option><option value="30">Até 30 dias</option></select><small>Para um match bilateral, o outro cotista também precisa desejar o destino da sua semana.</small></section><label class="label">Título da oferta</label><input class="input" name="title" minlength="3" maxlength="120" required placeholder="Ex.: Semana de férias no resort"><label class="label">Descrição</label><textarea class="input" name="description" maxlength="1500" rows="3"></textarea><label class="label" for="offerPhotoFile">Foto da oferta</label><input class="input" type="file" id="offerPhotoFile" name="listing_image" accept="image/jpeg,image/png,image/webp"><small class="muted">JPG, PNG ou WEBP · até 8 MB. A foto aparecerá no cartão da oferta.</small><label class="label">Preço total (R$) — apenas para aluguel</label><input class="input" type="number" name="price" min="0" step="0.01" value="0"><button class="btn blue block">Publicar oferta</button></form>');
+ const form=$('publishform'),typeInput=form.elements.listing_type;
+ previewOfferPhoto(form,form.elements.listing_image);
+ const sync=()=>{
+  const exchange=typeInput.value==='exchange';
+  form.querySelector('.exchange-match-preferences').hidden=!exchange;
+  form.querySelector('.notice').hidden=!exchange;
+  const price=form.elements.price;
+  price.disabled=exchange;price.hidden=exchange;price.previousElementSibling.hidden=exchange;
+ };
+ typeInput.addEventListener('change',sync);sync();
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(!dialog.active(form))return;
+  const w=weeks.find(x=>x.id===weekId);
+  if(!validOfferPeriod(w))return;
+  const f=new FormData(form),type=f.get('listing_type'),price=Number(f.get('price')||0),title=f.get('title').trim();
+  if(!['rental','exchange'].includes(type))return;
+  if(title.length<3){toast('O título da oferta precisa ter pelo menos 3 caracteres.');return}
+  if(type==='rental'&&(!Number.isFinite(price)||price<0)){toast('Informe um preço válido.');return}
+  const desiredRegions=type==='exchange'?String(f.get('desired_regions')||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,20):[];
+  const flexibility=type==='exchange'?Number(f.get('date_flexibility_days')||7):7;
+  try{
+   const path=await uploadOfferPhoto('listings',f.get('listing_image'),dialog.owner);
+   if(!dialog.active(form)){await discardOfferPhoto(path,dialog.owner);return}
+   const imageUrl=path?sb.storage.from('listing-images').getPublicUrl(path).data.publicUrl:null;
+   const r=await sb.rpc('create_listing',{p_week_id:weekId,p_listing_type:type,p_title:title,p_description:f.get('description').trim()||null,
+    p_price:type==='rental'?price:null,p_image_urls:imageUrl?[imageUrl]:[],p_desired_regions:desiredRegions,p_date_flexibility_days:flexibility});
+   if(r.error){
+    if(r.status>=400&&r.status<500)await discardOfferPhoto(path,dialog.owner);
+    throw r.error;
+   }
+   if(!dialog.active(form))return;
+   closeModal();
+   const current=decisionContext();
+   try{await refreshMarket()}catch{
+    if(current())toast('Oferta publicada. Atualize a página para conferir o catálogo.');
+    return;
+   }
+   if(!current())return;
+   toast(imageUrl?'Oferta publicada com foto.':'Oferta publicada.');await go('explore');
+  }catch(error){if(dialog.active(form))err(error)}
+ });
+}
 
 function renderPostPreview(){
  const box=$('postPreview');if(!box)return;
