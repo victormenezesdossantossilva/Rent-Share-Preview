@@ -1,5 +1,8 @@
+import { verifyClientFiles } from './validate-client-files.mjs';
+import './check-client-fixtures.mjs';
 import { readFileSync } from "node:fs";
 
+console.log('Static client configuration checked in ' + verifyClientFiles() + ' files.');
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const appJs = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const secondaryScreensJs = readFileSync(new URL("../secondary-screens.js", import.meta.url), "utf8");

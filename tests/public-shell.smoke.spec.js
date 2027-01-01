@@ -5209,3 +5209,212 @@ for(const kind of ['posts','stories']){
   expect(await page.evaluate(()=>mailbox.requests.filter(r=>r[1]==='update').map(r=>r[2].author_id))).toEqual(['viewer','viewer']);
  });
 }
+
+async function preparePeriods(page,stage='none'){
+ await prepareMedia(page,stage);
+ await page.evaluate(()=>{
+  const m=mailbox,from=sb.from;
+  m.resort={id:'r1',name:'Resort da Serra',city:'Gramado',state:'RS',is_catalog:true};
+  m.own={id:'o1',owner_id:'viewer',resort_id:'r1',resorts:m.resort,unit_identifier:'Unidade fictícia',ownership_type:'fractional'};
+  m.week={id:'w1',ownership_id:'o1',ownerships:m.own,status:'available',start_date:'2032-02-26',end_date:'2032-03-04'};
+  m.listing={id:'l1',owner_id:'viewer',week_id:'w1',listing_type:'exchange',status:'active',desired_regions:['Fortaleza'],date_flexibility_days:0};
+  window.resorts=[m.resort];window.weeks=[m.week];m.history=[];m.complete=false;
+  m.wait=async point=>{if(point===m.stage&&!m.blocked){m.blocked=true;await m.gate}};
+  sb.from=table=>{
+   if(!['weeks','ownerships','resorts','listings'].includes(table))return from(table);
+   let op='read',payload={},where={},single=false;
+   const q={select:()=>q,eq:(k,v)=>{where[k]=v;return q},order:()=>q,range:()=>q,limit:()=>q,
+    single:()=>{single=true;return q},maybeSingle:()=>{single=true;return q},
+    update:r=>{op='update';payload=r;return q},insert:r=>{op='insert';payload=r;return q},
+    then:async done=>{
+     const tag=op+'-'+table;
+     m.history.push([tag,payload,where]);await m.wait(tag);
+     if(m.reject===tag)return done({status:400,error:{message:'Erro fictício',code:'TEST'}});
+     const records={weeks:[m.week,...(m.more||[])],ownerships:[m.own],resorts:[m.resort],listings:[m.listing]};
+     const rows=op==='read'?records[table]:[{...payload,id:table==='ownerships'?'newOwner':'newItem'}];
+     done({data:single?rows[0]:rows,error:null});
+    }};
+   return q;
+  };
+  sb.rpc=async(name,args)=>{
+   m.history.push([name,args]);await m.wait(name);
+   if(name===m.reject)return {status:400,error:{message:'Erro fictício',code:'TEST'}};
+   if(name==='marketplace_listings'&&m.marketError)throw new Error('Atualização indisponível');
+   return {data:name==='create_listing'?{id:'newListing'}:[]};
+  };
+  m.replace=()=>{m.next();modal('Nova conta','<p id="newDialog">Outro assunto</p>');document.getElementById('main').textContent='Outra conta'};
+  m.register=async()=>{
+   await ownershipModal();
+   const form=document.getElementById('ownershipform'),f=form.elements;
+   f.resort_search.value=m.resort.name;f.resort_id.value='r1';f.unit_identifier.value='Cota fictícia';
+   f.start_date.value=m.week.start_date;f.end_date.value=m.week.end_date;f.ownership_declaration.checked=true;
+   return form;
+  };
+  m.publish=async(withFile=false)=>{
+   await publishModal('w1');
+   const form=document.getElementById('publishform'),f=form.elements;
+   f.title.value='Oferta fictícia';f.price.value='2100';
+   if(withFile){const list=new DataTransfer();list.items.add(new File(['unit'],'imagem-privada.png',{type:'image/png'}));f.listing_image.files=list.files}
+   return form;
+  };
+ });
+}
+for(const [stage,method] of [['read-weeks','renderWeeks'],['read-listings','editExchangePreferences'],['swapstay_find_exchange_matches','findExchangeMatches']]){
+ test('period handoff ignores delayed '+method+' after switching accounts',async({page})=>{
+  await preparePeriods(page,stage);
+  await page.evaluate(method=>{mailbox.job=method==='renderWeeks'?go('weeks'):window[method]('l1')},method);
+  await page.waitForFunction(()=>mailbox.blocked,null,{timeout:5000});
+  const state=await page.evaluate(async()=>{
+   const m=mailbox;m.replace();window.weeks=[];await m.settle();
+   return [!!document.getElementById('newDialog'),document.getElementById('main').textContent,weeks.length];
+  });
+  expect(state).toEqual([true,'Outra conta',0]);
+ });
+}
+test('period handoff shows only owned periods and clears their details when the account changes',async({page})=>{
+ await preparePeriods(page);
+ const state=await page.evaluate(async()=>{
+  const m=mailbox;m.more=[{...m.week,id:'w2',ownership_id:'o2',ownerships:{...m.own,id:'o2',owner_id:'other'}}];
+  await go('weeks');const before=[...document.querySelectorAll('[data-weekstatus]')].map(b=>b.dataset.weekstatus);
+  m.next();return [before,!!document.querySelector('.week-period-card,.week-property-card'),weeks.length];
+ });
+ expect(state).toEqual([['w1'],false,0]);
+});
+for(const stage of ['insert-ownerships','insert-weeks','create_listing','update-listings']){
+ test('period handoff stops stale writes and UI updates at '+stage,async({page})=>{
+  await preparePeriods(page,stage);
+  await page.evaluate(async stage=>{
+   const m=mailbox;
+   let form;
+   if(stage==='create_listing')form=await m.publish(true);
+   else if(stage==='update-listings'){await editExchangePreferences('l1');form=document.getElementById('matchpreferencesform')}
+   else form=await m.register();
+   m.form=form;form.requestSubmit();
+  },stage);
+  await page.waitForFunction(()=>mailbox.blocked,null,{timeout:5000});
+  const before=await page.evaluate(()=>{
+   const m=mailbox;m.next();const detached=!m.form.isConnected;
+   modal('Outra conta','<p id="newDialog">Novo formulário</p>');m.release();return [detached,m.history.length];
+  });
+  await page.waitForFunction(()=>mailbox.form.dataset.busySubmit!=='1',null,{timeout:5000});
+  const after=await page.evaluate(()=>[!!document.getElementById('newDialog'),mailbox.history.length,mailbox.removals.length]);
+  expect([before[0],...after]).toEqual([true,true,before[1],0]);
+ });
+}
+test('period handoff starts ownership with a newly registered noncatalog resort',async({page})=>{
+ await preparePeriods(page);
+ await page.evaluate(async()=>{
+  await resortModal();const f=document.getElementById('resortform');
+  f.elements.name.value='Hotel de teste';f.elements.city.value='Fortaleza';f.requestSubmit();
+ });
+ await expect(page.locator('#ownershipResortId')).toHaveValue('newItem',{timeout:2500});
+ await expect(page.locator('#ownershipResortSearch')).toHaveValue('Hotel de teste');
+ await page.locator('#ownershipResortSearch').fill('serra');
+ await page.locator('[data-resort-choice="r1"]').press('Enter');
+ await expect(page.locator('#ownershipResortId')).toHaveValue('r1',{timeout:2200});
+});
+test('period handoff preserves the accepted photo after refresh failure and avoids a second listing',async({page})=>{
+ await preparePeriods(page);
+ await page.evaluate(async()=>{
+  const m=mailbox;m.marketError=true;const form=m.form=await m.publish(true);
+  form.requestSubmit();form.requestSubmit();
+ });
+ await page.waitForFunction(()=>mailbox.form.dataset.busySubmit!=='1',null,{timeout:5000});
+ const state=await page.evaluate(()=>[mailbox.history.filter(row=>row[0]==='create_listing').length,mailbox.removals,mailbox.paths[0]?.includes('imagem-privada'),mailbox.form.isConnected]);
+ expect(state).toEqual([1,[],false,false]);
+});
+test('period handoff only discards an unaccepted offer image once on a definite rejection',async({page})=>{
+ await preparePeriods(page);
+ await page.evaluate(async()=>{
+  const m=mailbox;m.reject='create_listing';m.form=await m.publish(true);m.form.requestSubmit();
+ });
+ await page.waitForFunction(()=>mailbox.form.dataset.busySubmit!=='1',null,{timeout:5000});
+ expect(await page.evaluate(()=>[mailbox.removals.length,mailbox.form.isConnected,mailbox.form.elements.title.value])).toEqual([1,true,'Oferta fictícia']);
+});
+for(const [type,end,allowed] of [['fractional','2032-03-03',false],['fractional','2032-03-04',true],['other','2032-02-27',true],['timeshare','2032-02-28',true]]){
+ test('period handoff checks formal weeks separately for '+type+' ending '+end,async({page})=>{
+  await preparePeriods(page);
+  await page.evaluate(async({type,end})=>{
+   const m=mailbox;m.own.ownership_type=type;m.week.end_date=end;
+   const form=m.form=await m.publish();
+   const f=form.elements;f.listing_type.value='exchange';f.listing_type.dispatchEvent(new Event('change'));
+   f.date_flexibility_days.value='0';f.desired_regions.value='Gramado, Fortaleza';
+   form.requestSubmit();
+  },{type,end});
+  await page.waitForFunction(()=>mailbox.form.dataset.busySubmit!=='1',null,{timeout:5000});
+  const writes=await page.evaluate(()=>mailbox.history.filter(row=>row[0]==='create_listing'));
+  expect(writes).toHaveLength(allowed?1:0);
+  if(allowed)expect(writes[0][1]).toMatchObject({p_price:null,p_listing_type:'exchange',p_date_flexibility_days:0,p_desired_regions:['Gramado','Fortaleza']});
+  else await expect(page.locator('#publishform')).toBeVisible();
+ });
+}
+test('period handoff blocks a zero-length week without blocking an adjacent period',async({page})=>{
+ await preparePeriods(page);
+ const values=await page.evaluate(async()=>{
+  const m=mailbox;await weekModal('o1');
+  const form=m.form=document.getElementById('weekform');
+  form.elements.start_date.value=m.week.end_date;form.elements.end_date.value=m.week.end_date;
+  form.requestSubmit();await new Promise(resolve=>setTimeout(resolve,0));
+  return [m.history.filter(r=>r[0]==='insert-weeks').length,form.isConnected];
+ });
+ expect(values).toEqual([0,true]);
+ await page.evaluate(()=>{mailbox.form.elements.end_date.value='2032-03-11';mailbox.form.requestSubmit()});
+ await page.waitForFunction(()=>!mailbox.form.isConnected,null,{timeout:3500});
+ expect(await page.evaluate(()=>mailbox.history.filter(r=>r[0]==='insert-weeks').length)).toBe(1);
+});
+test('period handoff keeps the selected ownership type and avoids reusing an old declaration',async({page})=>{
+ await preparePeriods(page);
+ await page.evaluate(async()=>{
+  const m=mailbox;m.form=await m.register();m.form.elements.ownership_type.value='timeshare';
+  m.form.elements.ownership_declaration.checked=false;m.form.requestSubmit();
+ });
+ expect(await page.evaluate(()=>mailbox.history.some(row=>row[0]==='insert-ownerships'))).toBe(false);
+ await page.evaluate(()=>{mailbox.form.elements.ownership_declaration.checked=true;mailbox.form.requestSubmit()});
+ await page.waitForFunction(()=>!mailbox.form.isConnected,null,{timeout:3000});
+ const writes=await page.evaluate(()=>mailbox.history.filter(row=>row[0].startsWith('insert-')));
+ expect(writes.map(x=>x[0])).toEqual(['insert-ownerships','insert-weeks']);
+ expect(writes[0][1]).toMatchObject({ownership_type:'timeshare',owner_id:'viewer'});
+ expect(writes[1][1].ownership_id).toBe('newOwner');
+});
+test('period handoff prevents overlapping dates only for the same registered share',async({page})=>{
+ await preparePeriods(page);
+ const attempts=await page.evaluate(async()=>{
+  const m=mailbox;
+  for(const id of ['o1','o2']){
+   await weekModal(id);
+   const f=document.getElementById('weekform');
+   f.elements.start_date.value=m.week.start_date;f.elements.end_date.value=m.week.end_date;
+   f.requestSubmit();await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  return m.history.filter(row=>row[0]==='insert-weeks').map(row=>row[1].ownership_id);
+ });
+ expect(attempts).toEqual(['o2']);
+});
+test('period handoff aborts an interrupted listing image upload before the RPC',async({page})=>{
+ await preparePeriods(page,'upload');
+ await page.evaluate(async()=>{const m=mailbox;m.form=await m.publish(true);m.form.requestSubmit()});
+ await page.waitForFunction(()=>mailbox.blocked,null,{timeout:4000});
+ await page.evaluate(()=>{mailbox.replace();mailbox.release()});
+ await page.waitForFunction(()=>mailbox.form.dataset.busySubmit!=='1',null,{timeout:5000});
+ expect(await page.evaluate(()=>[!!document.getElementById('newDialog'),mailbox.history.some(r=>r[0]==='create_listing'),mailbox.removals.length])).toEqual([true,false,0]);
+});
+for(const kind of ['resort','offer']){
+ test('period handoff previews a local '+kind+' image before sending, then releases it on close',async({page})=>{
+  await preparePeriods(page);
+  await page.setViewportSize({width:320,height:710});
+  await page.evaluate(async kind=>{
+   const m=mailbox;
+   m.revoked=[];const revoke=URL.revokeObjectURL.bind(URL);
+   URL.revokeObjectURL=url=>{m.revoked.push(url);revoke(url)};
+   if(kind==='resort')await resortModal();else await m.publish();
+  },kind);
+  const file=page.locator('#modalroot input[type=file]');
+  await file.setInputFiles({name:'foto.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==','base64')});
+  const preview=page.locator('#modalroot [data-offer-preview]');
+  await expect(preview).toBeVisible({timeout:2400});
+  const url=await preview.evaluate(async image=>{await image.decode();return image.src});
+  expect(await page.evaluate(()=>[mailbox.paths.length,document.documentElement.scrollWidth<=innerWidth])).toEqual([0,true]);
+  await page.locator('#modalroot button[data-close]').click();
+  await page.waitForFunction(url=>mailbox.revoked.includes(url),url,{timeout:2500});
+ });
+}
