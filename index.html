@@ -260,7 +260,7 @@ html[data-session-check] body > :not(#resumeSessionGate) *{visibility:hidden!imp
  });
  window.__swapstaySupabaseReady.catch(()=>{});
 })();
-</script><script src="/app.js?v=20261231-global-v24" defer></script><script>
+</script><script src="/app.js?v=20270101-global-v25" defer></script><script>
 (function(){
  const intro=document.getElementById('brandIntro'),app=document.getElementById('app');
  if(!intro)return;
@@ -301,7 +301,7 @@ html[data-session-check] body > :not(#resumeSessionGate) *{visibility:hidden!imp
  document.addEventListener('focusin',event=>{
   if(requested||!event.target?.matches?.(selectors))return;
   requested=true;
-  const script=document.createElement('script');script.src='/world-geocoder.20261227.js?v=20261231-global-v24';script.async=true;
+  const script=document.createElement('script');script.src='/world-geocoder.20261227.js?v=20270101-global-v25';script.async=true;
   script.onerror=()=>{requested=false;script.remove()};document.head.appendChild(script);
  },true);
 })();
