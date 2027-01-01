@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 # Standalone fixture so a shallow checkout need not contain an old local commit.
 previous=b"""
 self.addEventListener('install', e=>e.waitUntil((async()=>{
- const c=await caches.open('swapstay-shell-v95');
+ const c=await caches.open('swapstay-shell-v96');
  await c.put('/app.js?v=previous',new Response('old'));
  await self.skipWaiting();
 })()));
@@ -38,12 +38,12 @@ with sync_playwright() as p:
  t.goto(base)
  t.evaluate("""async()=>{await caches.open('other');await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});await navigator.serviceWorker.ready}""")
  t.wait_for_function("navigator.serviceWorker.controller!==null")
- assert 'swapstay-shell-v95' in t.evaluate('caches.keys()')
+ assert 'swapstay-shell-v96' in t.evaluate('caches.keys()')
  index=1
  t.evaluate("""async()=>{window.changed=false;navigator.serviceWorker.addEventListener('controllerchange',()=>window.changed=true);await (await navigator.serviceWorker.ready).update()}""")
  t.wait_for_function('changed',timeout=10000)
  t.wait_for_function("navigator.serviceWorker.controller.state==='activated'",timeout=5000)
- assert sorted(t.evaluate('caches.keys()'))==['other','swapstay-shell-v96']
+ assert sorted(t.evaluate('caches.keys()'))==['other','swapstay-shell-v97']
  for route in ['auth','functions','rest','storage','realtime']:
   assert t.evaluate("async r=>{await fetch('/'+r+'/private.js');return !(await caches.match('/'+r+'/private.js'))}",route)
  for route in ['/personal.js','/personal.css','/private.js?access_token=synthetic','/luma-crm.js','/admin-crm/settings.js','/app.js?name=qa']:

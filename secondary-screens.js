@@ -13,7 +13,13 @@ function movePostMedia(id,direction){const post=posts.find(p=>p.id===id);if(!pos
  let clubsLeafletPromise=null,clubsMapInstance=null,clubRoomChannel=null,clubRoomBodyOverflow='';
 let tripsRealtimeChannel=null,tripsRefreshTimer=null,tripsVisibilityHandler=null;
 const criticalActionLocks=new Set();
+function decisionContext(){
+ const owner=user?.id,route=window.navigationVersion,source=window.page,session=socialSession;
+ return ()=>!!owner&&owner===user?.id&&!window.__ssSignedOut&&route===window.navigationVersion&&
+  session===socialSession&&source===window.page;
+}
 async function runCriticalActionOnce(key,task){
+ key=JSON.stringify([user?.id,key]);
  if(criticalActionLocks.has(key))return;
  criticalActionLocks.add(key);
  try{return await task()}finally{criticalActionLocks.delete(key)}
@@ -694,7 +700,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261231-global-v23');
+const staysModule=()=>import('./stays.js?v=20261231-global-v24');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -1413,6 +1419,7 @@ async function rentListing(id){return runCriticalActionOnce('rent:'+id,async()=>
  const listing=market.find(item=>item.listing_id===id);
  if(!listing||listing.listing_type!=='rental'){toast(label('Esta oferta não está mais disponível.','This offer is no longer available.','Esta oferta ya no está disponible.'));return}
  if(listing.owner_id===user.id){toast(label('Você não pode solicitar o aluguel da sua própria oferta.','You cannot rent your own listing.','No puedes alquilar tu propia oferta.'));return}
+ const current=decisionContext();
  const quoted=supportsService('rent_listing_quoted');
  const currentService=supportsService('rent_listing');
  const quote={listing_id:id,renter_id:user.id,price:listing.price,currency:listing.currency,start_date:listing.start_date,end_date:listing.end_date};
@@ -1436,8 +1443,8 @@ async function rentListing(id){return runCriticalActionOnce('rent:'+id,async()=>
    // Current production contract. Refresh the offer before the single request.
    // The atomic quote check stays on the server when that operation is enabled.
    const originPage=page;
-   try{updated=await sb.rpc('marketplace_listings')}catch{toast(reload);return}
-   if(user?.id!==quote.renter_id||originPage!==page)return;
+   try{updated=await sb.rpc('marketplace_listings')}catch{if(current())toast(reload);return}
+   if(!current()||originPage!==page)return;
    if(updated.error||!Array.isArray(updated.data)){toast(reload);return}
    const fresh=updated.data.find(row=>row.listing_id===id);
    if(!fresh||fresh.listing_type!=='rental'||fresh.owner_id!==listing.owner_id||
@@ -1449,13 +1456,13 @@ async function rentListing(id){return runCriticalActionOnce('rent:'+id,async()=>
    result=await callApi('rent_listing',{listing_id:id},quote.renter_id);
   }
  }catch(e){
-  if(user?.id!==quote.renter_id)return;
+  if(!current())return;
   if(['rental_quote_changed','listing_changed_retry'].includes(e.message)){
    const originPage=page;
    try{
     updated??=await sb.rpc('marketplace_listings');
     if(updated.error||!Array.isArray(updated.data))throw new Error('market_unavailable');
-    if(user?.id!==quote.renter_id||originPage!==page)return;
+    if(!current()||originPage!==page)return;
     market=updated.data.filter(l=>l.owner_id!==user.id);
     if(page==='details'&&selectedListing===id||page==='explore'||page==='home'){
      await go(page==='details'&&!market.some(x=>x.listing_id===id)?'explore':page);
@@ -1471,7 +1478,7 @@ async function rentListing(id){return runCriticalActionOnce('rent:'+id,async()=>
   if(e instanceof TypeError){toast(pending);return}
   err(e);return;
  }
- if(user?.id!==quote.renter_id)return;
+ if(!current())return;
  const booked=result?.booking;
  if(!booked||booked.listing_id!==id||booked.renter_id!==quote.renter_id||booked.status!=='pending'){toast(pending);return}
  if((booked.amount!=null&&Number(booked.amount)!==Number(quote.price))||
@@ -1489,8 +1496,10 @@ async function exchangeModal(id,prefillMessage='',matchRow=null){
  const l=market.find(x=>x.listing_id===id)||matchRow;
  if(!l)return;
  if(!user){openAuth('Entre para propor uma troca.');return}
+ const current=decisionContext(),previous=$('modalroot').firstElementChild;
  try{
   const meta=await sb.from('listings').select('date_flexibility_days').eq('id',id).maybeSingle();
+  if(!current()||previous!==$('modalroot').firstElementChild)return;
   if(meta.error)throw meta.error;
   if(!meta.data)throw new Error('Esta oferta não está mais disponível.');
   const flexibilityValue=meta.data.date_flexibility_days===null||meta.data.date_flexibility_days===undefined?7:Number(meta.data.date_flexibility_days);
@@ -1508,10 +1517,15 @@ async function exchangeModal(id,prefillMessage='',matchRow=null){
    ?'<div class="notice">Nenhuma das suas semanas está dentro da flexibilidade de até '+flexibility+' dias deste anúncio. Você ainda pode iniciar a conversa sem indicar uma semana.</div>'
    :'';
   modal('Propor troca','<p><b>'+esc(l.title||l.resort_name||'Oportunidade de troca')+'</b></p><p class="muted small">O anfitrião aceita diferenças de até '+flexibility+' dias nas datas de início e término. O match não garante a troca; confira também taxas, regras do empreendimento e elegibilidade.</p>'+noCompatibleWeeks+'<label class="label">Sua semana disponível (opcional)</label><select id="offeredweek" class="input"><option value="">Ainda não quero indicar uma semana</option>'+opts+'</select>'+(availableWeeks.length?'':'<div class="notice">Você ainda não tem semanas disponíveis cadastradas. É possível iniciar a conversa sem indicar uma semana.</div>')+'<label class="label">Mensagem (edite antes de enviar)</label><textarea id="exchangemsg" class="input" rows="3" maxlength="750" placeholder="Conte qual período ou destino procura">'+esc(prefillMessage)+'</textarea><button class="btn blue block" data-confirmexchange="'+id+'">Revisar e enviar proposta</button>');
- }catch(error){err(error)}
+ }catch(error){if(current())err(error)}
 }
 
-async function sendExchange(id,offeredWeekId,message){return runCriticalActionOnce('exchange-send:'+id,async()=>{if(!id||id==='undefined'||id==='null'){toast('Esta oferta não está disponível. Atualize a página e tente novamente.');return}if(!user){openAuth('Entre para solicitar esta troca.');return}const weekId=offeredWeekId||null;const note=String(message||'').trim();if(note.length>750){toast('A mensagem pode ter no máximo 750 caracteres quando você informa uma semana.');return}const offered=weekId?weeks.find(w=>w.id===weekId&&w.status==='available'):null;if(weekId&&!offered){toast('A semana selecionada não está mais disponível. Atualize suas semanas e tente novamente.');return}const offeredSummary=offered?'Semana oferecida: '+(offered.ownerships?.resorts?.name||'Resort')+' · '+date(offered.start_date)+' – '+date(offered.end_date)+'.':'';const fullMessage=[offeredSummary,note].filter(Boolean).join('\n\n');try{const sent=await sb.rpc('send_exchange_request',{p_listing_id:id,p_offered_week_id:weekId,p_message:fullMessage||null});if(sent.error)throw sent.error;closeModal();await track('exchange_request');toast('Proposta enviada! Você pode acompanhar em Mensagens > Solicitações > Enviadas.');chatTab='requests';requestTab='sent';await go('chat')}catch(e){err(e)}
+async function sendExchange(id,offeredWeekId,message){return runCriticalActionOnce('exchange-send:'+id,async()=>{if(!id||id==='undefined'||id==='null'){toast('Esta oferta não está disponível. Atualize a página e tente novamente.');return}if(!user){openAuth('Entre para solicitar esta troca.');return}const current=decisionContext(),dialog=$('modalroot').firstElementChild;
+ const weekId=offeredWeekId||null;const note=String(message||'').trim();if(note.length>750){toast('A mensagem pode ter no máximo 750 caracteres quando você informa uma semana.');return}const offered=weekId?weeks.find(w=>w.id===weekId&&w.status==='available'):null;if(weekId&&!offered){toast('A semana selecionada não está mais disponível. Atualize suas semanas e tente novamente.');return}const offeredSummary=offered?'Semana oferecida: '+(offered.ownerships?.resorts?.name||'Resort')+' · '+date(offered.start_date)+' – '+date(offered.end_date)+'.':'';const fullMessage=[offeredSummary,note].filter(Boolean).join('\n\n');try{const sent=await sb.rpc('send_exchange_request',{p_listing_id:id,p_offered_week_id:weekId,p_message:fullMessage||null});if(!current()||dialog!==$('modalroot').firstElementChild)return;
+ if(sent.error)throw sent.error;
+ closeModal();
+ void track('exchange_request').catch(()=>{});
+ toast('Proposta enviada! Você pode acompanhar em Mensagens > Solicitações > Enviadas.');chatTab='requests';requestTab='sent';await go('chat')}catch(e){if(current()&&dialog===$('modalroot').firstElementChild)err(e)}
 })}
 
 async function renderWeeks(){
@@ -2466,19 +2480,19 @@ async function followUser(id,following){
 }
 
 async function confirmExchangeCompletion(id){return runCriticalActionOnce('exchange-complete:'+id,async()=>{
- const viewer=user?.id;
+ const viewer=user?.id,current=decisionContext();
  if(!viewer)return;
  const early=confirm=>sb.rpc('check_early_exchange',{p_request_id:id,p_confirm:confirm});
  try{
   // A missing or disabled exception must leave the normal workflow available.
   let state;
   try{const probe=await early(false);if(!probe.error)state=probe.data}catch{}
-  if(user?.id!==viewer)return;
+  if(!current())return;
   if(state==='ready'){
    if(!window.confirm('Confirmar a conclusão antecipada desta troca? Se os dois participantes confirmarem dentro do prazo de teste, a troca será concluída de verdade e as avaliações serão liberadas.'))return;
    const response=await early(true);
    if(response.error)throw response.error;
-   if(user?.id!==viewer)return;
+   if(!current())return;
    state=response.data;
    if(!['waiting','completed'].includes(state)){
     toast('A conclusão antecipada não está mais disponível. Atualize suas viagens.');
@@ -2495,10 +2509,12 @@ async function confirmExchangeCompletion(id){return runCriticalActionOnce('excha
    return;
   }
   const r=await sb.rpc('confirm_exchange_completion',{p_request_id:id});
+  if(!current())return;
   if(r.error)throw r.error;
   toast(r.data?'Troca concluída! As avaliações estão liberadas.':'Sua confirmação foi registrada. A outra parte também precisa confirmar.');
   await go('trips');
  }catch(e){
+  if(!current())return;
   if(['stay_not_finished_yet','offered_stay_not_finished_yet'].includes(String(e?.message||''))){
    toast('A confirmação estará disponível após o fim das datas da troca.');return;
   }
@@ -2507,8 +2523,9 @@ async function confirmExchangeCompletion(id){return runCriticalActionOnce('excha
 })}
 
 async function confirmRentalCompletion(id){return runCriticalActionOnce('rental-complete:'+id,async()=>{
- try{const r=await sb.rpc('confirm_rental_completion',{p_booking_id:id});if(r.error)throw r.error;toast(r.data?'Estadia concluída! As avaliações estão liberadas.':'Sua confirmação foi registrada. O outro participante também precisa confirmar.');await go('trips');}
- catch(e){if(String(e?.message||'')==='stay_not_finished_yet'){toast('A confirmação estará disponível após a data de saída da hospedagem.');return}err(e)}
+ const current=decisionContext();if(!current())return;
+ try{const r=await sb.rpc('confirm_rental_completion',{p_booking_id:id});if(!current())return;if(r.error)throw r.error;toast(r.data?'Estadia concluída! As avaliações estão liberadas.':'Sua confirmação foi registrada. O outro participante também precisa confirmar.');await go('trips');}
+ catch(e){if(!current())return;if(String(e?.message||'')==='stay_not_finished_yet'){toast('A confirmação estará disponível após a data de saída da hospedagem.');return}err(e)}
 })}
 
 function reviewModal(listingId,reviewedUserId,reviewType){
@@ -2556,37 +2573,62 @@ async function trips(){
  }
 }
 
-async function respondRental(id,decision){return runCriticalActionOnce('rental-response:'+id,async()=>{if(!confirm(decision==='confirmed'?'Confirmar este aluguel?':'Recusar este pedido de aluguel?'))return;try{await callApi('respond_rental_booking',{booking_id:id,decision});toast('Resposta enviada.');await go('trips')}catch(e){err(e)}
-})}
-
-async function cancelRental(id){
- if(!confirm('Cancelar esta solicitação de aluguel? A semana continuará disponível para outros viajantes.'))return;
- try{
-  const result=await sb.rpc('cancel_rental_booking',{p_booking_id:id});
-  if(result.error)throw result.error;
-  toast('Solicitação de aluguel cancelada.');
-  await go('trips');
- }catch(error){err(error)}
+async function respondRental(id,decision){
+ return runCriticalActionOnce('rental-response:'+id,async()=>{
+  const owner=user?.id,current=decisionContext();
+  if(!current()||!confirm(decision==='confirmed'?'Confirmar este aluguel?':'Recusar este pedido de aluguel?'))return;
+  try{
+   await callApi('respond_rental_booking',{booking_id:id,decision},owner);
+   if(!current())return;
+   toast('Resposta enviada.');await go('trips');
+  }catch(e){
+   if(!current())return;
+   if(e.message==='account_changed'){toast('A conta mudou. Confira suas viagens antes de tentar novamente.');return}
+   err(e);
+  }
+ });
 }
 
+function cancelTravelRequest(kind,id){
+ const rental=kind==='rental';
+ return runCriticalActionOnce(kind+'-cancel:'+id,async()=>{
+  const current=decisionContext();
+  if(!id||!current())return;
+  if(!confirm(rental?'Cancelar esta solicitação de aluguel? A semana continuará disponível para outros viajantes.':'Cancelar esta proposta?'))return;
+  try{
+   const result=rental?await sb.rpc('cancel_rental_booking',{p_booking_id:id}):
+     await sb.rpc('cancel_exchange_request',{p_request_id:id});
+   if(!current())return;
+   if(result.error)throw result.error;
+   toast(rental?'Solicitação de aluguel cancelada.':'Proposta cancelada.');
+   await go('trips');
+  }catch(error){if(current())err(error)}
+ });
+}
+async function cancelRental(id){return cancelTravelRequest('rental',id)}
+
 async function respondExchange(id,decision,requesterId){return runCriticalActionOnce('exchange-response:'+id,async()=>{
+ const current=decisionContext();if(!current())return;
  if(!confirm(decision==='accepted'?'Aceitar este pedido e liberar a conversa no Chat?':'Recusar este pedido de troca?'))return;
  try{
   const response=await sb.rpc('respond_exchange_request',{p_request_id:id,p_decision:decision});
+  if(!current())return;
   if(response.error)throw response.error;
   const requestRow=Array.isArray(response.data)?response.data[0]:response.data;
-  const targetRequester=requesterId||requestRow?.requester_id;
+  const targetRequester=requestRow?.requester_id||requesterId;
   if(decision==='accepted'&&targetRequester){
    // A função do banco já cria a conversa no aceite. Primeiro recuperamos essa conversa;
    // só tentamos criar uma nova se ela ainda não aparecer na lista.
    let conversationId=null;
    const listed=await sb.rpc('my_conversations');
+   if(!current())return;
    if(!listed.error){
     const existing=(listed.data||[]).find(c=>c.other_user_id===targetRequester);
     if(existing)conversationId=existing.conversation_id;
    }
    if(!conversationId){
     const started=await sb.rpc('start_conversation',{p_other_user_id:targetRequester});
+    if(!current())return;
     if(started.error)throw started.error;
     conversationId=started.data;
    }
@@ -2597,10 +2639,10 @@ async function respondExchange(id,decision,requesterId){return runCriticalAction
   }
   toast(decision==='accepted'?'Pedido aceito!':'Solicitação recusada.');
   chatTab='requests';requestTab='received';await go(page==='trips'?'trips':'chat');
- }catch(e){err(e)}
+ }catch(e){if(current())err(e)}
 })}
 
-async function cancelExchange(id){if(!confirm('Cancelar esta proposta?'))return;try{const cancelled=await sb.rpc('cancel_exchange_request',{p_request_id:id});if(cancelled.error)throw cancelled.error;toast('Proposta cancelada.');await go('trips')}catch(e){err(e)}}
+async function cancelExchange(id){return cancelTravelRequest('exchange',id)}
 
 let inboxSequence=0,roomSequence=0,startChatSequence=0,unreadSequence=0;
 window.addEventListener('ss-account-change',()=>{

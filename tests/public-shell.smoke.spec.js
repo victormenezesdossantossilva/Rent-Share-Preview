@@ -3776,3 +3776,93 @@ test('mailbox preserves an unsent draft for a deliberate retry',async({page})=>{
  await expect(page.locator('#msglist .sent')).toHaveCount(1);
  expect(await page.evaluate(()=>mailbox.sent.map(w=>w.p_conversation_id))).toEqual(['A','A']);
 });
+
+async function prepareDecisions(page){
+ test.skip(!offlineQA,'Local decisions only');
+ await prepareMailbox(page);
+ await page.evaluate(async()=>{
+  const m=mailbox,call=sb.rpc;
+  m.operations=[];m.approvals=0;
+  window.confirm=()=>{m.approvals++;return true};
+  sb.rpc=async(name,args)=>{
+   m.operations.push(name);
+   if(name===m.stage){m.blocked=true;await m.gate}
+   if(name==='respond_exchange_request')return {data:{requester_id:'userA'}};
+   if(name==='confirm_rental_completion')return {data:true};
+   if(name==='check_early_exchange')return {data:'normal'};
+   if(name==='confirm_exchange_completion')return {data:false};
+   if(['send_exchange_request','cancel_exchange_request','cancel_rental_booking'].includes(name))return {data:true};
+   return call(name,args);
+  };
+  m.next=()=>{window.user={id:'other'};window.dispatchEvent(new Event('ss-account-change'))};
+  m.settle=async()=>{m.release();await m.job};
+ });
+}
+
+for(const [action,operation] of [['cancelRental','cancel_rental_booking'],['cancelExchange','cancel_exchange_request']]){
+ test('travel decision prevents duplicate '+action+' and ignores a late answer in the next account',async({page})=>{
+  await prepareDecisions(page);
+  await page.evaluate(({action,operation})=>{
+   const m=mailbox;m.delay(operation);
+   m.job=Promise.all([window[action]('sample'),window[action]('sample')]);
+  },{action,operation});
+  await page.waitForFunction(()=>mailbox.blocked);
+  const state=await page.evaluate(async()=>{mailbox.next();await mailbox.settle();return [mailbox.operations,mailbox.approvals,window.page]});
+  expect(state).toEqual([[operation],1,'home']);
+ });
+}
+
+for(const change of ['member','route']){
+ test('travel decision stops an accepted exchange before opening another chat after changing '+change,async({page})=>{
+  await prepareDecisions(page);
+  await page.evaluate(()=>{mailbox.delay('respond_exchange_request');mailbox.job=window.respondExchange('demo','accepted','userA')});
+  await page.waitForFunction(()=>mailbox.blocked);
+  const state=await page.evaluate(async change=>{
+   if(change==='member')mailbox.next();else await window.go('help');
+   await mailbox.settle();return [mailbox.operations,window.page];
+  },change);
+  expect(state).toEqual([['respond_exchange_request'],change==='member'?'home':'help']);
+ });
+}
+
+test('travel decision opens the existing requester chat after a single acceptance',async({page})=>{
+ await prepareDecisions(page);
+ await page.evaluate(async()=>{await Promise.all([window.respondExchange('demo','accepted','userA'),window.respondExchange('demo','accepted','userA')])});
+ expect(await page.evaluate(()=>mailbox.operations.filter(x=>x==='respond_exchange_request'||x==='start_conversation'))).toEqual(['respond_exchange_request']);
+ await expect(page.locator('.chat-room-person b')).toHaveText('Ana');
+});
+test('travel decision keeps a newer dialog open after an older proposal resolves',async({page})=>{
+ await prepareDecisions(page);
+ await page.evaluate(()=>{
+  mailbox.delay('send_exchange_request');window.modal('Proposta','<p>Primeira</p>');
+  mailbox.job=window.sendExchange('demo',null,'Mensagem de teste');
+ });
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{window.modal('Outra janela','<p>Segunda</p>');await mailbox.settle()});
+ await expect(page.locator('#modalroot')).toContainText('Outra janela');
+ expect(await page.evaluate(()=>window.page)).toBe('home');
+});
+for(const [action,op] of [['confirmRentalCompletion','confirm_rental_completion'],['confirmExchangeCompletion','confirm_exchange_completion']]){
+ test('travel decision avoids rendering a different account after '+action,async({page})=>{
+  await prepareDecisions(page);
+  await page.evaluate(({action,op})=>{mailbox.delay(op);mailbox.job=window[action]('demo')},{action,op});
+  await page.waitForFunction(()=>mailbox.blocked);
+  await page.evaluate(async()=>{mailbox.next();await mailbox.settle()});
+  expect(await page.evaluate(()=>window.page)).toBe('home');
+ });
+}
+test('travel decision does not retry a rental response after token ownership changes',async({page})=>{
+ await prepareDecisions(page);
+ const calls=[];
+ await page.route('**/functions/v1/rent-share-api?op=respond_rental_booking',async r=>{
+  if(r.request().method()==='POST')calls.push(r.request().headers().authorization);
+  await r.fulfill({status:r.request().method()==='OPTIONS'?204:401,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type,apikey'},json:{error:'expired'}});
+ });
+ await page.evaluate(async()=>{
+  const session=id=>({data:{session:{user:{id},access_token:'test-'+id}}});
+  sb.auth.getSession=async()=>session('viewer');
+  sb.auth.refreshSession=async()=>session('other');
+  await window.respondRental('demo','confirmed');
+ });
+ expect(calls).toEqual(['Bearer test-viewer']);
+});
