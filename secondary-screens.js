@@ -1132,7 +1132,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270101-global-v32');
+const staysModule=()=>import('./stays.js?v=20270101-global-v33');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -1718,7 +1718,8 @@ window.addEventListener('ss-account-change',()=>{
   const field=$(id);if(field)field.value='';
  }
  renderPostPreview();
- if($('storyform')||$('quickPostModalForm'))closeModal();
+ if($('storyform')||$('quickPostModalForm')||$('commentform')||$('postReportForm')||
+    document.querySelector('#modalroot .post-detail-modal,#modalroot .social-option-list'))closeModal();
  if($('userReviewForm')||$('ssPeople')||document.querySelector('#modalroot .ss-group-room'))closeModal();
  if($('swapstayNoticePopover'))closeSwapstayNoticePopover();
 });
@@ -2866,11 +2867,61 @@ async function publishPost(text,fileList){
  }
 }
 
-async function likePost(id,liked){if(!user){openAuth('Entre ou crie uma conta para curtir publicações.');return}const post=posts.find(p=>p.id===id);const r=liked?await sb.from('post_likes').delete().eq('post_id',id).eq('user_id',user.id):await sb.from('post_likes').insert({post_id:id,user_id:user.id});if(r.error)throw r.error;if(post){post.liked=!liked;post.likes=Math.max(0,Number(post.likes||0)+(liked?-1:1))}if(!liked)void track('post_like',post?.location,post?.resort_id,{post_id:id,author_id:post?.author_id});if(post)document.querySelectorAll('[data-like="'+id+'"]').forEach(btn=>{btn.dataset.liked=String(post.liked);btn.setAttribute('aria-pressed',String(post.liked));btn.setAttribute('aria-label',(post.liked?'Descurtir':'Curtir')+' publicação');btn.title=post.likes+' curtidas';btn.innerHTML=btn.closest('#socialposts')?navIcon('heart')+'<span>'+post.likes+'</span>':'<strong>'+(post.liked?'♥':'♡')+'</strong> '+post.likes+' curtidas'})}
+async function likePost(id,liked){
+ if(!user){openAuth('Entre ou crie uma conta para curtir publicações.');return}
+ const current=decisionContext(),owner=user.id;
+ if(!id||!current())return;
+ return runCriticalActionOnce('post-like:'+socialSession+':'+id,async()=>{
+  try{
+   const r=liked?await sb.from('post_likes').delete().eq('post_id',id).eq('user_id',owner)
+    :await sb.from('post_likes').insert({post_id:id,user_id:owner});
+   if(!current())return;
+   if(r.error&&(liked||r.error.code!=='23505'))throw r.error;
+   const post=posts.find(p=>p.id===id);
+   if(!liked&&!r.error)void track('post_like',post?.location,post?.resort_id,{post_id:id,author_id:post?.author_id});
+   if(!post)return;
+   const delta=post.liked===!liked?0:liked?-1:1;
+   post.liked=!liked;
+   post.like_count=post.likes_count=post.likes=Math.max(0,Number(post.likes||0)+delta);
+   const count=post.likes+resetText(' curtidas',' likes',' Me gusta');
+   document.querySelectorAll('[data-like]').forEach(btn=>{
+    if(btn.dataset.like!==id)return;
+    btn.dataset.liked=String(post.liked);btn.setAttribute('aria-pressed',String(post.liked));
+    btn.setAttribute('aria-label',post.liked?resetText('Descurtir publicação','Unlike post','Quitar Me gusta'):resetText('Curtir publicação','Like post','Me gusta'));
+    btn.title=count;
+    if(btn.closest('#socialposts'))btn.innerHTML=navIcon('heart')+'<span>'+post.likes+'</span>';
+    else{
+     btn.innerHTML='<strong>'+(post.liked?'♥':'♡')+'</strong> <span></span>';
+     const label=btn.querySelector('span');label.dataset.postLikeCount=id;label.textContent=count;
+    }
+   });
+  }catch(error){if(current())throw error}
+ });
+}
 
-function commentModal(id){if(!user){openAuth('Entre ou crie uma conta para comentar.');return}const post=posts.find(p=>p.id===id),rows=(post?.comments||[]).map(c=>'<div class="comment-expanded"><b>'+esc(c.profiles?.full_name||'Viajante')+'</b><span>'+esc(c.content)+'</span><small>'+new Date(c.created_at).toLocaleString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small></div>').join('');modal('Comentários','<div class="comment-list">'+(rows||'<p class="muted small">Ainda não há comentários. Seja o primeiro!</p>')+'</div><form id="commentform"><textarea class="input" name="content" rows="3" maxlength="500" required placeholder="Adicione um comentário..."></textarea><button class="btn blue block">Publicar comentário</button></form>');attachEmojiPicker($('commentform').elements.content);$('commentform').onsubmit=async e=>{e.preventDefault();const content=new FormData(e.target).get('content').trim();if(!content)return;const button=e.target.querySelector('button');button.disabled=true;try{const r=await sb.from('comments').insert({post_id:id,author_id:user.id,content});if(r.error)throw r.error;closeModal();toast('Comentário publicado.');await openPostDetail(id)}catch(ex){err(ex);button.disabled=false}}}
+function commentModal(id){if(!user){openAuth('Entre ou crie uma conta para comentar.');return}const post=posts.find(p=>p.id===id),rows=(post?.comments||[]).map(c=>'<div class="comment-expanded"><b>'+esc(c.profiles?.full_name||'Viajante')+'</b><span>'+esc(c.content)+'</span><small>'+new Date(c.created_at).toLocaleString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small></div>').join('');modal('Comentários','<div class="comment-list">'+(rows||'<p class="muted small">Ainda não há comentários. Seja o primeiro!</p>')+'</div><form id="commentform"><textarea class="input" name="content" rows="3" maxlength="500" required placeholder="Adicione um comentário..."></textarea><button type="submit" class="btn blue block">Publicar comentário</button></form>');attachEmojiPicker($('commentform').elements.content);
+ const form=$('commentform'),current=decisionContext(),owner=user.id;
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(!form.isConnected||!current())return;
+  const input=form.elements.content,content=input.value.trim();
+  if(!content)return;
+  const button=form.querySelector('button[type="submit"]');
+  if(button.disabled)return;
+  button.disabled=true;
+  try{
+   const result=await sb.from('comments').insert({post_id:id,author_id:owner,content});
+   if(!current()||!form.isConnected)return;
+   if(result.error)throw result.error;
+   toast('Comentário publicado.');
+   if(input.value.trim()!==content)return;
+   closeModal();await openPostDetail(id);
+  }catch(error){if(current()&&form.isConnected)err(error)}
+  finally{button.disabled=false}
+ };
+}
 
-async function postOptionsModal(id){if(!user){openAuth('Entre para acessar as opções da publicação.');return}const q=await sb.from('posts').select('id,author_id').eq('id',id).maybeSingle();if(q.error)throw q.error;if(!q.data){toast('Esta publicação não está disponível.');return}const own=q.data.author_id===user.id,p=posts.find(x=>x.id===id),saved=!!p?.saved;modal('Opções da publicação','<div class="social-option-list"><button class="btn light block" data-postsave="'+id+'" data-saved="'+saved+'">'+(saved?'★ Remover dos salvos':'☆ Salvar publicação')+'</button><button class="btn light block" data-sharepost="'+id+'">↗ Compartilhar publicação</button>'+(own?'<button class="btn light block" data-postedit="'+id+'">✎ Editar publicação</button><button class="btn red block" data-postdelete="'+id+'">Excluir publicação</button>':'<button class="btn light block" data-postreport="'+id+'">⚑ Denunciar publicação</button>')+'</div>')}
+async function postOptionsModal(id){if(!user){openAuth('Entre para acessar as opções da publicação.');return}const current=decisionContext(),previous=$('modalroot').firstElementChild;const q=await sb.from('posts').select('id,author_id').eq('id',id).maybeSingle();if(!current()||$('modalroot').firstElementChild!==previous)return;if(q.error)throw q.error;if(!q.data){toast('Esta publicação não está disponível.');return}const own=q.data.author_id===user.id,p=posts.find(x=>x.id===id),saved=!!p?.saved;modal('Opções da publicação','<div class="social-option-list"><button class="btn light block" data-postsave="'+id+'" data-saved="'+saved+'">'+(saved?'★ Remover dos salvos':'☆ Salvar publicação')+'</button><button class="btn light block" data-sharepost="'+id+'">↗ Compartilhar publicação</button>'+(own?'<button class="btn light block" data-postedit="'+id+'">✎ Editar publicação</button><button class="btn red block" data-postdelete="'+id+'">Excluir publicação</button>':'<button class="btn light block" data-postreport="'+id+'">⚑ Denunciar publicação</button>')+'</div>')}
 
 async function editPostModal(id){if(!user)return;const q=await sb.from('posts').select('id,author_id,content,location').eq('id',id).eq('author_id',user.id).single();if(q.error)throw q.error;const p=q.data;modal('Editar publicação','<form id="editpostform"><label class="label">Legenda</label><textarea class="input" name="content" rows="5" maxlength="1500">'+esc(p.content||'')+'</textarea><label class="label">Localização</label><input class="input" name="location" maxlength="120" value="'+esc(p.location||'')+'" placeholder="Cidade, resort ou lugar"><button class="btn blue block">Salvar alterações</button></form>');attachEmojiPicker($('editpostform').elements.content);$('editpostform').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),content=(f.get('content')||'').trim(),location=(f.get('location')||'').trim();try{const hashtags=[...new Set((content.match(/#([\wÀ-ÿ]+)/g)||[]).map(x=>x.slice(1).toLowerCase()))].slice(0,20);const r=await sb.from('posts').update({content,location:location||null,hashtags,edited_at:new Date().toISOString()}).eq('id',id).eq('author_id',user.id).select('id').single();if(r.error)throw r.error;closeModal();toast('Publicação atualizada.');await go('community')}catch(ex){err(ex)}}}
 
@@ -2890,25 +2941,31 @@ async function sharePost(id){const post=posts.find(p=>p.id===id);const url='http
 
 async function openPostDetail(id){
  if(!id)return;
- const modalRoot=$('modalroot');let loading;
+ const modalRoot=$('modalroot'),viewer=user?.id,session=socialSession,route=navigationVersion;
+ let loading;
+ function current(){
+  if(!loading?.isConnected)return false;
+  if(session===socialSession&&viewer===user?.id&&route===navigationVersion&&!window.__ssSignedOut)return true;
+  closeModal();return false;
+ }
  try{
   if(modalRoot)modalRoot.innerHTML='<div class="modal-backdrop" data-backdrop><section class="modal post-detail-modal" role="dialog" aria-modal="true" aria-label="Publicação"><div class="modal-body"><p class="muted">Carregando publicação…</p></div></section></div>';
   loading=modalRoot?.firstElementChild;
   const postResult=await sb.from('posts').select('id,author_id,resort_id,club_id,hashtags,content,media_url,created_at,location,tagged_user_ids,profiles!posts_author_id_fkey(full_name,username,avatar_url,is_verified)').eq('id',id).maybeSingle();
-  if(!loading?.isConnected)return;
+  if(!current())return;
   if(postResult.error)throw postResult.error;
   if(!postResult.data){closeModal();toast('Esta publicação não está disponível.');return}
 
   const [mediaResult,likesResult,userLikeResult,commentsResult,savedResult]=await Promise.all([
    sb.from('post_media').select('id,post_id,media_url,media_type,position').eq('post_id',id).order('position',{ascending:true}),
    sb.from('post_likes').select('user_id',{count:'exact',head:true}).eq('post_id',id),
-   user?sb.from('post_likes').select('user_id').eq('post_id',id).eq('user_id',user.id).maybeSingle():Promise.resolve({data:null,error:null}),
+   viewer?sb.from('post_likes').select('user_id').eq('post_id',id).eq('user_id',viewer).maybeSingle():Promise.resolve({data:null,error:null}),
    sb.from('comments').select('id,post_id,author_id,content,created_at,profiles!comments_author_id_fkey(full_name,username,avatar_url)').eq('post_id',id).order('created_at',{ascending:true}),
-   user?sb.from('saved_posts').select('post_id').eq('user_id',user.id).eq('post_id',id).maybeSingle():Promise.resolve({data:null,error:null})
+   viewer?sb.from('saved_posts').select('post_id').eq('user_id',viewer).eq('post_id',id).maybeSingle():Promise.resolve({data:null,error:null})
   ]);
   for(const [name,result] of [['mídias',mediaResult],['curtidas',likesResult],['sua curtida',userLikeResult],['comentários',commentsResult],['salvos',savedResult]])if(result?.error)throw new Error('Não foi possível carregar '+name+': '+result.error.message);
 
-  if(!loading?.isConnected)return;
+  if(!current())return;
   const storedMedia=(mediaResult.data||[]).filter(item=>item?.media_url).map((item,index)=>({...item,position:Number(item.position??index),media_type:item.media_type==='video'?'video':'image'})).sort((a,b)=>a.position-b.position);
   const fallbackMedia=postResult.data.media_url?[{media_url:postResult.data.media_url,media_type:/\\.(mp4|webm|mov)(\\?|$)/i.test(postResult.data.media_url)?'video':'image',position:0}]:[];
   const media=storedMedia.length?storedMedia:fallbackMedia;
@@ -2939,25 +2996,59 @@ async function openPostDetail(id){
    img.loading='eager';
    img.addEventListener('error',()=>{img.classList.add('media-load-error');const message=document.createElement('p');message.className='muted small post-media-error';message.textContent='Não foi possível carregar esta imagem.';img.replaceWith(message)},{once:true});
   });
- }catch(error){if(loading?.isConnected){closeModal();err(error)}}
+ }catch(error){if(current()){closeModal();err(error)}}
 }
 
 async function savePost(id,saved){
  if(!user){openAuth('Entre para salvar publicações.');return}
+ const current=decisionContext(),owner=user.id;
+ if(!id||!current())return;
  const post=posts.find(x=>x.id===id);if(!post)throw new Error('Publicação não encontrada.');
- const result=saved?await sb.from('saved_posts').delete().eq('post_id',id).eq('user_id',user.id):await sb.from('saved_posts').insert({post_id:id,user_id:user.id});
- if(result.error&&result.error.code!=='23505')throw result.error;
- post.saved=!saved;
- if(!saved)void track('post_save',post.location,post.resort_id,{post_id:id,author_id:post.author_id});
- document.querySelectorAll('[data-postsave="'+id+'"]').forEach(button=>{button.dataset.saved=String(post.saved);button.setAttribute('aria-pressed',String(post.saved));button.title=post.saved?'Remover dos salvos':'Salvar';button.setAttribute('aria-label',button.title);if(button.closest('#socialposts'))button.innerHTML=navIcon('star');else button.textContent=post.saved?'★ Salvo':'☆ Salvar'})
- toast(post.saved?'Publicação salva.':'Publicação removida dos salvos.');
+ return runCriticalActionOnce('post-save:'+socialSession+':'+id,async()=>{
+  try{
+   const result=saved?await sb.from('saved_posts').delete().eq('post_id',id).eq('user_id',owner)
+    :await sb.from('saved_posts').insert({post_id:id,user_id:owner});
+   if(!current())return;
+   if(result.error&&(saved||result.error.code!=='23505'))throw result.error;
+   const active=posts.find(x=>x.id===id);
+   if(active)active.saved=!saved;
+   if(!saved&&!result.error)void track('post_save',post.location,post.resort_id,{post_id:id,author_id:post.author_id});
+   document.querySelectorAll('[data-postsave]').forEach(button=>{
+    if(button.dataset.postsave!==id)return;
+    button.dataset.saved=String(!saved);button.setAttribute('aria-pressed',String(!saved));
+    button.title=saved?resetText('Salvar','Save','Guardar'):resetText('Remover dos salvos','Remove from saved','Quitar de guardados');
+    button.setAttribute('aria-label',button.title);
+    if(button.closest('#socialposts'))button.innerHTML=navIcon('star');
+    else button.textContent=saved?resetText('☆ Salvar','☆ Save','☆ Guardar'):resetText('★ Salvo','★ Saved','★ Guardada');
+   });
+   if(saved)removeSavedCard('post',id);
+   toast(saved?resetText('Publicação removida dos salvos.','Post removed from saved.','Publicación eliminada de guardados.'):resetText('Publicação salva.','Post saved.','Publicación guardada.'));
+  }catch(error){if(current())throw error}
+ });
 }
 
 function reportPostModal(id){
  if(!user){openAuth('Entre para denunciar uma publicação.');return}
  const reasons=[['spam','Spam ou conteúdo repetitivo'],['scam','Golpe, fraude ou tentativa de enganar'],['harassment','Assédio ou bullying'],['hate','Discurso de ódio ou discriminação'],['sexual','Conteúdo sexual ou impróprio'],['violence','Violência ou ameaça'],['misinformation','Informação falsa ou enganosa'],['privacy','Exposição de dados pessoais'],['copyright','Violação de direitos autorais'],['other','Outro motivo']];
  modal('Denunciar publicação','<form id="postReportForm"><p class="muted small">Sua denúncia é privada e será analisada pela equipe do SwapStay.</p><fieldset class="post-report-reasons"><legend>Por que deseja denunciar?</legend>'+reasons.map(([value,label])=>'<label><input type="radio" name="reason" value="'+value+'" required><span>'+label+'</span></label>').join('')+'</fieldset><label class="label" for="postReportDetails">Detalhes (opcional)</label><textarea class="input" id="postReportDetails" name="details" rows="3" maxlength="1000" placeholder="Conte um pouco mais para ajudar na análise..."></textarea><button class="btn red block" type="submit">Enviar denúncia</button></form>');
- $('postReportForm').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type=submit]'),data=new FormData(form),reason=String(data.get('reason')||''),details=String(data.get('details')||'').trim();if(!reason)return;button.disabled=true;try{const result=await sb.from('post_reports').insert({post_id:id,reporter_id:user.id,reason,details:details||null});if(result.error?.code==='23505')throw new Error('Você já denunciou esta publicação. Nossa equipe analisará a denúncia existente.');if(result.error)throw result.error;closeModal();toast('Denúncia enviada. Obrigado por ajudar a manter a comunidade segura.')}catch(error){button.disabled=false;err(error)}};
+ const form=$('postReportForm'),owner=user.id,current=decisionContext();
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(!current()||!form.isConnected)return;
+  const button=form.querySelector('button[type=submit]'),data=new FormData(form);
+  const reason=String(data.get('reason')||''),details=String(data.get('details')||'').trim();
+  if(!reason||button.disabled)return;
+  button.disabled=true;
+  try{
+   const result=await sb.from('post_reports').insert({post_id:id,reporter_id:owner,reason,details:details||null});
+   if(!current()||!form.isConnected)return;
+   if(result.error?.code==='23505')throw new Error('Você já denunciou esta publicação. Nossa equipe analisará a denúncia existente.');
+   if(result.error)throw result.error;
+   toast('Denúncia enviada. Obrigado por ajudar a manter a comunidade segura.');
+   if(form.elements.reason.value===reason&&form.elements.details.value.trim()===details)closeModal();
+  }catch(error){if(current()&&form.isConnected)err(error)}
+  finally{button.disabled=false}
+ };
 }
 
 

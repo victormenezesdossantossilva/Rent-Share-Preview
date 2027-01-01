@@ -1,7 +1,7 @@
 # SwapStay • Global Edition • 30/12/2026
 
 ## Continuidade
-- Última publicação no checkpoint 40, main dfa52eb. Cópia de código anterior em backup/cloudflare-0d6500a.
+- Última publicação no checkpoint 41, main 9730966. Cópia de código anterior em backup/cloudflare-dfa52eb.
 - Orientação de Victor em 31/12/2026 para as próximas entregas do site. Depois de validar o que mudou, publicar a interface compatível no domínio oficial https://swapstay.com.br/ e incluir o link na resposta. Conferir os arquivos servidos pelo domínio. Preservar a produção anterior para retorno e mudanças de terceiros. Essa orientação para o site não ativa serviços de banco ainda em homologação.
 - Base GitHub main: 332c39df41fb721f3364dec819a9d0c2ca20a2f8 (PR 83, primeiro carregamento de Explorar). Backup de código: backup/global-20261230-332c39d. Trabalho: feature/global-20261230. Atualizar main somente a partir da ponta conferida, sem forçar o histórico.
 - Não havia SWAPSTAY_PROGRESS.md na base. Site estático, sem build React/Vite, módulos JS, CSS versionado, SW v73, Supabase Postgres/Auth/Storage/Edge. O checkout foi completado e conferido pela árvore Git. Backup de dados e restauração ainda sem confirmação.
@@ -333,3 +333,11 @@ Ler a última seção deste arquivo e consultar o histórico da branch. As conta
 - Três falhas da ajuda e quatro de serviços reproduzidas na base. Passaram nove cenários focados, 230 na bateria de navegador local e os 14 e 22 scripts das duas árvores. Um diagnóstico externo de imagens omitido. Conferida a atualização v104 para v105, com navegação offline e push sintético no Chromium.
 - Publicação dfa52ebed560b5ee3e52bd29ee591cfe4e8a1677 pelo Cloudflare Pages f4e777a3 em https://swapstay.com.br/, global-v32. Backup de código em backup/cloudflare-0d6500a. HTTP 200 e igualdade com a árvore Git em 24 arquivos do domínio e oito da origem Pages. Passaram 56 cenários locais com os arquivos recebidos e serviços simulados. Conferir a conclusão dos trabalhos do GitHub antes da próxima publicação.
 - A matriz após o checkpoint 39 continua aberta. Próximo foco em Salvos, preferências do feed e respostas pendentes ao trocar de conta. Sem mudanças no Supabase, nas tarefas ou em dados reais.
+
+## Checkpoint 41 — Salvos, preferências e interações sociais em 01/01/2027
+- Conferidas main dfa52eb e integração f4f48e1, com seis e quatro verificações aprovadas. O navegador do GitHub confirmou a versão global-v32 com 230 casos aprovados e um diagnóstico externo omitido. Ponto de retorno da publicação em backup/cloudflare-dfa52eb.
+- Ao trocar de conta, o carregamento inicial e a leitura de Salvos descartam resultados da sessão anterior, inclusive na volta ao mesmo usuário. O botão de salvar oferta atualiza os cartões correspondentes sem refazer a página ou apagar a busca. Os estados vazios de Salvos e os nomes dos controles foram conferidos em PT, EN e ES em tela simulada de 320 px.
+- Gravações simultâneas da mesma ação no feed foram limitadas. A confirmação das preferências não redireciona uma nova tela nem descarta alterações posteriores. As consultas da publicação e as respostas de comentário e denúncia respeitam a troca de conta e a janela ativa. A tentativa de comentar após uma falha mantém o texto.
+- Reproduzidas 12 falhas em Salvos e preferências e sete nas interações. Passaram os 19 casos e um adicional de sucesso e nova tentativa. Na bateria completa, 250 cenários locais de navegador aprovados, um diagnóstico externo omitido. Aprovados 14 scripts de produção e 22 da integração. Atualização v105 para v106 com push sintético e navegação offline no Chromium.
+- Publicação 9730966db3bfce575bd77b9f0af27642b03031bb pelo Cloudflare Pages 477e7231 em https://swapstay.com.br/, global-v33. HTTP 200 e igualdade com o Git para 24 arquivos do domínio e oito da origem Pages. Passaram 62 cenários locais com os arquivos recebidos e serviços fictícios. Conferir o GitHub antes de nova publicação.
+- Próxima frente em edição de publicações e Stories, troca de arquivo e segurança das confirmações ao mudar de conta. Sem mudanças no Supabase, nas tarefas ou em dados reais. Continuam em aberto as dependências da revisão do checkpoint 39.

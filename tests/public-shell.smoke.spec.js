@@ -4817,3 +4817,200 @@ for(const [lang,code] of [['pt','pt-br'],['en','en'],['es','es']]){
   expect(Object.fromEntries(url.searchParams)).toEqual({ss:'São Paulo & região',checkin:'2030-04-09',checkout:'2030-04-12',group_adults:'4',no_rooms:'1',group_children:'0',lang:code});
  });
 }
+
+async function prepareSaved(page){
+ await prepareDecisions(page);
+ await page.evaluate(()=>{
+  const m=mailbox;
+  m.listing={listing_id:'week1',owner_id:'host',resort_name:'Hotel Exemplo',listing_type:'exchange'};
+  m.post={id:'post1',author_id:'host',content:'Momento fictício',profiles:{full_name:'Conta fictícia'},likes:2};
+  m.calls=[];
+  window.posts=[{...m.post}];
+  m.wait=async stage=>{if(!m.blocked&&m.stage===stage){m.blocked=true;await m.gate}};
+  sb.rpc=async name=>{
+   await m.wait(name);
+   return {data:name==='marketplace_listings'?[m.listing]:[]};
+  };
+  sb.from=table=>{
+   let op='read',record={};
+   const q={select:()=>q,eq:(k,v)=>{record[k]=v;return q},order:()=>q,limit:()=>q,in:()=>q,range:()=>q,
+    insert:v=>{op='insert';record=v;return q},upsert:v=>{op='upsert';record=v;return q},delete:()=>{op='delete';return q},
+    maybeSingle:()=>{op='single';return q},
+    then:async done=>{
+     m.calls.push([table,op,record.user_id||record.author_id||record.reporter_id]);
+     await m.wait(table);
+     if(m.failure===table)return done({error:{code:m.code||'TEST',message:'Interrupção simulada'}});
+     const items={posts:[m.post],saved_posts:[{post_id:'post1'}],saved_listings:[{listing_id:'week1'}],weeks:[{id:'private'}],notifications:[{id:'notice'}]};
+     const data=items[table]||[];
+     done({data:op==='single'?data[0]||null:data,count:2});
+    }};
+   return q;
+  };
+  m.newScreen=()=>{m.next();document.getElementById('main').textContent='Outra conta'};
+ });
+}
+for(const stage of ['marketplace_listings','saved_posts','post_media']){
+ test('saved handoff stops reading private rows after a switch at '+stage,async({page})=>{
+  await prepareSaved(page);
+  await page.evaluate(stage=>{mailbox.delay(stage);mailbox.job=go('saved')},stage);
+  await page.waitForFunction(()=>mailbox.blocked);
+  const result=await page.evaluate(async()=>{
+   const before=mailbox.calls.length;
+   mailbox.newScreen();await mailbox.settle();
+   return [document.getElementById('main').textContent,mailbox.calls.slice(before)];
+  });
+  expect(result).toEqual(['Outra conta',[]]);
+ });
+}
+test('saved handoff discards delayed base data including a return to the same member',async({page})=>{
+ await prepareSaved(page);
+ await page.evaluate(()=>{mailbox.delay('saved_listings');mailbox.job=loadBase({deferCatalog:true})});
+ await page.waitForFunction(()=>mailbox.blocked);
+ const data=await page.evaluate(async()=>{
+  mailbox.next();window.user={id:'viewer'};window.dispatchEvent(new Event('ss-account-change'));
+  window.savedListingIds=['new'];window.weeks=[];window.notifications=[];
+  await mailbox.settle();return [savedListingIds,weeks,notifications];
+ });
+ expect(data).toEqual([['new'],[],[]]);
+});
+for(const table of ['saved_listings','saved_posts','post_likes']){
+ test('saved handoff limits repeated writes and ignores old receipts for '+table,async({page})=>{
+  await prepareSaved(page);
+  await page.evaluate(table=>{
+   const m=mailbox;m.delay(table);
+   const perform=()=>table==='saved_listings'?toggleSavedListing('week1'):table==='saved_posts'?savePost('post1',false):likePost('post1',false);
+   m.job=Promise.all([perform(),perform()]);
+  },table);
+  await page.waitForFunction(()=>mailbox.blocked);
+  const data=await page.evaluate(async table=>{
+   mailbox.newScreen();window.savedListingIds=['new'];window.posts=[{...mailbox.post}];
+   document.getElementById('main').innerHTML='<button data-like="post1" data-postsave="post1">Outra conta</button>';
+   await mailbox.settle();
+   return [mailbox.calls.filter(x=>x[0]===table),savedListingIds,document.getElementById('main').textContent];
+  },table);
+  expect(data).toEqual([[[table,'insert','viewer']],['new'],'Outra conta']);
+ });
+}
+test('saved handoff preserves a draft, focus and both card states on save and retry',async({page})=>{
+ await prepareSaved(page);
+ const state=await page.evaluate(async()=>{
+  const m=mailbox,main=document.getElementById('main');
+  main.innerHTML='<input id="draft" value="Viagem de teste">'+listingCard(m.listing).repeat(2);
+  const button=main.querySelector('[data-save-listing]');button.focus();
+  m.failure='saved_listings';
+  let failed=false;try{await toggleSavedListing('week1')}catch{failed=true}
+  const size=savedListingIds.length;
+  m.code='23505';await toggleSavedListing('week1');
+  return [failed,size,savedListingIds,document.activeElement===button,document.getElementById('draft')?.value,
+   [...main.querySelectorAll('[data-save-listing]')].map(b=>b.getAttribute('aria-pressed'))];
+ });
+ expect(state).toEqual([true,0,['week1'],true,'Viagem de teste',['true','true']]);
+});
+test('saved handoff removes only the selected items, translates empty states and clears on logout',async({page})=>{
+ await prepareSaved(page);
+ await page.setViewportSize({width:320,height:720});
+ await page.evaluate(async()=>{window.savedListingIds=['week1'];window.posts[0].saved=true;await go('saved')});
+ await expect(page.locator('.saved-social-post')).toHaveCount(1);
+ await page.locator('[data-save-listing]').click();
+ await expect(page.locator('.saved-section .empty')).toHaveCount(1,{timeout:2500});
+ await page.evaluate(()=>savePost('post1',true));
+ await expect(page.locator('.saved-section .empty')).toHaveCount(2,{timeout:2500});
+ for(const [lang,title] of [['en','Saved offers'],['es','Ofertas guardadas'],['pt','Ofertas salvas']]){
+  await page.evaluate(lang=>document.querySelector('[data-language="'+lang+'"]').click(),lang);
+  await expect(page.locator('.saved-section h2').first()).toHaveText(title,{timeout:2000});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+ await page.evaluate(()=>mailbox.next());
+ await expect(page.locator('.saved-section')).toHaveCount(0);
+});
+for(const action of ['switch','edit','leave']){
+ test('saved handoff preserves the active feed preferences screen on '+action,async({page})=>{
+  await prepareSaved(page);
+  await page.evaluate(()=>{
+   document.getElementById('main').innerHTML='<input id="feedprefdest" value="Praia"><input id="feedprefinterest"><input id="feedprefresort">';
+   mailbox.delay('user_preferences');mailbox.job=Promise.all([saveFeedPreferences(),saveFeedPreferences()]);
+  });
+  await page.waitForFunction(()=>mailbox.blocked);
+  const result=await page.evaluate(async action=>{
+   if(action==='leave')await go('help');
+   else if(action==='switch')mailbox.newScreen();
+   else document.getElementById('feedprefdest').value='Serra';
+   const current=document.getElementById('main').firstChild;
+   await mailbox.settle();
+   return [mailbox.calls.filter(x=>x[0]==='user_preferences').length,current.isConnected,window.page];
+  },action);
+  expect(result).toEqual([1,true,action==='leave'?'help':'home']);
+ });
+}
+
+for(const stage of ['posts','comments']){
+ test('social handoff cancels post details when the viewer changes during '+stage,async({page})=>{
+  await prepareSaved(page);
+  await page.evaluate(stage=>{mailbox.delay(stage);mailbox.job=openPostDetail('post1')},stage);
+  await page.waitForFunction(()=>mailbox.blocked);
+  const result=await page.evaluate(async()=>{
+   const before=mailbox.calls.length;
+   mailbox.next();window.posts=[];await mailbox.settle();
+   return [document.querySelectorAll('.post-detail-modal').length,posts.length,mailbox.calls.slice(before)];
+  });
+  expect(result).toEqual([0,0,[]]);
+ });
+}
+for(const form of ['commentform','postReportForm']){
+ for(const change of ['switch','replace']){
+  test('social handoff protects the next dialog after '+change+' on '+form,async({page})=>{
+   await prepareSaved(page);
+   await page.evaluate(async form=>{
+    const m=mailbox;
+    if(form==='commentform')await commentModal('post1');else await reportPostModal('post1');
+    const el=document.getElementById(form);
+    el.querySelector('textarea').value='Teste privado';
+    if(el.elements.reason)el.elements.reason.value='spam';
+    m.table=form==='commentform'?'comments':'post_reports';m.delay(m.table);
+    const send=()=>el.onsubmit({preventDefault(){},target:el,currentTarget:el});
+    m.job=Promise.all([send(),send()]);
+   },form);
+   await page.waitForFunction(()=>mailbox.blocked);
+   const result=await page.evaluate(async change=>{
+    if(change==='switch')mailbox.next();
+    const cleared=!document.querySelector('#postReportForm,#commentform');
+    modal('Nova conversa','<p id="nextDraft">Novo rascunho</p>');
+    await mailbox.settle();
+    return [mailbox.calls.filter(x=>x[0]===mailbox.table&&x[1]==='insert').length,cleared,!!document.getElementById('nextDraft')];
+   },change);
+   expect(result).toEqual([1,change==='switch',true]);
+  });
+ }
+}
+test('social handoff still opens public details and keeps likes and save state in sync',async({page})=>{
+ await prepareSaved(page);
+ await page.evaluate(()=>{window.user=null;window.dispatchEvent(new Event('ss-account-change'));return openPostDetail('post1')});
+ await expect(page.locator('.post-detail-caption-text')).toHaveText('Momento fictício',{timeout:2200});
+ expect(await page.evaluate(()=>mailbox.calls.some(x=>x[0]==='saved_posts'))).toBe(false);
+ await page.evaluate(async()=>{mailbox.next();await openPostDetail('post1')});
+ await page.locator('.post-detail-modal [data-like]').click();
+ await expect(page.locator('[data-post-like-count]')).toContainText('3',{timeout:2000});
+ await page.locator('.post-detail-modal [data-postsave]').click();
+ await expect(page.locator('.post-detail-modal [data-postsave]')).toHaveAttribute('aria-pressed','false');
+ await page.evaluate(()=>mailbox.next());
+ await expect(page.locator('.post-detail-modal')).toHaveCount(0);
+});
+test('social handoff allows comment retry and a completed report for the active viewer',async({page})=>{
+ await prepareSaved(page);
+ const result=await page.evaluate(async()=>{
+  const m=mailbox;
+  const submit=el=>el.onsubmit({preventDefault(){},currentTarget:el,target:el});
+  await commentModal('post1');
+  const form=document.getElementById('commentform');
+  form.elements.content.value='Teste local';m.failure='comments';
+  await submit(form);
+  const retry=form.isConnected&&form.elements.content.value==='Teste local'&&!form.querySelector('[type=submit]').disabled;
+  m.failure=null;await submit(form);
+  const opened=!!document.querySelector('.post-detail-caption-text');
+  await reportPostModal('post1');
+  const report=document.getElementById('postReportForm');
+  report.elements.reason.value='spam';await submit(report);
+  return [retry,opened,report.isConnected,m.calls.filter(row=>row[1]==='insert').map(row=>row[0])];
+ });
+ expect(result).toEqual([true,true,false,['comments','comments','post_reports']]);
+});
