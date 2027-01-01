@@ -694,7 +694,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261231-global-v22');
+const staysModule=()=>import('./stays.js?v=20261231-global-v23');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -2602,32 +2602,43 @@ async function respondExchange(id,decision,requesterId){return runCriticalAction
 
 async function cancelExchange(id){if(!confirm('Cancelar esta proposta?'))return;try{const cancelled=await sb.rpc('cancel_exchange_request',{p_request_id:id});if(cancelled.error)throw cancelled.error;toast('Proposta cancelada.');await go('trips')}catch(e){err(e)}}
 
+let inboxSequence=0,roomSequence=0,startChatSequence=0,unreadSequence=0;
+window.addEventListener('ss-account-change',()=>{
+ inboxSequence++;roomSequence++;startChatSequence++;unreadSequence++;
+ clearTimeout(chatReconnectTimer);chatReconnectTimer=null;chatReconnectAttempts=0;
+ conversations=[];
+});
 async function chats(){
+ const owner=user?.id,route=navigationVersion,version=++inboxSequence;
+ const current=()=>owner&&user?.id===owner&&!window.__ssSignedOut&&page==='chat'&&route===navigationVersion&&version===inboxSequence;
+ if(!current())return;
  if(requestChannel){sb.removeChannel(requestChannel);requestChannel=null;}
  const [cr,rr]=await Promise.all([
   sb.rpc('my_conversations'),
   sb.from('exchange_requests').select('id,listing_id,requester_id,offered_week_id,message,status,created_at').eq('status','pending').order('created_at',{ascending:false}).limit(100)
  ]);
+ if(!current())return;
  if(cr.error)throw cr.error;
  conversations=cr.data||[];
  const chatPersonIds=[...new Set(conversations.map(c=>c.other_user_id).filter(Boolean))];
- if(chatPersonIds.length){const people=await sb.from('profiles').select('id,avatar_url').in('id',chatPersonIds);if(people.error)console.warn('Chat avatars',people.error);else{const avatarMap=Object.fromEntries((people.data||[]).map(p=>[p.id,p.avatar_url]));conversations=conversations.map(c=>({...c,other_user_avatar:avatarMap[c.other_user_id]||null}));}}
+ if(chatPersonIds.length){const people=await sb.from('profiles').select('id,avatar_url').in('id',chatPersonIds);if(!current())return;if(people.error)console.warn('Chat avatars',people.error);else{const avatarMap=Object.fromEntries((people.data||[]).map(p=>[p.id,p.avatar_url]));conversations=conversations.map(c=>({...c,other_user_avatar:avatarMap[c.other_user_id]||null}));}}
  let requestLoadError=rr.error||null;
  const convIds=conversations.map(c=>c.conversation_id);
  if(convIds.length){
   const ur=await sb.from('messages').select('conversation_id').in('conversation_id',convIds).neq('sender_id',user.id).is('read_at',null);
+  if(!current())return;
   if(ur.error){console.warn('Unread messages count',ur.error);unreadMessageCount=0}
   else{const counts={};(ur.data||[]).forEach(m=>counts[m.conversation_id]=(counts[m.conversation_id]||0)+1);conversations=conversations.map(c=>({...c,unread_count:counts[c.conversation_id]||0}));unreadMessageCount=Object.values(counts).reduce((a,b)=>a+b,0)}
  }else unreadMessageCount=0;
  drawNav();
  const rows=rr.error?[]:(rr.data||[]),listingIds=[...new Set(rows.map(x=>x.listing_id))];
  let listingMap={},profileMap={};
- if(listingIds.length){const x=await sb.from('listings').select('id,title,owner_id,week_id,listing_type,description,location,price,currency,image_urls,resort_id').in('id',listingIds);if(x.error){requestLoadError=x.error;console.warn('Exchange request listings',x.error)}else listingMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
+ if(listingIds.length){const x=await sb.from('listings').select('id,title,owner_id,week_id,listing_type,description,location,price,currency,image_urls,resort_id').in('id',listingIds);if(!current())return;if(x.error){requestLoadError=x.error;console.warn('Exchange request listings',x.error)}else listingMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
  const participantIds=[...new Set([...rows.map(x=>x.requester_id),...Object.values(listingMap).map(x=>x.owner_id)].filter(Boolean))];
- if(participantIds.length){const x=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified').in('id',participantIds);if(x.error){requestLoadError=requestLoadError||x.error;console.warn('Exchange request profiles',x.error)}else profileMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
+ if(participantIds.length){const x=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified').in('id',participantIds);if(!current())return;if(x.error){requestLoadError=requestLoadError||x.error;console.warn('Exchange request profiles',x.error)}else profileMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
  const weekIds=[...new Set([...Object.values(listingMap).map(x=>x.week_id),...rows.map(x=>x.offered_week_id).filter(Boolean)])];
  let weekMap={};
- if(weekIds.length){const wr=await sb.from('weeks').select('id,start_date,end_date,status,ownerships:ownerships(unit_identifier,ownership_type,resorts:resorts(name,city,state,country))').in('id',weekIds);if(wr.error){requestLoadError=requestLoadError||wr.error;console.warn('Exchange week details',wr.error)}else weekMap=Object.fromEntries((wr.data||[]).map(w=>[w.id,w]));}
+ if(weekIds.length){const wr=await sb.from('weeks').select('id,start_date,end_date,status,ownerships:ownerships(unit_identifier,ownership_type,resorts:resorts(name,city,state,country))').in('id',weekIds);if(!current())return;if(wr.error){requestLoadError=requestLoadError||wr.error;console.warn('Exchange week details',wr.error)}else weekMap=Object.fromEntries((wr.data||[]).map(w=>[w.id,w]));}
 
  const incoming=rows.filter(x=>listingMap[x.listing_id]?.owner_id===user.id).map(x=>({...x,listing:listingMap[x.listing_id],requester:profileMap[x.requester_id],targetWeek:weekMap[listingMap[x.listing_id]?.week_id],offeredWeek:weekMap[x.offered_week_id],counterpart_id:x.requester_id}));
  const outgoing=rows.filter(x=>x.requester_id===user.id).map(x=>({...x,listing:listingMap[x.listing_id],requester:profileMap[listingMap[x.listing_id]?.owner_id],targetWeek:weekMap[listingMap[x.listing_id]?.week_id],offeredWeek:weekMap[x.offered_week_id],counterpart_id:listingMap[x.listing_id]?.owner_id}));
@@ -2642,19 +2653,23 @@ async function chats(){
  '<div class="chat-main-tabs"><button class="'+(chatTab==='messages'?'active':'')+'" data-chatmain="messages">Conversas</button><button class="'+(chatTab==='requests'?'active':'')+'" data-chatmain="requests">Solicitações '+(pendingCount?'<i>'+pendingCount+'</i>':'')+'</button></div>'+(requestLoadError&&chatTab==='requests'?'<div class="notice">Não foi possível carregar todos os detalhes das solicitações. Suas conversas continuam disponíveis. Atualize a tela para tentar novamente.</div>':'')+
  (chatTab==='messages'?'<section class="chat-list-panel"><div class="chat-list-heading"><div><h2>Suas conversas</h2><p>As conversas liberadas ficam aqui.</p></div></div>'+(conversations.map(c=>'<button class="chat-list-item '+(c.unread_count?'chat-unread':'')+'" data-openchat="'+c.conversation_id+'"><span class="chat-list-avatar">'+esc((c.other_user_name||'U')[0])+'</span><span class="chat-list-copy"><b>'+esc(c.other_user_name||'Usuário')+'</b><small>'+(c.unread_count?'<strong>'+c.unread_count+' não lida(s) · </strong>':'')+esc(c.last_message||'Inicie uma conversa')+'</small></span>'+(c.unread_count?'<i class="chat-unread-badge">'+c.unread_count+'</i>':'')+'<span class="chat-list-arrow">›</span></button>').join('')||'<div class="account-empty"><h3>Suas conversas começam aqui</h3><p>Quando uma solicitação de troca for aceita, o chat ficará disponível aqui.</p><button class="btn blue" data-page="explore">Explorar oportunidades</button></div>')+'</section>':
  '<section class="chat-list-panel"><div class="chat-request-tabs"><button class="'+(requestTab==='received'?'active':'')+'" data-chatrequesttab="received">Recebidas '+(incoming.length?'<i>'+incoming.length+'</i>':'')+'</button><button class="'+(requestTab==='sent'?'active':'')+'" data-chatrequesttab="sent">Enviadas</button></div><div class="message-request-intro"><span>'+navIcon('messages-square')+'</span><div><b>Solicitações de mensagem</b><p>Você decide quais pedidos podem iniciar uma conversa.</p></div></div>'+(requestCards||'<div class="account-empty"><h3>'+(requestTab==='received'?'Nenhum pedido por enquanto':'Nenhuma solicitação enviada')+'</h3><p>'+(requestTab==='received'?'Quando alguém solicitar uma troca, o pedido aparecerá aqui sem abrir sua conversa automaticamente.':'Os pedidos que você enviar ficarão aguardando a aprovação do proprietário.')+'</p></div>')+'</section>');
- requestChannel=sb.channel('exchange-requests-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'exchange_requests'},async payload=>{if(page!=='chat')return;const row=payload.new||{};if(payload.eventType==='INSERT'){toast('Você recebeu um novo pedido de troca.');await chats();return}if(payload.eventType==='UPDATE'&&row.requester_id===user.id){if(row.status==='accepted'){toast('Seu pedido foi aceito! Abrindo conversa…');const fresh=await sb.rpc('my_conversations');const offer=await sb.from('listings').select('owner_id').eq('id',row.listing_id).maybeSingle();if(!fresh.error&&!offer.error){conversations=fresh.data||[];const c=conversations.find(x=>x.other_user_id===offer.data?.owner_id);if(c){activeChat=c.conversation_id;await go('chatroom');return}}}await chats()}}).subscribe((status,error)=>{if(error)console.warn('SwapStay exchange realtime',status,error);if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')toast('A atualização dos pedidos de troca está instável. Atualize Mensagens para sincronizar.');});
+ requestChannel=sb.channel('exchange-requests-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'exchange_requests'},async payload=>{if(!current())return;const row=payload.new||{};if(payload.eventType==='INSERT'){toast('Você recebeu um novo pedido de troca.');await chats();return}if(payload.eventType==='UPDATE'&&row.requester_id===user.id){if(row.status==='accepted'){toast('Seu pedido foi aceito! Abrindo conversa…');const fresh=await sb.rpc('my_conversations');if(!current())return;const offer=await sb.from('listings').select('owner_id').eq('id',row.listing_id).maybeSingle();if(!current())return;if(!fresh.error&&!offer.error){conversations=fresh.data||[];const c=conversations.find(x=>x.other_user_id===offer.data?.owner_id);if(c){activeChat=c.conversation_id;await go('chatroom');return}}}await chats()}}).subscribe((status,error)=>{if(!current())return;if(error)console.warn('SwapStay exchange realtime',status,error);if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')toast('A atualização dos pedidos de troca está instável. Atualize Mensagens para sincronizar.');});
 }
 
 async function openChat(otherId){
+ const owner=user?.id,route=navigationVersion,seq=++startChatSequence,source=page;
+ const current=()=>seq===startChatSequence&&owner===user?.id&&route===navigationVersion&&source===page&&!window.__ssSignedOut;
  try{
   if(!user)throw new Error('Entre na sua conta para conversar.');
   if(!otherId)throw new Error('Não foi possível identificar a pessoa desta conversa.');
   let conversationId=null;
   const started=await sb.rpc('start_conversation',{p_other_user_id:otherId});
+  if(!current())return;
   if(!started.error)conversationId=started.data;
   // Recuperação para conversas existentes caso o RPC de início tenha falha transitória.
   if(!conversationId){
    const listed=await sb.rpc('my_conversations');
+   if(!current())return;
    if(!listed.error){
     const existing=(listed.data||[]).find(c=>c.other_user_id===otherId);
     if(existing)conversationId=existing.conversation_id;
@@ -2663,46 +2678,96 @@ async function openChat(otherId){
   if(!conversationId)throw started.error||new Error('Não foi possível localizar ou iniciar esta conversa. Atualize Mensagens e tente novamente.');
   activeChat=conversationId;
   await go('chatroom');
- }catch(e){err(e)}
+ }catch(e){if(current())err(e)}
 }
 
 async function chatroom(){
  if(!activeChat){await go('chat');return}
+ const owner=user?.id,roomId=activeChat,route=navigationVersion,version=++roomSequence;
+ const current=()=>!!owner&&owner===user?.id&&route===navigationVersion&&version===roomSequence&&
+   page==='chatroom'&&roomId===activeChat&&!window.__ssSignedOut;
+ if(!current())return;
+ const oldForm=$('sendform');
+ const sameRoom=oldForm?.dataset.room===String(roomId)&&oldForm.dataset.owner===String(owner);
+ if(!sameRoom){
+  chatReconnectAttempts=0;
+  if(oldForm){$('messageinput').disabled=true;oldForm.querySelector('button[type=submit]').disabled=true}
+ }
+ clearTimeout(chatReconnectTimer);chatReconnectTimer=null;
  const refreshed=await sb.rpc('my_conversations');
+ if(!current())return;
  if(refreshed.error)throw refreshed.error;
  conversations=refreshed.data||[];
- const c=conversations.find(x=>x.conversation_id===activeChat);
+ const c=conversations.find(x=>x.conversation_id===roomId);
  if(!c)throw new Error('Esta conversa não está vinculada à sua conta. Volte às Mensagens e abra uma conversa disponível.');
  const title=(c.other_user_name||'Viajante').trim()||'Viajante';
  const personResult=await sb.from('profiles').select('full_name,avatar_url,is_verified').eq('id',c.other_user_id).maybeSingle();
+ if(!current())return;
  const person=personResult.error?{}:(personResult.data||{});
  const avatarMarkup=person.avatar_url?'<img src="'+esc(person.avatar_url)+'" alt="">':esc((title||'V')[0].toUpperCase());
- const r=await sb.from('messages').select('id,sender_id,content,created_at,read_at').eq('conversation_id',activeChat).order('created_at',{ascending:false}).limit(30);
+ const r=await sb.from('messages').select('id,sender_id,content,created_at,read_at').eq('conversation_id',roomId).order('created_at',{ascending:false}).limit(30);
+ if(!current())return;
  if(r.error)throw r.error;
  const messageRows=(r.data||[]).reverse();
- const marked=await sb.rpc('mark_conversation_read',{p_conversation_id:activeChat});
+ const marked=await sb.rpc('mark_conversation_read',{p_conversation_id:roomId});
+ if(!current())return;
  if(marked.error)console.warn('Could not mark chat as read',marked.error);
- const noticeRead=await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).eq('conversation_id',activeChat).eq('type','message').is('read_at',null);
+ const noticeRead=await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('user_id',user.id).eq('conversation_id',roomId).eq('type','message').is('read_at',null);
+ if(!current())return;
  if(noticeRead.error)console.warn('Could not mark message notifications as read',noticeRead.error);
  await refreshUnreadMessageCount().catch(e=>console.warn('Unread count',e));
+ if(!current())return;
+ const draft=sameRoom&&oldForm.isConnected?$('messageinput').value:'';
  $('main').innerHTML='<section class="chat-room"><header class="chat-room-header"><button class="btn light sm chat-back" data-page="chat" aria-label="Voltar às mensagens">‹</button><span class="chat-list-avatar">'+avatarMarkup+'</span><div class="chat-room-person"><b>'+esc(title)+'</b><small>'+(person.is_verified?'Perfil verificado · ':'')+'Conversa privada SwapStay</small></div><button class="btn light sm chat-profile-btn" data-publicprofile="'+c.other_user_id+'">Ver perfil</button></header><div id="chatConnectionStatus" class="chat-connection-status" role="status">Conectando mensagens em tempo real…</div><div id="msglist" class="chat-message-list">'+messageRows.map(m=>'<div class="message-row '+(m.sender_id===user.id?'sent':'received')+'" data-message-id="'+esc(m.id)+'"><div class="message '+(m.sender_id===user.id?'mine':'')+'">'+esc(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>').join('')+'</div><form id="sendform" class="chat-compose"><input class="input" id="messageinput" maxlength="4000" required autocomplete="off" placeholder="Escreva uma mensagem…"><button class="btn blue" type="submit"><span>Enviar</span><b aria-hidden="true">↑</b></button></form></section>';
+ const form=$('sendform');
+ form.dataset.room=roomId;form.dataset.owner=owner;
+ $('messageinput').value=draft;
  const msglist=$('msglist');if(msglist)msglist.scrollTop=msglist.scrollHeight;
- if(chatChannel)await sb.removeChannel(chatChannel);
- chatChannel=sb.channel('chat-'+activeChat).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+activeChat},async payload=>{
+ attachEmojiPicker($('messageinput'));
+ let sending=false;
+ $('sendform').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!current()||sending||!form.isConnected)return;
+  const input=$('messageinput'),original=input.value,content=original.trim();
+  if(!content)return;
+  sending=true;
+  const button=e.submitter||form.querySelector('button[type=submit]');if(button){button.disabled=true;button.textContent='Enviando…'}
+  try{
+   const ins=await sb.rpc('send_message',{p_conversation_id:roomId,p_content:content});
+   if(!current()||!form.isConnected)return;
+   if(ins.error)throw ins.error;
+   if(input.value===original)input.value='';
+   const list=$('msglist');if(list&&!list.querySelector('[data-message-id="'+ins.data+'"]')){list.insertAdjacentHTML('beforeend','<div class="message-row sent" data-message-id="'+esc(ins.data)+'"><div class="message mine">'+esc(content)+'<small>'+new Date().toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>');list.scrollTop=list.scrollHeight}
+  }catch(e){if(current()&&form.isConnected)err(e)}
+  finally{sending=false;if(button){button.disabled=false;button.textContent='Enviar ↑'}}
+ });
+ if(chatChannel){
+  const previous=chatChannel;chatChannel=null;
+  await sb.removeChannel(previous).catch(()=>{});
+  if(!current())return;
+ }
+ chatChannel=sb.channel('chat-'+roomId).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+roomId},async payload=>{
+  if(!current())return;
   const m=payload.new;if(m.sender_id===user.id)return;
   const el=$('msglist');
-  if(el&&page==='chatroom'&&activeChat===m.conversation_id&&!el.querySelector('[data-message-id="'+m.id+'"]')){
+  if(el&&page==='chatroom'&&roomId===m.conversation_id&&!el.querySelector('[data-message-id="'+m.id+'"]')){
    el.insertAdjacentHTML('beforeend','<div class="message-row received" data-message-id="'+esc(m.id)+'"><div class="message">'+esc(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>');
    el.scrollTop=el.scrollHeight;
-   const read=await sb.rpc('mark_conversation_read',{p_conversation_id:activeChat});
+   const read=await sb.rpc('mark_conversation_read',{p_conversation_id:roomId});
+   if(!current())return;
    if(read.error)console.warn(read.error);
    await refreshUnreadMessageCount();
   }
  }).subscribe((status,error)=>{
+  if(!current())return;
   if(status==='SUBSCRIBED'){chatReconnectAttempts=0;if(chatReconnectTimer){clearTimeout(chatReconnectTimer);chatReconnectTimer=null;}}
-  else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&page==='chatroom'&&activeChat){
+  else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)&&page==='chatroom'&&roomId){
    if(chatReconnectTimer)clearTimeout(chatReconnectTimer);
-   if(chatReconnectAttempts<4){const delay=Math.min(1200*Math.pow(2,chatReconnectAttempts++),12000);chatReconnectTimer=setTimeout(()=>{if(page==='chatroom'&&activeChat)chatroom().catch(e=>console.warn('Chat reconnect',e));},delay);}
+   if(chatReconnectAttempts<4){const delay=Math.min(1200*Math.pow(2,chatReconnectAttempts++),12000);chatReconnectTimer=setTimeout(function reconnect(){
+    if(!current())return;
+    if(sending){chatReconnectTimer=setTimeout(reconnect,500);return}
+    chatroom().catch(e=>console.warn('Chat reconnect',e));
+   },delay);}
   }
   const statusEl=$('chatConnectionStatus');
   if(statusEl){
@@ -2711,18 +2776,7 @@ async function chatroom(){
   }
   if(error)console.warn('SwapStay chat realtime',status,error);
  });
- attachEmojiPicker($('messageinput'));
- $('sendform').addEventListener('submit',async e=>{
-  e.preventDefault();const input=$('messageinput'),content=input.value.trim();if(!content)return;
-  const button=e.submitter;if(button){button.disabled=true;button.textContent='Enviando…'}
-  try{
-   const ins=await sb.rpc('send_message',{p_conversation_id:activeChat,p_content:content});
-   if(ins.error)throw ins.error;
-   input.value='';
-   const list=$('msglist');if(list&&!list.querySelector('[data-message-id="'+ins.data+'"]')){list.insertAdjacentHTML('beforeend','<div class="message-row sent" data-message-id="'+esc(ins.data)+'"><div class="message mine">'+esc(content)+'<small>'+new Date().toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>');list.scrollTop=list.scrollHeight}
-  }catch(e){err(e)}
-  finally{if(button){button.disabled=false;button.textContent='Enviar ↑'}}
- });
+
 }
 
 function pushKeyBytes(base64String){
@@ -2873,7 +2927,14 @@ async function disablePushNotifications(){
  toast(pushText('Alertas desativados neste aparelho.','Alerts disabled on this device.','Alertas desactivadas en este dispositivo.'));
 }
 
-async function refreshUnreadMessageCount(){if(!user){unreadMessageCount=0;drawNav();return}const r=await sb.from('messages').select('id',{count:'exact',head:true}).neq('sender_id',user.id).is('read_at',null);if(r.error)throw r.error;unreadMessageCount=r.count||0;drawNav()}
+async function refreshUnreadMessageCount(){
+ const owner=user?.id,seq=++unreadSequence;
+ if(!owner){unreadMessageCount=0;drawNav();return}
+ const r=await sb.from('messages').select('id',{count:'exact',head:true}).neq('sender_id',owner).is('read_at',null);
+ if(seq!==unreadSequence||owner!==user?.id||window.__ssSignedOut)return;
+ if(r.error)throw r.error;
+ unreadMessageCount=r.count||0;drawNav();
+}
 
 function notificationTypeLabel(type){
  const labels={story_like:'Curtida no story',story_comment:'Comentário no story',message:'Nova mensagem',like:'Curtida',comment:'Comentário',follow:'Novo seguidor',booking:'Reserva',rental_request:'Pedido de aluguel',rental_status:'Atualização de aluguel',exchange_request:'Pedido de troca',exchange_request_sent:'Solicitação enviada',exchange_status:'Atualização de troca',review:'Nova avaliação',review_prompt:'Conte como foi sua experiência',club_post:'Nova conversa no seu Club',listing_match:'Nova oferta para sua busca',review_reply:'Resposta à avaliação',verification:'Verificação',verification_status:'Status da verificação',new_post:'Nova publicação',group_invite:'Convite para grupo',group_join_request:'Pedido para entrar em grupo',group_join_approved:'Entrada no grupo aprovada',group_removed:'Atualização de grupo',luma_invite:'Convite da Luma'};

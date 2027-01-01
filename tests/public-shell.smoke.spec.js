@@ -3609,3 +3609,170 @@ for(const policy of ['open','approval']){
   expect(await page.evaluate(()=>clubTest.writes)).toEqual([{group_id:'A',user_id:'alice',role:'member',status:policy==='open'?'active':'pending'}]);
  });
 }
+
+async function prepareMailbox(page){
+ test.skip(!offlineQA,'Local messaging fixture');
+ await page.setViewportSize({width:360,height:760});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+ await enterPublicApp(page);
+ await expect(page.locator('#homeSearchInput')).toBeVisible();
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'viewer'};
+  const m=window.mailbox={sent:[],read:[],notices:[],channels:{},blocked:false};
+  m.delay=stage=>{m.stage=stage;m.blocked=false;m.gate=new Promise(r=>m.release=r)};
+  async function gate(stage){
+   if(!m.blocked&&stage===m.stage){m.blocked=true;await m.gate}
+  }
+  m.visit=async id=>{window.activeChat=id;await window.go('chatroom')};
+  sb.rpc=async(name,args)=>{
+   if(name==='my_conversations'){
+    await gate('list');
+    return {data:['A','B'].map(id=>({conversation_id:id,other_user_id:'user'+id,other_user_name:id==='A'?'Ana':'Bia'}))};
+   }
+   if(name==='send_message'){
+    m.sent.push(args);const key='sent'+m.sent.length;
+    await gate('send');
+    if(m.fail)return {error:{message:'offline'}};
+    return {data:key};
+   }
+   if(name==='mark_conversation_read')m.read.push(args.p_conversation_id);
+   if(name==='start_conversation'){await gate('start');return {data:args.p_other_user_id.slice(-1)}}
+   return {data:[]};
+  };
+  sb.from=table=>{
+   const fields={};
+   const q={select:()=>q,eq:(k,v)=>{fields[k]=v;return q},neq:()=>q,in:()=>q,is:()=>q,order:()=>q,limit:()=>q,
+    update:()=>q,maybeSingle:async()=>({data:{}}),
+    then:async done=>{
+     if(table==='notifications')m.notices.push([fields.user_id,fields.conversation_id]);
+     if(table==='messages'&&fields.conversation_id){
+      await gate('messages');
+      return done({data:[{id:'old'+fields.conversation_id,sender_id:'other',content:'Mensagem de '+fields.conversation_id,created_at:new Date().toISOString()}]});
+     }
+     done({data:[],count:0});
+    }
+   };
+   return q;
+  };
+  sb.removeChannel=async()=>{};
+  sb.channel=name=>{
+   const listener=m.channels[name]={};
+   const channel={on:(kind,filter,fn)=>{listener.receive=fn;return channel},subscribe:fn=>{listener.status=fn;return channel}};
+   return channel;
+  };
+ });
+}
+
+test('mailbox keeps the latest room and marks only its messages as read',async({page})=>{
+ await prepareMailbox(page);
+ const result=await page.evaluate(async()=>{
+  const m=mailbox;m.delay('messages');m.old=m.visit('A');
+  while(!m.blocked)await new Promise(r=>setTimeout(r,5));
+  await m.visit('B');m.release();await m.old;
+  return [m.read,m.notices];
+ });
+ expect(result).toEqual([['B'],[['viewer','B']]]);
+ await expect(page.locator('.chat-room-person b')).toHaveText('Bia');
+ await expect(page.locator('#msglist')).toContainText('Mensagem de B');
+ await expect(page.locator('#msglist')).not.toContainText('Mensagem de A');
+});
+test('mailbox does not submit the previous composer into the next room while it loads',async({page})=>{
+ await prepareMailbox(page);
+ await page.evaluate(async()=>{
+  const m=mailbox;await m.visit('A');
+  const f=document.querySelector('#sendform');
+  document.querySelector('#messageinput').value='Somente para Ana';
+  m.delay('messages');const next=m.visit('B');
+  while(!m.blocked)await new Promise(r=>setTimeout(r,5));
+  f.requestSubmit();m.release();await next;
+ });
+ expect(await page.evaluate(()=>mailbox.sent)).toEqual([]);
+ await expect(page.locator('#messageinput')).toHaveValue('');
+});
+test('mailbox discards the send confirmation and channel events from a previous room',async({page})=>{
+ await prepareMailbox(page);
+ await page.evaluate(async()=>{
+  const m=mailbox;await m.visit('A');m.delay('send');
+  document.querySelector('#messageinput').value='Texto privado de Ana';
+  document.querySelector('#sendform').requestSubmit();
+  await m.visit('B');
+  const draft=document.querySelector('#messageinput');
+  draft.value='Para Bia';
+  m.channels['chat-B'].status('SUBSCRIBED');
+  m.channels['chat-A'].status('CHANNEL_ERROR');
+  m.release();await new Promise(r=>setTimeout(r,0));
+ });
+ await expect(page.locator('#messageinput')).toHaveValue('Para Bia');
+ await expect(page.locator('#msglist')).not.toContainText('Texto privado de Ana');
+ await expect(page.locator('#chatConnectionStatus')).toHaveAttribute('data-state','online');
+ expect(await page.evaluate(()=>mailbox.sent)).toEqual([{p_conversation_id:'A',p_content:'Texto privado de Ana'}]);
+});
+test('mailbox prevents duplicate submits and keeps the next draft while sending',async({page})=>{
+ await prepareMailbox(page);
+ const writes=await page.evaluate(async()=>{
+  const m=mailbox;await m.visit('A');m.delay('send');
+  const f=document.querySelector('#sendform'),input=document.querySelector('#messageinput');
+  input.value='Primeira mensagem';
+  f.requestSubmit();f.requestSubmit();input.value='Segundo texto';
+  m.release();await new Promise(r=>setTimeout(r,0));return m.sent;
+ });
+ expect(writes).toEqual([{p_conversation_id:'A',p_content:'Primeira mensagem'}]);
+ await expect(page.locator('#messageinput')).toHaveValue('Segundo texto');
+ await expect(page.locator('#msglist .sent')).toHaveCount(1);
+});
+test('mailbox avoids rendering or marking private messages after account switch',async({page})=>{
+ await prepareMailbox(page);
+ await page.evaluate(()=>{mailbox.delay('messages');mailbox.old=mailbox.visit('A')});
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(()=>{window.user={id:'new'};mailbox.release();return mailbox.old});
+ expect(await page.evaluate(()=>[mailbox.read,mailbox.notices])).toEqual([[],[]]);
+ await expect(page.locator('#msglist')).toHaveCount(0);
+});
+test('mailbox drops a delayed inbox after the user navigates away',async({page})=>{
+ await prepareMailbox(page);
+ await page.evaluate(()=>{mailbox.delay('list');mailbox.old=window.go('chat')});
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{await window.go('help');mailbox.release();await mailbox.old});
+ await expect(page.locator('.chat-list-panel')).toHaveCount(0);
+ expect(await page.evaluate(()=>window.page)).toBe('help');
+});
+test('mailbox does not reopen a superseded conversation request',async({page})=>{
+ await prepareMailbox(page);
+ await page.evaluate(()=>{mailbox.delay('start');mailbox.old=window.openChat('userA')});
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{await window.openChat('userB');mailbox.release();await mailbox.old});
+ await expect(page.locator('.chat-room-person b')).toHaveText('Bia');
+ expect(await page.evaluate(()=>mailbox.read)).toEqual(['B']);
+});
+test('mailbox keeps a draft on reconnect, drops duplicate realtime messages and ignores stale channels',async({page})=>{
+ await prepareMailbox(page);
+ await page.evaluate(async()=>{
+  const m=mailbox;await m.visit('A');
+  document.querySelector('#messageinput').value='Rascunho em andamento';
+  const stale=m.channels['chat-A'];
+  await window.chatroom();
+  const fresh=m.channels['chat-A'];
+  fresh.status('SUBSCRIBED');stale.status('CLOSED');
+  const item={new:{id:'real1',conversation_id:'A',sender_id:'other',content:'Recebi',created_at:new Date().toISOString()}};
+  await stale.receive({new:{...item.new,id:'stale'}});
+  await fresh.receive(item);await fresh.receive(item);
+ });
+ await expect(page.locator('#messageinput')).toHaveValue('Rascunho em andamento');
+ await expect(page.locator('#msglist [data-message-id="real1"]')).toHaveCount(1);
+ await expect(page.locator('#msglist [data-message-id="stale"]')).toHaveCount(0);
+ await expect(page.locator('#chatConnectionStatus')).toHaveAttribute('data-state','online');
+});
+test('mailbox preserves an unsent draft for a deliberate retry',async({page})=>{
+ await prepareMailbox(page);
+ await page.evaluate(async()=>{await mailbox.visit('A');mailbox.fail=true});
+ const input=page.locator('#messageinput'),button=page.locator('#sendform button[type=submit]');
+ await input.fill('Mensagem a reenviar');await button.click();
+ await expect(button).toBeEnabled();
+ await expect(input).toHaveValue('Mensagem a reenviar');
+ await expect(page.locator('#msglist .sent')).toHaveCount(0);
+ await page.evaluate(()=>{mailbox.fail=false});await button.click();
+ await expect(input).toHaveValue('');
+ await expect(page.locator('#msglist .sent')).toHaveCount(1);
+ expect(await page.evaluate(()=>mailbox.sent.map(w=>w.p_conversation_id))).toEqual(['A','A']);
+});
