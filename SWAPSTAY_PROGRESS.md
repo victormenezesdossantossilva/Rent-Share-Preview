@@ -1,7 +1,7 @@
 # SwapStay • Global Edition • 30/12/2026
 
 ## Continuidade
-- Última publicação no checkpoint 39, main 0d6500a. Cópia de código anterior em backup/cloudflare-7a75fb6.
+- Última publicação no checkpoint 40, main dfa52eb. Cópia de código anterior em backup/cloudflare-0d6500a.
 - Orientação de Victor em 31/12/2026 para as próximas entregas do site. Depois de validar o que mudou, publicar a interface compatível no domínio oficial https://swapstay.com.br/ e incluir o link na resposta. Conferir os arquivos servidos pelo domínio. Preservar a produção anterior para retorno e mudanças de terceiros. Essa orientação para o site não ativa serviços de banco ainda em homologação.
 - Base GitHub main: 332c39df41fb721f3364dec819a9d0c2ca20a2f8 (PR 83, primeiro carregamento de Explorar). Backup de código: backup/global-20261230-332c39d. Trabalho: feature/global-20261230. Atualizar main somente a partir da ponta conferida, sem forçar o histórico.
 - Não havia SWAPSTAY_PROGRESS.md na base. Site estático, sem build React/Vite, módulos JS, CSS versionado, SW v73, Supabase Postgres/Auth/Storage/Edge. O checkout foi completado e conferido pela árvore Git. Backup de dados e restauração ainda sem confirmação.
@@ -326,3 +326,10 @@ Ler a última seção deste arquivo e consultar o histórico da branch. As conta
 6. A Central do Viajante, as recomendações da Luma e o Painel Executivo avançaram. Não se alterou a tarefa de auditoria diária. Resta validar os fluxos administrados e as demais telas.
 7. A localização da Central e de controles do Club e das fotos foi testada em PT, EN e ES. Rever idiomas, busca e acessibilidade da Central de Ajuda e os parceiros. Permanecem pendentes informações institucionais e revisão dos documentos.
 8. A integração preserva oito migrações fora da main e os serviços ainda não aprovados. A matriz agrupada não substitui o texto integral das 31 seções. A auditoria estática privada dos 14 controles e o aceite final seguem abertos. Conferir os resultados do GitHub antes da próxima publicação.
+
+## Checkpoint 40 — ajuda e serviços de viagem em 01/01/2027
+- A retomada encontrou main 0d6500a e feature/global-20261230 0562554, com seis e quatro verificações aprovadas. O navegador do GitHub confirmou a versão global-v31 com 223 casos aprovados e uma omissão. Não foi possível atribuir a interrupção a créditos. Foram preservados os arquivos locais de ajuda e serviços em andamento.
+- Central de Ajuda com 15 assuntos em PT, EN e ES, busca sem acentos e troca de idioma sem apagar a consulta. A Central de serviços mantém os 28 links existentes, com textos, identificação do parceiro e campos de hospedagem localizados. Testada a passagem do destino e das datas sem dados da conta. Os testes interceptaram a saída, sem compra ou reserva.
+- Três falhas da ajuda e quatro de serviços reproduzidas na base. Passaram nove cenários focados, 230 na bateria de navegador local e os 14 e 22 scripts das duas árvores. Um diagnóstico externo de imagens omitido. Conferida a atualização v104 para v105, com navegação offline e push sintético no Chromium.
+- Publicação dfa52ebed560b5ee3e52bd29ee591cfe4e8a1677 pelo Cloudflare Pages f4e777a3 em https://swapstay.com.br/, global-v32. Backup de código em backup/cloudflare-0d6500a. HTTP 200 e igualdade com a árvore Git em 24 arquivos do domínio e oito da origem Pages. Passaram 56 cenários locais com os arquivos recebidos e serviços simulados. Conferir a conclusão dos trabalhos do GitHub antes da próxima publicação.
+- A matriz após o checkpoint 39 continua aberta. Próximo foco em Salvos, preferências do feed e respostas pendentes ao trocar de conta. Sem mudanças no Supabase, nas tarefas ou em dados reais.

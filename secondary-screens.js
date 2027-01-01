@@ -351,20 +351,96 @@ async function staysPage(){
  const cards=renderServiceCards(services);
  $('main').innerHTML=
  '<style id="swapstay-travel-services-v1">.ss-travel-intro{padding:30px 32px;border-radius:24px;background:radial-gradient(circle at 85% 10%,#a4adff44,transparent 27%),linear-gradient(120deg,#111d3d,#39488f 75%,#5965e8);color:#fff;margin-bottom:18px}.ss-travel-intro .home-overline{color:#c4caff}.ss-travel-intro h1{font-size:clamp(28px,4vw,42px);letter-spacing:-1.3px;line-height:1.08;margin:10px 0}.ss-travel-intro p{max-width:650px;color:#e4e7ff;line-height:1.65;margin:0}.ss-travel-search-note{display:flex;align-items:center;gap:10px;margin-top:18px;padding:12px 14px;border:1px solid #ffffff35;border-radius:13px;background:#ffffff12;color:#f4f5ff;font-size:12px}.ss-travel-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:16px 0 24px}.ss-service-card{display:flex;flex-direction:column;min-width:0;padding:17px;border:1px solid #e8eaf2;border-radius:18px;background:#fff;box-shadow:0 8px 25px #18234a08}.ss-service-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.ss-service-icon{width:43px;height:43px;border-radius:13px;display:grid;place-items:center;background:#f0f1ff;font-size:22px}.ss-service-tag{font-size:9px;letter-spacing:.8px;font-weight:900;color:#737b96;text-align:right}.ss-service-card h3{font-size:17px;margin:15px 0 6px;color:#1d2944}.ss-service-card p{font-size:12px;line-height:1.55;color:#788198;margin:0 0 16px;flex:1}.ss-service-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid #eff0f6;font-size:10px;color:#81889b}.ss-service-footer b{color:#414d70}.ss-service-footer a{display:inline-flex;align-items:center;gap:5px;padding:8px 10px;border-radius:10px;background:#eef0ff;color:#4e59d5;text-decoration:none;font-size:11px;font-weight:850;white-space:nowrap}.ss-service-footer a:hover{background:#e2e5ff}.ss-lodging-wait{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:19px 20px;border:1px dashed #cbd2e5;border-radius:17px;background:#fafbff;margin:16px 0 24px}.ss-lodging-wait h3{margin:0 0 5px;font-size:16px}.ss-lodging-wait p{margin:0;color:#7b8298;font-size:12px;line-height:1.5}.ss-lodging-wait span{flex:none;border-radius:30px;padding:7px 10px;background:#fff2d8;color:#87611b;font-size:10px;font-weight:900}.ss-travel-disclosure{padding:14px 16px;border-radius:14px;background:#f0f3fa;color:#68748d;font-size:11px;line-height:1.6;margin:18px 0}.ss-travel-disclosure b{color:#34415e}@media(max-width:900px){.ss-travel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.ss-travel-intro{padding:23px 20px}.ss-travel-grid{grid-template-columns:1fr;gap:10px}.ss-service-card{padding:15px}.ss-lodging-wait{align-items:flex-start;flex-direction:column}}</style>'+
- '<section class="ss-travel-intro"><span class="home-overline">SWAPSTAY · SERVIÇOS DE VIAGEM</span><h1>Planeje cada etapa da sua viagem.</h1><p>Além de encontrar estadias e trocar experiências com a comunidade, descubra serviços para organizar o caminho, aproveitar o destino e viajar com mais tranquilidade.</p><div class="ss-travel-search-note"><span aria-hidden="true">✦</span><span>Uma central de serviços para sua viagem: voos, passeios, transfers, carros, internet e proteção.</span></div></section>'+
+ '<div id="travelServices" data-no-translate><section class="ss-travel-intro"><span class="home-overline">SWAPSTAY · SERVIÇOS DE VIAGEM</span><h1>Planeje cada etapa da sua viagem.</h1><p>Além de encontrar estadias e trocar experiências com a comunidade, descubra serviços para organizar o caminho, aproveitar o destino e viajar com mais tranquilidade.</p><div class="ss-travel-search-note"><span aria-hidden="true">✦</span><span>Voos, passeios, traslados, carros, internet e proteção.</span></div></section>'+
  '<div class="section"><div><h2>Viaje pelo Brasil</h2><p class="muted small">Serviços úteis para explorar destinos nacionais, de avião, ônibus ou carro.</p></div></div><section class="ss-travel-grid" aria-label="Serviços para viajar pelo Brasil">'+brazilCards+'</section>'+
  '<div class="section"><div><h2>Explore o mundo</h2><p class="muted small">Parceiros e ferramentas para viagens internacionais.</p></div></div><section class="ss-travel-grid" aria-label="Serviços internacionais">'+cards+'</section>'+
  '<section class="ss-br-hotel-search"><div class="ss-br-hotel-copy"><span class="home-overline">HOSPEDAGEM NO BRASIL</span><h2>Onde você quer acordar na sua próxima viagem?</h2><p>Informe o destino e as datas. A pesquisa será aberta no parceiro para consultar preços e disponibilidade.</p></div><form id="ss-br-hotel-search" class="ss-br-hotel-form"><label>Destino<input name="destination" required maxlength="100" placeholder="Ex.: Porto Seguro, BA" autocomplete="off"></label><div class="ss-br-hotel-dates"><label>Check-in<input name="checkin" type="date" required></label><label>Check-out<input name="checkout" type="date" required></label></div><label>Hóspedes<select name="guests"><option value="1">1 hóspede</option><option value="2" selected>2 hóspedes</option><option value="3">3 hóspedes</option><option value="4">4 hóspedes</option><option value="5">5 hóspedes</option><option value="6">6 hóspedes</option><option value="7">7 hóspedes</option><option value="8">8 hóspedes</option></select></label><button class="btn blue block" type="submit">Pesquisar hospedagens no Brasil ↗</button><small>A busca e a reserva são concluídas no site do parceiro. O SwapStay ainda não exibe inventário nem tarifas próprias.</small></form></section>'+
  '<section class="stays-community-bridge"><div><span class="home-overline">A EXPERIÊNCIA SWAPSTAY</span><h2>Talvez alguém da comunidade já tenha a semana que você procura.</h2><p>Além dos serviços externos, explore semanas de cotistas para aluguel ou troca. As oportunidades da comunidade continuam gratuitas.</p></div><button class="btn light" data-page="explore">Explorar semanas e trocas →</button></section>'+
- '<section class="ss-travel-disclosure"><b>Transparência sobre parcerias:</b> alguns links podem ser convertidos pelo Travelpayouts Drive quando a marca correspondente estiver conectada e habilitada no seu projeto. A presença de um serviço nesta página não significa que a comissão esteja ativa. A disponibilidade, os preços, as condições e a contratação são definidos por cada fornecedor. O SwapStay poderá receber comissão em compras elegíveis, sem custo adicional ao viajante.</section>';
- // Mede interesse nos serviços. Esta métrica não substitui a atribuição de comissão do parceiro.
- const hotelForm=$('main').querySelector('#ss-br-hotel-search');
+ '<section class="ss-travel-disclosure"><b>Sobre os links de parceiros</b> O SwapStay pode receber comissão por compras elegíveis, sem custo adicional ao viajante. Alguns links usam o Travelpayouts Drive. Cada fornecedor define preços, disponibilidade e condições da contratação.</section></div>';
+ // Localize only the service copy. Provider names and destinations are left intact.
+ const partnerCopy={
+  'flights':['AIR TRAVEL','VIAJES EN AVIÓN','Flights','Vuelos','Compare flights to your destination.','Compara vuelos a tu destino.'],
+  'airhelp':['PASSENGER RIGHTS','DERECHOS DEL PASAJERO','Flight disruption assistance','Ayuda con problemas de vuelo','Find support for flight delays, cancellations and other disruptions.','Consulta las opciones de ayuda por retrasos, cancelaciones y otros problemas de vuelo.'],
+  'activities':['EXPERIENCES','EXPERIENCIAS','Tours and tickets','Excursiones y entradas','Find attractions, guided tours and tickets.','Busca atracciones, visitas guiadas y entradas.'],
+  'activities2':['LOCAL EXPERIENCES','EXPERIENCIAS LOCALES','Activities and attractions','Actividades y atracciones','Discover activities in different cities.','Descubre actividades en distintas ciudades.'],
+  'kkday':['TOURS AND EXPERIENCES','EXCURSIONES Y EXPERIENCIAS','Experiences around the world','Experiencias por el mundo','Add activities and attractions to your itinerary.','Añade actividades y atracciones a tu itinerario.'],
+  'tickets-tiqets':['ART AND CULTURE','CULTURA Y ATRACCIONES','Museums and tickets','Museos y entradas','Find tickets to museums, exhibitions and landmarks.','Encuentra entradas para museos, exposiciones y monumentos.'],
+  'transfers':['ON ARRIVAL','AL LLEGAR','Transfers and transport','Traslados y transporte','Plan transport between the airport and your accommodation.','Organiza el transporte entre el aeropuerto y tu alojamiento.'],
+  'welcome-pickups':['PRIVATE TRANSFER','TRASLADO PRIVADO','Private transfers','Traslados privados','Book an airport pickup to your accommodation.','Reserva un traslado del aeropuerto a tu alojamiento.'],
+  'gettransfer':['DRIVERS AND TRANSFERS','TRASLADOS Y CONDUCTORES','Transfers and drivers','Traslados y conductores','Compare private transport options for your trip.','Compara opciones de transporte privado para tu viaje.'],
+  'cars':['ON THE ROAD','EN CARRETERA','Car rentals','Alquiler de coches','Find a car to explore the area at your own pace.','Busca un coche para explorar la zona a tu ritmo.'],
+  'qeeq':['CAR RENTAL','ALQUILER DE VEHÍCULOS','Compare car rental companies','Compara empresas de alquiler','Check rental options for your next trip.','Consulta opciones de alquiler para tu próximo viaje.'],
+  'auto-europe':['INTERNATIONAL RENTALS','ALQUILER INTERNACIONAL','Rent a car abroad','Alquila un coche en el extranjero','Compare car rentals at international destinations.','Compara alquileres de coches en destinos internacionales.'],
+  'esim':['CONNECTIVITY','CONECTIVIDAD','Internet and eSIM','Internet y eSIM','Compare mobile data plans for your trip.','Consulta planes de datos móviles para tu viaje.'],
+  'esim-gigsky':['CONNECTIVITY','CONECTIVIDAD','International eSIM','eSIM internacional','Explore mobile data plans for use abroad.','Descubre planes de datos para el extranjero.'],
+  'esim-airalo':['CONNECTIVITY','CONECTIVIDAD','Travel eSIM','eSIM para viajar','Compare mobile internet packages by destination.','Compara paquetes de datos móviles por destino.'],
+  'esim-saily':['CONNECTIVITY','CONECTIVIDAD','Mobile internet with Saily','Internet móvil con Saily','Find eSIM plans to use while traveling.','Busca planes eSIM para tener datos durante el viaje.'],
+  'insurance':['TRAVEL COVER','PROTECCIÓN EN VIAJE','Travel insurance','Seguro de viaje','Compare plans and read the terms of coverage.','Compara las opciones y revisa las condiciones de cobertura.'],
+  'ground':['OVERLAND TRAVEL','VIAJES TERRESTRES','Buses, trains and ferries','Autobuses, trenes y ferris','Find routes and connections across countries.','Busca rutas y conexiones en distintos países.'],
+  'guide':['INSPIRATION','INSPIRACIÓN','Tours and experiences','Visitas y experiencias','Discover local activities for your itinerary.','Descubre actividades locales para tu itinerario.'],
+  'br-decolar':['BRAZIL · FLIGHTS AND STAYS','BRASIL · VUELOS Y ALOJAMIENTO','Flights, hotels and packages','Vuelos, hoteles y paquetes','Find domestic flights, stays and travel packages in Brazil.','Busca vuelos nacionales, alojamientos y paquetes en Brasil.'],
+  'br-booking':['BRAZIL · ACCOMMODATION','BRASIL · ALOJAMIENTO','Hotels, inns and resorts','Hoteles, posadas y resorts','Check availability at properties in Brazil with the provider.','Consulta la disponibilidad de alojamientos en Brasil con el proveedor.'],
+  'br-hoteiscom':['BRAZIL · HOTELS AND RESORTS','BRASIL · HOTELES Y RESORTS','Stays and resorts','Alojamientos y resorts','Find accommodation for your next trip in Brazil.','Busca alojamiento para tu próximo viaje por Brasil.'],
+  'br-clickbus':['BRAZIL · BUS TRAVEL','BRASIL · AUTOBUSES','Bus tickets','Billetes de autobús','Compare routes, timetables and operators between Brazilian cities.','Compara rutas, horarios y empresas entre ciudades de Brasil.'],
+  'br-buser':['BRAZIL · ROAD TRIPS','BRASIL · VIAJES POR CARRETERA','Buses and shared trips','Autobuses y viajes compartidos','Find bus routes and shared charter options.','Busca rutas en autobús y opciones de transporte compartido.'],
+  'br-flixbus':['BRAZIL · BUS TRAVEL','BRASIL · AUTOBUSES','Domestic bus routes','Rutas nacionales de autobús','See destinations served by FlixBus in Brazil.','Consulta los destinos de FlixBus en Brasil.'],
+  'br-rentcars':['BRAZIL · CAR RENTAL','BRASIL · ALQUILER DE COCHES','Compare rentals in Brazil','Compara alquileres en Brasil','Compare cars and agencies at your pickup location.','Compara coches y agencias en el punto de recogida.'],
+  'br-seguros-promo':['BRAZIL · TRAVEL COVER','BRASIL · SEGURO DE VIAJE','Domestic travel insurance','Seguro de viaje nacional','Compare coverage and conditions for trips within Brazil.','Compara coberturas y condiciones para viajes dentro de Brasil.'],
+  'br-civitatis':['BRAZIL · GUIDED TOURS','BRASIL · VISITAS GUIADAS','Tours and experiences in Brazil','Visitas y experiencias en Brasil','Explore guided tours, tickets and local activities.','Explora visitas guiadas, entradas y actividades locales.']
+ };
+ const root=$('travelServices'),hotelForm=$('ss-br-hotel-search');
+ const labels=[
+  ['SWAPSTAY · SERVIÇOS DE VIAGEM','SWAPSTAY · TRAVEL SERVICES','SWAPSTAY · SERVICIOS DE VIAJE'],
+  ['Planeje cada etapa da sua viagem.','Plan every part of your trip.','Planifica cada etapa de tu viaje.'],
+  ['Além de encontrar estadias e trocar experiências com a comunidade, descubra serviços para organizar o caminho, aproveitar o destino e viajar com mais tranquilidade.','Explore services for getting there and making the most of your stay.','Descubre servicios para llegar a tu destino y aprovechar la estancia.'],
+  ['Voos, passeios, traslados, carros, internet e proteção.','Flights, tours, transfers, cars, internet and insurance.','Vuelos, excursiones, traslados, coches, internet y seguros.'],
+  ['Viaje pelo Brasil','Travel in Brazil','Viaja por Brasil'],
+  ['Serviços úteis para explorar destinos nacionais, de avião, ônibus ou carro.','Explore Brazil by plane, bus or car.','Explora Brasil en avión, autobús o coche.'],
+  ['Explore o mundo','Explore the world','Explora el mundo'],
+  ['Parceiros e ferramentas para viagens internacionais.','Partners and tools for international trips.','Socios y herramientas para viajes internacionales.'],
+  ['Acessar','Visit','Visitar'],['Explorar','Explore','Explorar'],
+  ['HOSPEDAGEM NO BRASIL','STAYS IN BRAZIL','ALOJAMIENTO EN BRASIL'],
+  ['Onde você quer acordar na sua próxima viagem?','Where would you like to wake up on your next trip?','¿Dónde quieres despertar en tu próximo viaje?'],
+  ['Informe o destino e as datas. A pesquisa será aberta no parceiro para consultar preços e disponibilidade.','Enter your destination and dates. Search results, prices and availability open on Booking.com.','Indica el destino y las fechas. Los resultados, precios y disponibilidad se consultan en Booking.com.'],
+  ['Destino','Destination','Destino'],['Check-in','Check-in','Entrada'],['Check-out','Check-out','Salida'],
+  ['Hóspedes','Guests','Huéspedes'],['1 hóspede','1 guest','1 huésped'],
+  ...Array.from({length:7},(_,i)=>[i+2+' hóspedes',i+2+' guests',i+2+' huéspedes']),
+  ['Pesquisar hospedagens no Brasil ↗','Search stays in Brazil ↗','Buscar alojamiento en Brasil ↗'],
+  ['A busca e a reserva são concluídas no site do parceiro. O SwapStay ainda não exibe inventário nem tarifas próprias.','Complete the search and booking on the partner site. SwapStay does not display its own inventory or rates here.','La búsqueda y la reserva se completan en el sitio del socio. SwapStay no muestra inventario ni tarifas propias aquí.'],
+  ['A EXPERIÊNCIA SWAPSTAY','THE SWAPSTAY EXPERIENCE','LA EXPERIENCIA SWAPSTAY'],
+  ['Talvez alguém da comunidade já tenha a semana que você procura.','A member may already have the week you need.','Quizá alguien de la comunidad tenga la semana que buscas.'],
+  ['Além dos serviços externos, explore semanas de cotistas para aluguel ou troca. As oportunidades da comunidade continuam gratuitas.','Explore rental and exchange weeks offered by members. Browsing community offers is free.','Explora semanas de alquiler e intercambio de los miembros. Consultar las ofertas de la comunidad es gratis.'],
+  ['Explorar semanas e trocas →','Explore weeks and exchanges →','Explorar semanas e intercambios →'],
+  ['Sobre os links de parceiros','About partner links','Sobre los enlaces de socios'],
+  ['O SwapStay pode receber comissão por compras elegíveis, sem custo adicional ao viajante. Alguns links usam o Travelpayouts Drive. Cada fornecedor define preços, disponibilidade e condições da contratação.',
+   'SwapStay may earn a commission on eligible purchases at no extra cost to you. Some links use Travelpayouts Drive. Each provider sets its prices, availability and terms.',
+   'SwapStay puede recibir una comisión por compras válidas sin coste adicional para ti. Algunos enlaces utilizan Travelpayouts Drive. Cada proveedor establece sus precios, disponibilidad y condiciones.']
+ ];
+ for(const service of [...services,...brazilServices]){
+  const copy=partnerCopy[service.id];
+  if(!copy)continue;
+  labels.push([service.tag,copy[0],copy[1]],[service.name,copy[2],copy[3]],[service.desc,copy[4],copy[5]]);
+ }
+ panelLabels(root,labels,()=>{
+  root.querySelectorAll('[data-affiliate-service]').forEach(link=>{
+   link.setAttribute('aria-label',resetText('Explorar ','Explore ','Explorar ')+link.dataset.affiliateBrand+resetText(' em nova aba',' in a new tab',' en una pestaña nueva'));
+  });
+  root.querySelectorAll('.ss-travel-grid').forEach((grid,i)=>grid.setAttribute('aria-label',i?
+   resetText('Serviços internacionais','International services','Servicios internacionales'):
+   resetText('Serviços para viajar pelo Brasil','Travel services in Brazil','Servicios para viajar por Brasil')));
+  hotelForm.elements.destination.placeholder=resetText('Ex.: Porto Seguro, BA','E.g. Porto Seguro, BA','Ej. Porto Seguro, BA');
+  hotelForm.querySelector('button').textContent=resetText('Pesquisar hospedagens no Brasil ↗','Search stays in Brazil ↗','Buscar alojamiento en Brasil ↗');
+ });
  hotelForm?.addEventListener('submit',e=>{
   e.preventDefault();
   const f=e.currentTarget,destination=f.elements.destination.value.trim(),checkin=f.elements.checkin.value,checkout=f.elements.checkout.value,guests=Number(f.elements.guests.value||2);
-  if(!destination){toast('Informe a cidade ou destino.');return}
-  if(!checkin||!checkout||checkout<=checkin){toast('Confira as datas: o check-out precisa ser depois do check-in.');return}
-  const params=new URLSearchParams({ss:destination,checkin,checkout,group_adults:String(guests),no_rooms:'1',group_children:'0',lang:'pt-br'});
+  if(!destination){toast(resetText('Informe a cidade ou destino.','Enter a city or destination.','Indica una ciudad o un destino.'));f.elements.destination.focus();return}
+  if(!checkin||!checkout||f.elements.checkout.valueAsNumber<=f.elements.checkin.valueAsNumber){
+   toast(resetText('O check-out precisa ser depois do check-in.','Check-out must be after check-in.','La salida debe ser posterior a la entrada.'));
+   (checkin?f.elements.checkout:f.elements.checkin).focus();
+   return;
+  }
+  const params=new URLSearchParams({ss:destination,checkin,checkout,group_adults:String(guests),no_rooms:'1',group_children:'0',lang:resetText('pt-br','en','es')});
   window.ssTravelMetric?.('br-booking-search','Booking.com');
   window.location.assign('https://www.booking.com/searchresults.html?'+params.toString());
  });
@@ -374,26 +450,163 @@ async function staysPage(){
 }
 
 function helpCenterPage(){
+ // Keep topic identifiers and the user's search independent of the interface language.
  const topics=[
-  ['Primeiros passos','Crie sua conta com e-mail e nome de usuário único. Complete o perfil aos poucos; dados adicionais podem ser solicitados quando uma funcionalidade realmente precisar deles.','cadastro conta perfil username email'],
-  ['Encontrar resorts e destinos','Use a busca por resort, cidade, estado ou destino. A ficha do resort é um diretório informativo: ela não confirma semanas livres, preço nem elegibilidade de intercâmbio.','resort destino explorar busca cidade estado'],
-  ['Publicar uma semana ou hospedagem','Abra Semanas para registrar os períodos que você administra. Depois publique uma oferta de aluguel ou troca, descrevendo datas, capacidade, regras, fotos e condições com clareza.','semana publicar anuncio aluguel hospedagem'],
-  ['Alugar uma estadia','Abra uma oferta, confira datas, preço, regras, anfitrião e detalhes. Envie sua solicitação pela própria plataforma e aguarde a confirmação do responsável.','alugar reserva pagamento estadia'],
-  ['Solicitar uma troca','Escolha a oferta de troca e envie uma proposta com o período que deseja oferecer. A outra parte precisa analisar e aceitar; redes externas podem ter regras, taxas e elegibilidade próprias.','troca intercambio rci interval proposta'],
-  ['Participar dos Clubs','Entre em um Club para acessar o espaço interno. Explore o mural, publique dicas e histórias, comente, curta e conheça viajantes com interesses parecidos.','club comunidade mural membros desafios'],
-  ['Comunidade e publicações','No Feed você pode publicar histórias, fotos e dicas, acompanhar viajantes, curtir e comentar. Evite compartilhar documentos, dados bancários ou informações privadas em publicações.','feed publicar stories curtir comentar'],
-  ['Inbox e notificações','Abra Chat para ver suas conversas. A bolha de notificações mostra novidades sem tirar você da tela; selecione uma conversa para responder e acompanhe o status de leitura quando disponível.','inbox mensagens chat notificações'],
-  ['Serviços de viagem','A Central do Viajante reúne serviços e parceiros para ajudar no planejamento. Ao sair do SwapStay, a reserva e as condições são confirmadas diretamente com o fornecedor.','central viajante serviços parceiros transporte'],
-  ['Conversar com a Luma','Toque no rosto da Luma para conversar. Você pode digitar, usar o microfone ou ativar a leitura em voz alta. Conte destino, época, companhia e estilo de viagem para receber sugestões mais relevantes.','luma ia voz microfone ajuda'],
-  ['Privacidade e preferências','Guardar preferências de viagem é opcional. A Luma só deve usar essas informações para personalização quando você autorizar; você pode rever ou retirar a autorização. Para receber convites da Luma dentro do app, abra Perfil > Central de preferências, ative Alertas no SwapStay e marque Convites da Luma dentro do app. Você pode desativar quando quiser; há limite de frequência e horário silencioso.','privacidade consentimento preferências dados convites luma notificações'],
-  ['Suporte com a Luma','Abra a conversa com a Luma e explique o que aconteceu. Informe em qual página surgiu a dúvida, sem enviar senhas ou documentos.','sac suporte atendimento luma ajuda']
+  [['Primeiros passos','Getting started','Primeros pasos'],
+   ['Crie uma conta com e-mail e nome de usuário único. Complete o perfil aos poucos. Alguns recursos podem pedir dados adicionais.',
+    'Create an account with an email address and a unique username. Complete your profile gradually. Some features may ask for more details.',
+    'Crea una cuenta con tu correo y un nombre de usuario único. Completa tu perfil poco a poco. Algunas funciones pueden pedir más datos.'],
+   'cadastro conta perfil email username signup sign up registro cuenta perfil'],
+  [['Encontrar resorts e destinos','Find resorts and destinations','Buscar resorts y destinos'],
+   ['Pesquise por hospedagem, cidade, estado ou país. A ficha do catálogo ajuda a conhecer o local. Confira as ofertas dos membros para ver datas, condições e preços.',
+    'Search for a property, city, state or country. The catalog describes the property. Check member offers for dates, conditions and prices.',
+    'Busca un alojamiento, una ciudad, un estado o un país. El catálogo describe el lugar. Consulta las ofertas de los miembros para ver fechas, condiciones y precios.'],
+   'explorar busca search availability disponibilidad'],
+  [['Publicar uma semana ou hospedagem','List a week or a stay','Publicar una semana o estancia'],
+   ['Abra Minhas semanas e registre o período que administra. Para anunciar um aluguel ou uma troca, informe datas, capacidade, regras, fotos e condições.',
+    'Open My weeks and add the period you manage. Include dates, capacity, rules, photos and conditions in your rental or exchange offer.',
+    'Abre Mis semanas y registra el período que gestionas. Indica las fechas, capacidad, normas, fotos y condiciones de tu oferta de alquiler o intercambio.'],
+   'anuncio anúncios listing publicar anfitrião host alojamiento'],
+  [['Alugar uma estadia','Request a rental','Solicitar un alquiler'],
+   ['Abra a oferta e confira datas, preço, regras e perfil do anfitrião. Envie o pedido no SwapStay e acompanhe a resposta em Minhas viagens. Aguarde a confirmação antes de viajar.',
+    'Open the offer and check the dates, price, rules and host profile. Send your request in SwapStay and check My trips for a reply. Wait for confirmation before traveling.',
+    'Abre la oferta y revisa las fechas, el precio, las normas y el perfil del anfitrión. Envía la solicitud en SwapStay y consulta la respuesta en Mis viajes. Espera la confirmación antes de viajar.'],
+   'alugar reserva pagamento booking payment rent pago'],
+  [['Solicitar uma troca','Request an exchange','Solicitar un intercambio'],
+   ['Escolha uma oferta de troca e indique o período que deseja oferecer. A outra pessoa precisa analisar a proposta e aceitá-la. Redes externas como RCI e Interval podem ter regras, taxas e critérios próprios.',
+    'Choose an exchange offer and propose your dates. The other person must review your proposal and accept it. External networks such as RCI and Interval may have their own rules, fees and eligibility requirements.',
+    'Elige una oferta de intercambio y propón tus fechas. La otra persona debe revisar tu propuesta y aceptarla. Las redes externas como RCI e Interval pueden tener sus propias normas, tarifas y requisitos.'],
+   'troca intercambio proposta proposal swap'],
+  [['Participar dos Clubs','Join a Club','Unirse a un Club'],
+   ['Abra Clubs, escolha uma comunidade e toque em Entrar. Você pode publicar dicas no mural, comentar e participar dos desafios. Acesse Meus Grupos para voltar.',
+    'Open Clubs, choose a community and select Join. You can share tips on the board, comment and take part in challenges. Find your communities in My groups.',
+    'Abre Clubs, elige una comunidad y pulsa Unirse. Puedes compartir consejos en el muro, comentar y participar en retos. Vuelve desde Mis grupos.'],
+   'club comunidade grupos members groups miembros'],
+  [['Comunidade e publicações','Community and posts','Comunidad y publicaciones'],
+   ['No Feed, publique fotos e histórias, siga outros viajantes, curta e comente. Evite expor documentos, dados bancários ou informações privadas nas publicações.',
+    'In the feed, share photos and stories, follow travelers, like posts and comment. Keep documents, bank details and personal information out of public posts.',
+    'En el feed, comparte fotos e historias, sigue a otros viajeros, indica que te gusta una publicación y comenta. Evita publicar documentos, datos bancarios e información privada.'],
+   'stories postar seguir follow compartilhar fotos'],
+  [['Inbox e notificações','Messages and notifications','Mensajes y notificaciones'],
+   ['Abra o Chat para ver suas mensagens. Toque no sino para ver notificações sem sair da tela. Escolha uma conversa para responder e ver o status de leitura quando disponível.',
+    'Open Chat to see your messages. Tap the bell to check notifications without leaving the page. Choose a conversation to reply and see read receipts when available.',
+    'Abre el chat para leer tus mensajes. Toca la campana para ver las notificaciones sin salir de la pantalla. Elige una conversación para responder y ver el estado de lectura cuando esté disponible.'],
+   'inbox chat mensagens dm'],
+  [['Serviços de viagem','Travel services','Servicios de viaje'],
+   ['Abra Serviços de Viagem na Central do Viajante. Ao seguir um link de parceiro, confira os preços e as condições no site do fornecedor. A contratação é feita diretamente com ele.',
+    'Open Travel services in the Traveler Center. When you follow a partner link, check prices and conditions on the provider’s site. You book directly with the provider.',
+    'Abre Servicios de viaje en el Centro del viajero. Si sigues un enlace de un socio, revisa los precios y las condiciones en su sitio. Contratas directamente con el proveedor.'],
+   'parceiros partners voos traslado transporte flights vuelos esim'],
+  [['Conversar com a Luma','Talk to Luma','Hablar con Luma'],
+   ['Toque no ícone da Luma e escreva sua pergunta. Se o aparelho permitir, use o microfone ou a leitura em voz alta. Conte o destino, a época e o estilo de viagem para receber sugestões.',
+    'Tap the Luma icon and type your question. If supported, you can use the microphone or read replies aloud. Share your destination, dates and travel style for suggestions.',
+    'Toca el icono de Luma y escribe tu pregunta. Si el dispositivo lo permite, usa el micrófono o la lectura en voz alta. Indica el destino, las fechas y el estilo de viaje para recibir sugerencias.'],
+   'ai ia voz voice microfone'],
+  [['Privacidade e preferências','Privacy and preferences','Privacidad y preferencias'],
+   ['Guardar preferências para a Luma é opcional. Você pode rever ou retirar sua autorização. Para receber convites, abra a Central de preferências no perfil, ative Alertas no SwapStay e marque Convites da Luma dentro do app. Desative quando quiser. Há limite de frequência e horário silencioso.',
+    'Saving preferences for Luma is optional. You can review or withdraw permission. To receive invitations, open preferences in your profile and enable SwapStay alerts and in-app Luma invitations. You can turn them off at any time. Frequency limits and quiet hours apply.',
+    'Guardar preferencias para Luma es opcional. Puedes revisar o retirar el permiso. Para recibir invitaciones, abre las preferencias en tu perfil y activa las alertas de SwapStay y las invitaciones de Luma en la app. Puedes desactivarlas cuando quieras. Se aplican límites de frecuencia y horas de silencio.'],
+   'dados consentimento consent privacy privacidad alertas'],
+  [['Suporte com a Luma','Get help from Luma','Pedir ayuda a Luma'],
+   ['Abra a conversa com a Luma e explique o que aconteceu. Informe a tela em que surgiu a dúvida. Não envie senhas nem documentos.',
+    'Open the chat with Luma. Describe what happened and on which screen. Do not send passwords or documents.',
+    'Abre el chat con Luma. Describe lo que ocurrió e indica en qué pantalla. No envíes contraseñas ni documentos.'],
+   'sac suporte atendimento help support ayuda'],
+  [['Recuperar a senha','Reset your password','Recuperar la contraseña'],
+   ['Na tela de entrada, digite o e-mail da conta e toque em Esqueci minha senha. Abra o link recebido para criar uma nova senha. Se o link expirou, solicite outro. Não compartilhe o link ou o código.',
+    'On the sign-in screen, enter your account email and choose Forgot password. Open the link in the email to create a new password. Request a new link if it expired. Keep the link and code private.',
+    'En la pantalla de inicio de sesión, escribe tu correo y elige Olvidé mi contraseña. Abre el enlace recibido para restablecer la contraseña. Si ha caducado, pide otro. No compartas el enlace ni el código.'],
+   'login recuperar acesso restablecer reset forgot'],
+  [['Roteiros e checklist','Itineraries and checklist','Itinerarios y lista de viaje'],
+   ['Na Central do Viajante, informe o destino e salve o roteiro. Marque os itens do checklist antes da viagem. As anotações ficam neste navegador para a sua conta. Salvar um roteiro não confirma uma reserva.',
+    'In the Traveler Center, enter your destination and save your itinerary. Check off items before you leave. These notes stay in this browser for your account. Saving a plan does not confirm a booking.',
+    'En el Centro del viajero, indica el destino y guarda el itinerario. Marca los preparativos antes de viajar. Las notas quedan en este navegador para tu cuenta. Guardar un itinerario no confirma una reserva.'],
+   'planejar preparar plano checklist itinerary local'],
+  [['Instalar no celular e receber avisos','Install on your phone and get alerts','Instalar en el móvil y recibir avisos'],
+   ['No iPhone, abra o site no Safari, toque em Compartilhar e escolha Adicionar à Tela de Início. No Android, procure Instalar no menu do navegador. Abra pelo ícone, entre na sua conta e ative as notificações neste aparelho, se disponíveis.',
+    'On iPhone, open the site in Safari, tap Share and choose Add to Home Screen. On Android, look for Install in the browser menu. Open from the icon, sign in and enable notifications on this device if available.',
+    'En iPhone, abre el sitio en Safari, toca Compartir y elige Añadir a pantalla de inicio. En Android, busca Instalar en el menú del navegador. Abre desde el icono, inicia sesión y activa las notificaciones en este dispositivo si están disponibles.'],
+   'pwa push celular iphone android aplicativo app']
  ];
- $('main').innerHTML='<section class="help-hero"><span class="help-eyebrow">SWAPSTAY · CENTRAL DE AJUDA</span><h1>Viajar fica mais simples quando você sabe por onde começar.</h1><p>Encontre respostas rápidas, aprenda a usar cada área e, se preferir, peça ajuda à Luma.</p><div class="help-actions"><button class="btn blue" id="helpTalkLuma" type="button">Conversar com a Luma</button></div></section><section class="help-manual"><div class="help-manual-head"><div><span class="help-eyebrow">MANUAL COMPLETO</span><h2>Como usar o SwapStay</h2><p class="muted">Pesquise por uma dúvida ou abra um assunto para ver o passo a passo.</p></div><input class="input" id="helpSearch" type="search" placeholder="Buscar no manual…" aria-label="Buscar no manual"></div><div class="help-topic-grid" id="helpTopicGrid">'+topics.map((t,i)=>'<details class="help-topic" data-help-topic><summary><span class="help-topic-number">'+String(i+1).padStart(2,'0')+'</span><span><b>'+esc(t[0])+'</b><small>'+esc(t[2].split(' ').slice(0,5).join(' '))+'</small></span><span class="help-topic-chevron">⌄</span></summary><p>'+esc(t[1])+'</p></details>').join('')+'</div></section><section class="help-bottom"><b>Ainda ficou alguma dúvida?</b><span>A Luma pode orientar você durante a navegação e abrir um chamado quando for necessário.</span><button class="btn blue" id="helpTalkLumaBottom" type="button">Abrir conversa com a Luma</button></section>';
+ $('main').innerHTML=`
+  <section class="help-hero" data-no-translate>
+   <span id="helpEyebrow" class="help-eyebrow"></span><h1 id="helpTitle"></h1><p id="helpIntro"></p>
+   <div class="help-actions"><button class="btn blue" id="helpTalkLuma" type="button"></button></div>
+  </section>
+  <section class="help-manual" data-no-translate>
+   <div class="help-manual-head"><div><span id="helpGuide" class="help-eyebrow"></span><h2 id="helpHeading"></h2><p class="muted" id="helpHint"></p></div>
+    <div class="help-filter"><input class="input" id="helpSearch" type="search" aria-controls="helpTopicGrid" aria-describedby="helpMatchStatus">
+     <button type="button" class="btn light sm" id="helpClear" hidden></button></div>
+   </div>
+   <p id="helpMatchStatus" role="status" class="muted small" aria-atomic="true"></p>
+   <div class="help-topic-grid" id="helpTopicGrid">${topics.map((_,i)=>`
+    <details class="help-topic" data-help-topic>
+     <summary><span class="help-topic-number" aria-hidden="true">${String(i+1).padStart(2,'0')}</span><span><b></b></span><span class="help-topic-chevron" aria-hidden="true">⌄</span></summary>
+     <p></p>
+    </details>`).join('')}</div>
+  </section>
+  <section class="help-bottom" data-no-translate><b id="helpQuestion"></b><span id="helpSupport"></span>
+   <button class="btn blue" id="helpTalkLumaBottom" type="button"></button>
+  </section>`;
  const search=$('helpSearch'),cards=[...$('helpTopicGrid').querySelectorAll('[data-help-topic]')];
- search?.addEventListener('input',()=>{const q=search.value.trim().toLocaleLowerCase('pt-BR');cards.forEach(card=>{card.hidden=!!q&&!card.textContent.toLocaleLowerCase('pt-BR').includes(q);if(q&& !card.hidden)card.open=true})});
- const talk=()=>{const launcher=$('swapAiLauncher');if(launcher)launcher.click();else window.__swapstayEnsureLuma().then(l=>l.launch()).catch(()=>toast('Não foi possível abrir a Luma. Tente novamente.'))};
- $('helpTalkLuma')?.addEventListener('click',talk);$('helpTalkLumaBottom')?.addEventListener('click',talk);
-
+ const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const index=topics.map(([titles,text,keys])=>normalize([...titles,...text,keys].join(' ')));
+ let expanded=null;
+ function filter(){
+  const words=normalize(search.value).split(' ').filter(Boolean);
+  if(words.length&&!expanded)expanded=cards.map(card=>card.open);
+  let count=0;
+  cards.forEach((card,i)=>{
+   const match=words.every(word=>index[i].includes(word));
+   card.hidden=!match;
+   if(match)count++;
+   if(words.length)card.open=match;
+   else if(expanded)card.open=expanded[i];
+  });
+  if(!words.length)expanded=null;
+  $('helpClear').hidden=!search.value;
+  $('helpMatchStatus').textContent=!words.length?'':count
+   ?resetText('Assuntos encontrados','Matching topics','Temas encontrados')+' · '+count
+   :resetText('Nenhum resultado. Tente outra palavra ou fale com a Luma.','No results. Try another word or ask Luma.','Sin resultados. Prueba otra palabra o habla con Luma.');
+ }
+ const label=(id,...copy)=>{$(id).textContent=resetText(...copy)};
+ function translate(){
+  label('helpEyebrow','SWAPSTAY · CENTRAL DE AJUDA','SWAPSTAY · HELP CENTER','SWAPSTAY · CENTRO DE AYUDA');
+  label('helpTitle','Viajar fica mais simples quando você sabe por onde começar.','Travel is easier when you know where to start.','Viajar es más fácil cuando sabes por dónde empezar.');
+  label('helpIntro','Encontre respostas rápidas ou peça ajuda à Luma.','Find quick answers or ask Luma for help.','Encuentra respuestas rápidas o pide ayuda a Luma.');
+  label('helpTalkLuma','Conversar com a Luma','Talk to Luma','Hablar con Luma');
+  label('helpGuide','MANUAL DE USO','USER GUIDE','GUÍA DE USO');
+  label('helpHeading','Como usar o SwapStay','How to use SwapStay','Cómo usar SwapStay');
+  label('helpHint','Pesquise sua dúvida ou abra um assunto.','Search for a question or open a topic.','Busca tu pregunta o abre un tema.');
+  label('helpQuestion','Ainda ficou alguma dúvida?','Still have questions?','¿Te quedan dudas?');
+  label('helpSupport','A Luma pode orientar você e ajudar a abrir um chamado.','Luma can guide you and help you open a support ticket.','Luma puede orientarte y ayudarte a abrir una solicitud de soporte.');
+  label('helpTalkLumaBottom','Abrir conversa com a Luma','Open chat with Luma','Abrir chat con Luma');
+  label('helpClear','Limpar busca','Clear search','Borrar búsqueda');
+  const prompt=resetText('Buscar no manual','Search the guide','Buscar en la guía');
+  search.placeholder=prompt+'…';search.setAttribute('aria-label',prompt);
+  cards.forEach((card,i)=>{
+   card.querySelector('b').textContent=resetText(...topics[i][0]);
+   card.querySelector('p').textContent=resetText(...topics[i][1]);
+  });
+  filter();
+ }
+ search.addEventListener('ss-panel-language',translate);
+ search.addEventListener('input',filter);
+ $('helpClear').addEventListener('click',()=>{search.value='';filter();search.focus()});
+ const talk=async()=>{
+  const launcher=$('swapAiLauncher');
+  if(launcher){launcher.click();return}
+  const owner=user?.id;
+  try{
+   const luma=await window.__swapstayEnsureLuma();
+   if(search.isConnected&&owner===user?.id&&!window.__ssSignedOut)await luma.launch();
+  }catch{
+   if(search.isConnected)toast(resetText('Não foi possível abrir a Luma. Tente novamente.','Could not open Luma. Please try again.','No se pudo abrir Luma. Inténtalo de nuevo.'));
+  }
+ };
+ $('helpTalkLuma').addEventListener('click',talk);
+ $('helpTalkLumaBottom').addEventListener('click',talk);
+ translate();
 }
 
 let panelVersion=0;
@@ -919,7 +1132,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270101-global-v31');
+const staysModule=()=>import('./stays.js?v=20270101-global-v32');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);

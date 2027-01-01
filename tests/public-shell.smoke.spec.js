@@ -4703,3 +4703,117 @@ test('home recommendations appear for the consenting owner and clear on account 
  await page.evaluate(()=>mailbox.next());
  await expect(card).toHaveCount(0);
 });
+
+test('help manual finds unaccented multiword searches and restores expanded topics after clearing',async({page})=>{
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(()=>window.go('help'));
+ const input=page.locator('#helpSearch'),topics=page.locator('[data-help-topic]');
+ await topics.first().locator('summary').click();
+ await input.fill('notificacoes mensagens');
+ await expect(page.locator('[data-help-topic]:visible')).toHaveCount(1);
+ await expect(page.locator('[data-help-topic]:visible')).toContainText('Inbox e notificações');
+ await input.fill('xxx-sem-resultado-xyz');
+ await expect(page.locator('#helpMatchStatus')).toContainText('Nenhum resultado');
+ await page.locator('#helpClear').click();
+ await expect(input).toBeFocused();
+ await expect(input).toHaveValue('');
+ await expect(page.locator('[data-help-topic][open]')).toHaveCount(1);
+ await expect(topics.first()).toHaveAttribute('open','');
+});
+
+test('help manual keeps search and translated steps together at 320px',async({page})=>{
+ await page.setViewportSize({width:320,height:760});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(()=>window.go('help'));
+ const input=page.locator('#helpSearch');
+ await input.fill('RCI');
+ for(const [language,label,title,question,detail] of [
+  ['en','Search the guide','How to use SwapStay','Request an exchange','review your proposal'],
+  ['es','Buscar en la guía','Cómo usar SwapStay','Solicitar un intercambio','revisar tu propuesta'],
+  ['pt','Buscar no manual','Como usar o SwapStay','Solicitar uma troca','analisar a proposta']
+ ]){
+  await page.evaluate(lang=>window.translateSwapStay(lang),language);
+  await expect(input).toHaveValue('RCI');
+  await expect(input).toHaveAccessibleName(label);
+  await expect(page.locator('.help-manual h2')).toHaveText(title);
+  const card=page.locator('[data-help-topic]:visible');
+  await expect(card).toHaveCount(1);
+  await expect(card.locator('summary b')).toHaveText(question);
+  await expect(card.locator('p')).toContainText(detail);
+  expect(await page.locator('.help-manual').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ }
+ await page.evaluate(()=>window.translateSwapStay('es'));
+ await input.fill('contrasena restablecer');
+ await expect(page.locator('[data-help-topic]:visible')).toHaveCount(1);
+ await expect(page.locator('[data-help-topic]:visible summary')).toContainText('Recuperar');
+});
+
+test('help manual explains local plans separately from booking and offers a working Luma shortcut',async({page})=>{
+ test.skip(!offlineQA,'Local help fixture');
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(()=>window.go('help'));
+ const input=page.locator('#helpSearch');
+ await input.fill('roteiro checklist');
+ await expect(page.locator('[data-help-topic]:visible p')).toContainText('neste navegador');
+ await expect(page.locator('[data-help-topic]:visible p')).toContainText('não confirma uma reserva');
+ await page.locator('#helpTalkLumaBottom').click();
+ await expect(page.locator('#swapAiComposer')).toBeVisible();
+});
+
+test('partner directory keeps all 28 links and a typed search intact in three languages',async({page})=>{
+ test.skip(!offlineQA,'Local partner fixture');
+ await page.setViewportSize({width:320,height:720});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(()=>window.go('stays'));
+ const form=page.locator('#ss-br-hotel-search'),links=page.locator('[data-affiliate-service]');
+ await expect(links).toHaveCount(28);
+ const urls=await links.evaluateAll(items=>items.map(el=>el.href));
+ await form.locator('[name=destination]').fill('Foz do Iguaçu');
+ await form.locator('[name=guests]').selectOption('3');
+ for(const [lang,heading,prompt,guests,action,disclosure] of [
+  ['en','Plan every part of your trip.','Destination','3 guests','Explore','commission'],
+  ['es','Planifica cada etapa de tu viaje.','Destino','3 huéspedes','Explorar','comisión'],
+  ['pt','Planeje cada etapa da sua viagem.','Destino','3 hóspedes','Explorar','comissão']
+ ]){
+  await page.evaluate(lang=>window.translateSwapStay(lang),lang);
+  await expect(page.locator('.ss-travel-intro h1')).toHaveText(heading);
+  await expect(form.getByLabel(prompt,{exact:true})).toHaveValue('Foz do Iguaçu');
+  await expect(form.locator('option:checked')).toHaveText(guests);
+  await expect(page.locator('.ss-travel-disclosure')).toContainText(disclosure);
+  const state=await links.evaluateAll(items=>items.map(a=>({url:a.href,brand:a.dataset.affiliateBrand,label:a.getAttribute('aria-label'),rel:a.rel})));
+  expect(state.map(x=>x.url)).toEqual(urls);
+  for(const link of state){
+   expect(link.label).toContain(action+' '+link.brand);
+   expect(link.url).toMatch(/^https:\/\//);
+   expect(link.rel).toContain('noopener');
+   expect(link.rel).toContain('noreferrer');
+  }
+  expect(await form.evaluate(f=>f.scrollWidth<=f.clientWidth+1)).toBe(true);
+ }
+});
+
+for(const [lang,code] of [['pt','pt-br'],['en','en'],['es','es']]){
+ test('partner directory uses '+lang+' for hotel search without sending account details',async({page})=>{
+  test.skip(!offlineQA,'Booking navigation intercepted locally');
+  const calls=[];
+  await page.route('https://www.booking.com/**',route=>{
+   calls.push(route.request().url());return route.fulfill({body:'<title>Local fixture</title>',contentType:'text/html'});
+  });
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+  await page.evaluate(async lang=>{await go('stays');await window.translateSwapStay(lang)},lang);
+  const f=page.locator('#ss-br-hotel-search');
+  await f.locator('[name=destination]').fill('São Paulo & região');
+  await f.locator('[name=guests]').selectOption('4');
+  await f.locator('[name=checkin]').fill('2030-04-09');
+  await f.locator('[name=checkout]').fill('2030-04-09');
+  await f.locator('button').click();
+  await expect(f.locator('[name=checkout]')).toBeFocused();
+  expect(calls).toHaveLength(0);
+  await f.locator('[name=checkout]').fill('2030-04-12');
+  await f.locator('button').click();
+  await expect.poll(()=>calls.length).toBe(1);
+  const url=new URL(calls[0]);
+  expect(url.pathname).toBe('/searchresults.html');
+  expect(Object.fromEntries(url.searchParams)).toEqual({ss:'São Paulo & região',checkin:'2030-04-09',checkout:'2030-04-12',group_adults:'4',no_rooms:'1',group_children:'0',lang:code});
+ });
+}
