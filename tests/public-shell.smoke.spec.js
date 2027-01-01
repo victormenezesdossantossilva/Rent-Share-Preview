@@ -5014,3 +5014,198 @@ test('social handoff allows comment retry and a completed report for the active 
  });
  expect(result).toEqual([true,true,false,['comments','comments','post_reports']]);
 });
+
+async function prepareOwnerActions(page,stage){
+ await prepareMedia(page,stage);
+ await page.evaluate(()=>{
+  const m=mailbox,from=sb.from;
+  m.base=SUPA_URL+'/storage/v1/object/public/post-media/';
+  m.path='viewer/stories/previous.jpg';
+  m.items={
+   stories:{id:'s1',author_id:'viewer',media_type:'image',caption:'Story de teste',media_url:m.base+m.path},
+   posts:{id:'p1',author_id:'viewer',content:'Post de teste',location:'Natal',media_url:m.base+'viewer/posts/cover.jpg'}
+  };
+  m.extra=[{media_url:m.items.posts.media_url},{media_url:m.base+'viewer/posts/image%202.jpg'},
+   {media_url:m.base+'other/posts/other.jpg'},{media_url:m.base+'viewer/stories/another.jpg'},
+   {media_url:m.base+'viewer/posts/%2Fother.jpg'},{media_url:'https://example.invalid/storage/v1/object/public/post-media/viewer/posts/unknown.jpg'}];
+  m.requests=[];
+  sb.from=table=>{
+   if(!['posts','stories','post_media'].includes(table))return from(table);
+   let op='read',one=false,fields={},payload;
+   const q={select:()=>q,eq:(key,value)=>{fields[key]=value;return q},gt:()=>q,order:()=>q,
+    single:()=>{one=true;return q},maybeSingle:()=>{one=true;return q},
+    update:data=>{payload=data;op='update';return q},delete:()=>{op='delete';return q},
+    then:async done=>{
+     m.requests.push([table,op,fields,payload]);
+     if(op===m.stage&&!m.blocked){m.blocked=true;await m.gate}
+     if(op==='delete'&&m.missing)return done({data:null,count:0});
+     if(op==='update'&&m.refuse)return done({error:{message:'Falha simulada',code:'TEST'}});
+     const rows=table==='post_media'?m.extra:[m.items[table]];
+     done({data:one?rows[0]:rows,count:rows.length});
+    }
+   };return q;
+  };
+  sb.storage.from=()=>({
+   getPublicUrl:path=>({data:{publicUrl:m.base+path}}),
+   remove:async paths=>{m.removals.push(paths);if(m.cleanupFails)throw new Error('Teste de rede');return {}}
+  });
+  m.edit=async(kind,media=false)=>{
+   if(kind==='posts')await editPostModal('p1');else await editStoryModal('s1');
+   const form=m.form=document.querySelector('#editpostform,#editstoryform');
+   if(media){
+    const list=new DataTransfer();
+    list.items.add(new File(['unit'],'ensaio.jpg',{type:'image/jpeg'}));
+    form.elements.media.files=list.files;
+   }
+   form.querySelector('textarea').value='Viagem #Sol #sol';
+   return form;
+  };
+  m.submit=()=>m.form.onsubmit({preventDefault(){},target:m.form,currentTarget:m.form});
+  m.confirm=async kind=>{
+   if(kind==='posts')await deleteOwnPostModal('p1');else await deleteOwnStory('s1');
+   return document.querySelector('#confirmDeleteOwnPost,#confirmDeleteOwnStory');
+  };
+  m.replace=()=>modal('Novo diálogo','<p id="newDialog">Outro assunto</p>');
+ });
+}
+
+for(const method of ['editPostModal','editStoryModal','deleteOwnPostModal','deleteOwnStory','openStory']){
+ test('owner handoff keeps delayed '+method+' out of the next session',async({page})=>{
+  await prepareOwnerActions(page,'read');
+  await page.evaluate(method=>{mailbox.job=window[method](method.includes('Post')?'p1':'s1')},method);
+  await page.waitForFunction(()=>mailbox.blocked,null,{timeout:5000});
+  const result=await page.evaluate(async()=>{
+   const m=mailbox,reads=m.requests.length;m.next();m.replace();await m.settle();
+   return [!!document.getElementById('newDialog'),m.requests.length-reads,window.storyQueue.length];
+  });
+  expect(result).toEqual([true,0,0]);
+ });
+}
+for(const kind of ['posts','stories']){
+ test('owner handoff prevents double submission and preserves new '+kind+' edits',async({page})=>{
+  await prepareOwnerActions(page,'update');
+  await page.evaluate(async kind=>{
+   const m=mailbox;await m.edit(kind);m.job=Promise.all([m.submit(),m.submit()]);
+  },kind);
+  await page.waitForFunction(()=>mailbox.blocked,null,{timeout:5000});
+  const result=await page.evaluate(async()=>{
+   const m=mailbox;
+   m.form.querySelector('textarea').value='Rascunho posterior';
+   await m.settle();
+   const updates=m.requests.filter(r=>r[1]==='update');
+   return [updates.length,updates[0][2].author_id,m.form.isConnected,m.form.querySelector('textarea').value,updates[0][3]];
+  });
+  expect(result.slice(0,4)).toEqual([1,'viewer',true,'Rascunho posterior']);
+  if(kind==='stories')expect(result[4]).toMatchObject({caption:'Viagem #Sol #sol',media_type:'image'});
+  else expect(result[4]).toMatchObject({content:'Viagem #Sol #sol',location:'Natal',hashtags:['sol']});
+ });
+ test('owner handoff invalidates detached '+kind+' edit and removal controls',async({page})=>{
+  await prepareOwnerActions(page,'none');
+  const result=await page.evaluate(async kind=>{
+   const m=mailbox;await m.edit(kind);const button=await m.confirm(kind);
+   m.next();const dismissed=!button.isConnected;
+   m.replace();await m.submit();await button.onclick();
+   return [dismissed,m.requests.filter(r=>r[1]!=='read').length,m.removals.length,!!document.getElementById('newDialog')];
+  },kind);
+  expect(result).toEqual([true,0,0,true]);
+ });
+ test('owner handoff stops after a pending '+kind+' removal changes accounts',async({page})=>{
+  await prepareOwnerActions(page,'delete');
+  await page.evaluate(async kind=>{const m=mailbox,b=await m.confirm(kind);m.job=Promise.all([b.onclick(),b.onclick()])},kind);
+  await page.waitForFunction(()=>mailbox.blocked,null,{timeout:5000});
+  const result=await page.evaluate(async()=>{
+   const m=mailbox;m.next();m.replace();await m.settle();
+   return [m.requests.filter(r=>r[1]==='delete').length,m.removals.length,!!document.getElementById('newDialog')];
+  });
+  expect(result).toEqual([1,0,true]);
+ });
+}
+test('owner handoff requires a returned row and restricts cleanup to confirmed post paths',async({page})=>{
+ await prepareOwnerActions(page,'none');
+ const result=await page.evaluate(async()=>{
+  const m=mailbox;m.missing=true;
+  const button=await m.confirm('posts');await button.onclick();
+  const first=[button.isConnected,!button.disabled,m.removals.length];m.missing=false;
+  if(button.isConnected)await button.onclick();
+  return [first,m.removals];
+ });
+ expect(result).toEqual([[true,true,0],[['viewer/posts/cover.jpg','viewer/posts/image 2.jpg']]]);
+});
+test('owner handoff retains the new story file after an old media cleanup error',async({page})=>{
+ await prepareOwnerActions(page,'none');
+ const result=await page.evaluate(async()=>{
+  const m=mailbox;m.cleanupFails=true;await m.edit('stories',true);
+  try{await m.submit()}catch{m.threw=true}
+  return [m.paths.length,m.requests.filter(x=>x[1]==='update').length,m.removals,!!m.threw];
+ });
+ expect(result).toEqual([1,1,[['viewer/stories/previous.jpg']],false]);
+});
+test('owner handoff lets a viewer type another private story reply while sending',async({page})=>{
+ await prepareOwnerActions(page,'reply');
+ const result=await page.evaluate(async()=>{
+  const m=mailbox,from=sb.from;
+  m.items.stories.author_id='host';m.items.stories.media_url='/apple-touch-icon.png';
+  sb.from=table=>{
+   if(table!=='story_interactions')return from(table);
+   const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:null}),
+    insert:async row=>{m.sent.push(row.body);await m.gate;return {}}};
+   return q;
+  };
+  await openStory('s1');
+  const input=document.querySelector('.ss-replies input'),send=document.querySelector('.ss-replies [data-send]');
+  input.value='Primeira mensagem';const pending=send.onclick();
+  input.value='Novo texto';m.release();await pending;
+  const next=input.value;m.next();await send.onclick();
+  return [next,m.sent,!!document.querySelector('.story-viewer'),storyQueue.length];
+ });
+ expect(result).toEqual(['Novo texto',['Primeira mensagem'],false,0]);
+});
+test('owner handoff confirms the selected story only once in the viewer',async({page})=>{
+ await prepareOwnerActions(page,'none');
+ const data=await page.evaluate(async()=>{
+  const m=mailbox;m.items.stories.media_url='/apple-touch-icon.png';
+  await openStory('s1');await storyOptionsModal('s1');await confirmDeleteStory();
+  const b=document.getElementById('confirmDeleteStory');await Promise.all([b.onclick(),b.onclick()]);
+  return [m.requests.filter(r=>r[1]==='delete').length,storyQueue.length,m.removals.length,!!document.querySelector('#confirmDeleteStory')];
+ });
+ expect(data).toEqual([1,0,0,false]);
+});
+test('owner handoff cancels the replacement upload when the editor changes accounts',async({page})=>{
+ await prepareOwnerActions(page,'upload');
+ await page.evaluate(async()=>{await mailbox.edit('stories',true);mailbox.job=mailbox.submit()});
+ await page.waitForFunction(()=>mailbox.blocked,null,{timeout:5000});
+ const result=await page.evaluate(async()=>{
+  const m=mailbox;m.next();m.replace();await m.settle();
+  return [m.paths.length,m.paths[0].includes('ensaio'),m.requests.some(row=>row[1]==='update'),m.removals.length,!!document.getElementById('newDialog')];
+ });
+ expect(result).toEqual([1,false,false,0,true]);
+});
+for(const [lang,caption,save,story] of [['en','Caption','Save changes','Edit story'],['es','Descripción','Guardar cambios','Editar historia'],['pt','Legenda','Salvar alterações','Editar story']]){
+ test('owner handoff keeps the editor draft in '+lang,async({page})=>{
+  await prepareOwnerActions(page,'none');
+  await page.evaluate(async lang=>{
+   await mailbox.edit('stories');document.querySelector('[data-language="'+lang+'"]').click();
+  },lang);
+  await expect(page.locator('#editstoryform label').first()).toHaveText(caption,{timeout:2800});
+  await expect(page.locator('#editstoryform button[type="submit"]')).toHaveText(save,{timeout:2000});
+  await expect(page.locator('#modalroot h2')).toHaveText(story,{timeout:2000});
+  await expect(page.locator('#editstoryform textarea')).toHaveValue('Viagem #Sol #sol');
+  await page.evaluate(()=>mailbox.edit('posts').then(()=>{}));
+  await expect(page.locator('#editpostform label').first()).toHaveText(caption,{timeout:2000});
+  await expect(page.locator('#editpostform button[type=submit]')).toHaveText(save,{timeout:2000});
+ });
+}
+for(const kind of ['posts','stories']){
+ test('owner handoff keeps the '+kind+' editor usable after a rejected save through the real button',async({page})=>{
+  await prepareOwnerActions(page,'none');
+  await page.evaluate(async kind=>{mailbox.refuse=true;await mailbox.edit(kind)},kind);
+  const button=page.locator('[data-owner-dialog] button[type=submit]');
+  await button.click();
+  await expect(button).toBeEnabled({timeout:2500});
+  await expect(page.locator('[data-owner-dialog] textarea')).toHaveValue('Viagem #Sol #sol');
+  await page.evaluate(()=>{mailbox.refuse=false});
+  await button.click();
+  await expect(button).toHaveCount(0,{timeout:3000});
+  expect(await page.evaluate(()=>mailbox.requests.filter(r=>r[1]==='update').map(r=>r[2].author_id))).toEqual(['viewer','viewer']);
+ });
+}
