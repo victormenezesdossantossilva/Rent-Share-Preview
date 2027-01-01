@@ -1527,12 +1527,12 @@ test('new property photos stay on matching catalog rows and every local credit o
  await expect(card.locator('img')).toHaveAttribute('src',/\/assets\/stays\/grande-vista\.jpg$/);
  await expect(grid.locator('[data-resort="elsewhere"] .ss-landscape')).toBeVisible();
  await card.click();
- await expect(page.locator('.ss-photo-credit')).toHaveCount(2);
+ await expect(page.locator('.ss-photo-credit')).toHaveCount(3);
  await expect(page.locator('.ss-photo-credit').first()).toContainText('Arquivo 2015');
- await expect(page.locator('.resort-gallery img')).toHaveCount(1);
+ await expect(page.locator('.resort-gallery img')).toHaveCount(2);
  await page.goto(new URL('/creditos.html',baseURL).href);
  const articles=page.locator('article');
- expect(await articles.count()).toBeGreaterThanOrEqual(39);
+ expect(await articles.count()).toBeGreaterThanOrEqual(43);
  const missing=await articles.evaluateAll(async list=>{
   const result=await Promise.all(list.map(async a=>{
    const img=a.querySelector('img');img.loading='eager';
@@ -4434,4 +4434,66 @@ test('traveler center preserves changes saved in a second tab',async({page})=>{
  expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBe(value);
  await page.evaluate(()=>window.go('traveler'));
  await expect(page.locator('.tc-plan h3')).toHaveText('Natal');
+});
+
+test('archive credit follows the visible photo after a broken cover and never duplicates the gallery',async({page})=>{
+ test.skip(!offlineQA,'Local catalog fixture');
+ await page.setViewportSize({width:320,height:720});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.resorts=[{id:'qa-archive',is_catalog:true,name:'The Grandview at Las Vegas',city:'Las Vegas',country:'USA',
+   cover_url:'https://example.invalid/broken-cover.jpg',gallery_urls:['https://example.invalid/broken-second.jpg']}];
+  window.selectedResortId='qa-archive';await window.go('resort');
+ });
+ const cover=page.locator('.resort-detail-card'),gallery=page.locator('.resort-gallery');
+ await expect(cover.locator('img')).toHaveAttribute('src',/\/grandview\.jpg$/);
+ await expect(cover.locator('.ss-photo-credit')).toHaveCount(1);
+ await expect(cover.locator('.ss-photo-credit')).toHaveAttribute('href','/creditos.html#grandview');
+ await expect(cover.locator('.ss-photo-credit')).toContainText('Arquivo 2009');
+ await gallery.scrollIntoViewIfNeeded();
+ await expect(gallery.locator('img')).toHaveCount(1);
+ await expect(gallery.locator('img')).toHaveAttribute('src',/\/grandview-2\.jpg$/);
+ await expect(gallery.locator('.ss-photo-credit')).toContainText('Arquivo 2025');
+ await expect(gallery.locator('.ss-photo-credit')).toHaveAttribute('href','/creditos.html#grandview-2');
+ expect(await gallery.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+});
+
+test('archive credit labels the complex, not an individual unit, in three languages',async({page})=>{
+ test.skip(!offlineQA,'Local catalog fixture');
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  const row={name:'Anfi Resorts',city:'Mogan',country:'Spain',is_catalog:true};
+  window.resorts=[{...row,id:'qa'}, {...row,id:'other',city:'Madrid'}];
+  window.selectedResortId='qa';await window.go('resort');
+ });
+ const credit=page.locator('.resort-detail-card .ss-photo-credit');
+ for(const [lang,text] of [['pt','Vista do complexo Anfi del Mar'],['en','View of the Anfi del Mar complex'],['es','Vista del complejo Anfi del Mar']]){
+  await page.evaluate(lang=>window.translateSwapStay(lang),lang);
+  await expect(credit).toContainText(text);
+  await expect(credit).toContainText('2011');
+  await expect(credit).toHaveAttribute('href','/creditos.html#anfi-del-mar');
+ }
+ await page.evaluate(async()=>{window.selectedResortId='other';await window.go('resort')});
+ await expect(page.locator('.ss-photo-credit')).toHaveCount(0);
+ await expect(page.locator('.resort-detail-card .ss-landscape')).toBeVisible();
+});
+
+test('archive credit and broken thumbnail leave together without affecting another photo',async({page})=>{
+ test.skip(!offlineQA,'Local catalog fixture');
+ await page.route('**/assets/stays/ko-olina-2.jpg',r=>r.fulfill({status:404,body:''}));
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.resorts=[{id:'qa-k',name:"Marriott's Ko Olina Beach Club",city:'Kapolei',country:'USA',is_catalog:true}];
+  window.selectedResortId='qa-k';await window.go('resort');
+ });
+ const gallery=page.locator('.resort-gallery');
+ await gallery.scrollIntoViewIfNeeded();
+ await expect(gallery.locator('img')).toHaveCount(1);
+ await expect(gallery.locator('img')).toHaveAttribute('src',/\/ko-olina-3\.jpg$/);
+ await expect(gallery.locator('.ss-photo-credit')).toHaveAttribute('href','/creditos.html#ko-olina-3');
+ await expect(page.locator('a[href="/creditos.html#ko-olina-2"]')).toHaveCount(0);
+ await expect(page.locator('.resort-detail-card .ss-photo-credit')).toHaveAttribute('href','/creditos.html#ko-olina');
 });

@@ -856,7 +856,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270101-global-v29');
+const staysModule=()=>import('./stays.js?v=20270101-global-v30');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -1388,19 +1388,36 @@ async function resortDetails(){
  const offers=user&&!r.guideOnly?market.filter(l=>linkedIds.includes(l.resort_id)):[];
  const photo=r.cover_url;
  const gallery=r.gallery_urls;
- const credits=[photo,...gallery].filter(url=>url.startsWith(location.origin+'/assets/stays/'));
- const archiveYears={"araxa":2009,"wish-bahia":2017,"wish-bahia-2":2017,"tahiti-village":2010,"grandview":2009,"grand-chateau":2010,"grand-chateau-2":2015,"mountainside":2013,"mountainside-2":2013,"flamingo":2015,"lagunamar":2016,"grand-desert":2022,"beachplace":2016,"grande-vista":2015,"grande-vista-2":2016,"ko-olina":2016,"ko-olina-2":2022,"acqua-beach-park":2013,"oceani-beach-park":2014,"suites-beach-park":2013,"rio-othon":2017,"rio-othon-2":2017,"rio-othon-3":2017,"itaipava":2012,"santinho":2013,"marbella":2011,"marbella-2":2011,"ville-france":2010,"massanutten":2010};
- const attribution=credits.map((src,i)=>{
-  const slug=new URL(src).pathname.split('/').pop().slice(0,-4);
-  const year=Object.hasOwn(archiveYears,slug)?archiveYears[slug]:null;
-  const label=({en:'Photo credits',es:'Créditos de la foto'})[appLanguage]||'Créditos da foto';
-  const archive=({en:'Archive',es:'Archivo'})[appLanguage]||'Arquivo';
-  return '<a class="ss-photo-credit" href="/creditos.html#'+esc(slug)+'" target="_blank" rel="noopener noreferrer">'+
-   (year?archive+' '+year+' · ':'')+label+(credits.length>1?' '+(i+1):'')+' ↗</a>';
- }).join('');
+ const archiveYears={"araxa":2009,"wish-bahia":2017,"wish-bahia-2":2017,"tahiti-village":2010,"grandview":2009,"grand-chateau":2010,"grand-chateau-2":2015,"mountainside":2013,"mountainside-2":2013,"flamingo":2015,"lagunamar":2016,"grand-desert":2022,"beachplace":2016,"grande-vista":2015,"grande-vista-2":2016,"ko-olina":2016,"ko-olina-2":2022,"acqua-beach-park":2013,"oceani-beach-park":2014,"suites-beach-park":2013,"rio-othon":2017,"rio-othon-2":2017,"rio-othon-3":2017,"itaipava":2012,"santinho":2013,"marbella":2011,"marbella-2":2011,"ville-france":2010,"massanutten":2010,"grandview-2":2025,"grande-vista-3":2019,"ko-olina-3":2022,"anfi-del-mar":2011};
+ function creditFor(url){
+  if(!url?.startsWith(location.origin+'/assets/stays/'))return '';
+  const slug=new URL(url).pathname.split('/').pop().slice(0,-4);
+  if(!/^[a-z0-9-]+$/.test(slug))return '';
+  return '<a data-no-translate data-archive-credit="'+slug+'" class="ss-photo-credit" href="/creditos.html#'+slug+'" target="_blank" rel="noopener noreferrer"></a>';
+ }
+ function bindCredits(){
+  $('main').querySelectorAll('[data-archive-credit]').forEach(link=>{
+   const slug=link.dataset.archiveCredit,year=archiveYears[slug];
+   const update=()=>{
+    const context=slug==='anfi-del-mar'?resetText('Vista do complexo Anfi del Mar','View of the Anfi del Mar complex','Vista del complejo Anfi del Mar')+' · ':'';
+    const archive=year?resetText('Arquivo','Archive','Archivo')+' '+year+' · ':'';
+    link.textContent=context+archive+resetText('Créditos da foto','Photo credits','Créditos de la foto')+' ↗';
+   };
+   link.addEventListener('ss-panel-language',update);update();
+  });
+  const note=$('main').querySelector('[data-archive-note]');
+  if(note){
+   const update=()=>{note.textContent=resetText('Fotos de arquivo podem mostrar instalações anteriores a reformas.','Archive photos may show the property before renovations.','Las fotos de archivo pueden mostrar las instalaciones antes de una reforma.')};
+   note.addEventListener('ss-panel-language',update);update();
+  }
+ }
+ const attribution=creditFor(photo);
  const amenities=Array.isArray(r.amenities)?r.amenities:[];
  const differentiators=Array.isArray(r.differentiators)?r.differentiators:[];
- const galleryIsProject=/obras|construção|desenvolvimento|maquetes|renderizaç/i.test(r.operational_status||'');const galleryIsKawana=/Kawana Residence/i.test(r.name);const galleryIsPipa=/Pipa Island/i.test(r.name);const galleryTitle=galleryIsKawana?'Kawana Park — estrutura de lazer associada':galleryIsProject?'Imagens do projeto — renderizações':galleryIsPipa?'Imagens institucionais e de divulgação':'Fotos do empreendimento';const galleryNote=galleryIsKawana?'Fotos oficiais do parque aquático Kawana Park. O residencial Kawana Residence é um empreendimento separado e está em construção.':galleryIsProject?'Imagens ilustrativas de projeto/maquete; não representam necessariamente instalações concluídas ou em operação.':galleryIsPipa?'Imagens institucionais; confirme com a GAV quais ambientes já estão liberados para hospedagem.':'Imagens de páginas oficiais e fontes editoriais identificadas.';const galleryHtml=gallery.length?'<section class="resort-info-section"><h2>'+galleryTitle+'</h2><div class="resort-gallery">'+gallery.map((url,i)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="'+esc(url)+'" alt="Imagem '+(i+1)+' de '+esc(r.name)+'"></a>').join('')+'</div><small class="muted">'+galleryNote+'</small></section>':'';
+ const galleryIsProject=/obras|construção|desenvolvimento|maquetes|renderizaç/i.test(r.operational_status||'');const galleryIsKawana=/Kawana Residence/i.test(r.name);const galleryIsPipa=/Pipa Island/i.test(r.name);const galleryTitle=galleryIsKawana?'Kawana Park — estrutura de lazer associada':galleryIsProject?'Imagens do projeto — renderizações':galleryIsPipa?'Imagens institucionais e de divulgação':'Fotos do empreendimento';const galleryNote=galleryIsKawana?'Fotos oficiais do parque aquático Kawana Park. O residencial Kawana Residence é um empreendimento separado e está em construção.':galleryIsProject?'Imagens ilustrativas de projeto/maquete; não representam necessariamente instalações concluídas ou em operação.':galleryIsPipa?'Imagens institucionais; confirme com a GAV quais ambientes já estão liberados para hospedagem.':'Imagens de páginas oficiais e fontes editoriais identificadas.';const archiveGallery=gallery.some(creditFor)&&!galleryIsKawana&&!galleryIsProject&&!galleryIsPipa;
+ const galleryHtml=gallery.length?'<section class="resort-info-section"><h2>'+galleryTitle+'</h2><div class="resort-gallery">'+gallery.map((url,i)=>
+  '<figure style="margin:0;min-width:0;overflow-wrap:anywhere"><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(url)+'" alt="'+resetText('Imagem','Image','Imagen')+' '+(i+1)+' · '+esc(r.name)+'"></a>'+creditFor(url)+'</figure>'
+ ).join('')+'</div>'+(archiveGallery?'<small data-no-translate data-archive-note class="muted"></small>':'<small class="muted">'+galleryNote+'</small>')+'</section>':'';
  const amenitiesHtml=amenities.length?'<section class="resort-info-section"><h2>Estrutura e lazer</h2><div class="resort-tags">'+amenities.map(x=>'<span class="resort-tag">'+esc(x)+'</span>').join('')+'</div></section>':'';
  const differentiatorsHtml=differentiators.length?'<section class="resort-info-section"><h2>O que torna este resort especial</h2><ul class="resort-bullets">'+differentiators.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></section>':'';
  const mapQuery=[r.name,r.address,r.city,r.state,r.country||'Brasil'].filter(Boolean).join(', ');
@@ -1409,7 +1426,8 @@ async function resortDetails(){
  const addressHtml=r.address?'<p class="resort-address">📍 '+esc(r.address)+'</p>':'<p class="resort-address">📍 '+esc([r.city,r.state,r.country||'Brasil'].filter(Boolean).join(', '))+' · endereço completo a confirmar</p>';
  const locationHtml='<section class="resort-info-section resort-location"><h2>Localização e como chegar</h2><div class="resort-map-frame"><iframe title="Mapa de '+esc(r.name)+'" src="https://www.google.com/maps?q='+encodeURIComponent(mapQuery)+'&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:12px"><a class="btn light" href="'+mapSearch+'" target="_blank" rel="noopener noreferrer">Abrir no Google Maps ↗</a><a class="btn blue" href="'+mapDirections+'" target="_blank" rel="noopener noreferrer">Como chegar ↗</a></div><small class="muted">A posição é pesquisada pelo nome e endereço disponíveis. Confira o ponto indicado no Google Maps antes de iniciar a viagem.</small></section>';
  const ratingHtml=r.rating?'<span class="pill">★ '+esc(r.rating)+(r.review_count?' · '+esc(r.review_count)+' avaliações':'')+'</span>':'<span class="pill">Avaliações ainda não verificadas</span>';
- $('main').innerHTML='<button class="btn light" data-page="explore">← Voltar ao catálogo</button><article class="card resort-detail-card" style="padding:0;overflow:hidden;margin-top:12px">' +stayPhoto(photo||gallery[0],r.name,'data-stay="'+esc(r.id)+'" style="width:100%;max-height:420px;object-fit:cover"')+attribution+'<div class="resort-detail-intro"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h1>'+esc(r.name)+'</h1><p class="muted">📍 '+esc([r.city,r.state,r.country].filter(Boolean).join(', '))+'</p>'+addressHtml+'<p>'+esc(r.description||'Informações detalhadas serão atualizadas.')+'</p><div class="row resort-meta" style="flex-wrap:wrap"><span class="pill">'+esc(r.operational_status||'Situação não verificada')+'</span>'+ratingHtml+(safeStayUrl(r.website_url)?'<a class="btn light sm" href="'+esc(r.website_url)+'" target="_blank" rel="noopener noreferrer">Site oficial ↗</a>':'')+(safeStayUrl(r.source_url)?'<a class="btn light sm" href="'+esc(r.source_url)+'" target="_blank" rel="noopener noreferrer">Mais informações ↗</a>':'')+'</div></div></article>'+locationHtml+galleryHtml+amenitiesHtml+differentiatorsHtml+(r.guideOnly?'':'<div class="section"><h2>Semanas para aluguel e troca</h2></div>'+(user?'<div class="muted small" style="margin-bottom:12px">'+offers.length+' oferta(s) ativa(s) publicada(s) neste empreendimento</div><div class="grid">'+(offers.map(listingCard).join('')||'<div class="card empty">Ainda não há semanas anunciadas para este empreendimento. Seja o primeiro proprietário a publicar uma oferta.</div>')+'</div><div class="notice">Somente semanas publicadas por proprietários aparecem aqui. A disponibilidade depende da confirmação do anunciante e das regras do empreendimento.</div>':'<div class="card empty"><p>Entre na sua conta para consultar semanas reais anunciadas para aluguel ou troca neste empreendimento.</p><button class="btn blue" data-authopen>Entrar para ver semanas</button></div>'));
+ $('main').innerHTML='<button class="btn light" data-page="explore">← Voltar ao catálogo</button><article class="card resort-detail-card" style="padding:0;overflow:hidden;margin-top:12px">' +stayPhoto(photo||gallery[0],r.name,'data-stay-hero data-stay="'+esc(r.id)+'" style="width:100%;max-height:420px;object-fit:cover"')+attribution+'<div class="resort-detail-intro"><span class="pill">'+esc(r.model||'Hotel / resort')+'</span><h1>'+esc(r.name)+'</h1><p class="muted">📍 '+esc([r.city,r.state,r.country].filter(Boolean).join(', '))+'</p>'+addressHtml+'<p>'+esc(r.description||'Informações detalhadas serão atualizadas.')+'</p><div class="row resort-meta" style="flex-wrap:wrap"><span class="pill">'+esc(r.operational_status||'Situação não verificada')+'</span>'+ratingHtml+(safeStayUrl(r.website_url)?'<a class="btn light sm" href="'+esc(r.website_url)+'" target="_blank" rel="noopener noreferrer">Site oficial ↗</a>':'')+(safeStayUrl(r.source_url)?'<a class="btn light sm" href="'+esc(r.source_url)+'" target="_blank" rel="noopener noreferrer">Mais informações ↗</a>':'')+'</div></div></article>'+locationHtml+galleryHtml+amenitiesHtml+differentiatorsHtml+(r.guideOnly?'':'<div class="section"><h2>Semanas para aluguel e troca</h2></div>'+(user?'<div class="muted small" style="margin-bottom:12px">'+offers.length+' oferta(s) ativa(s) publicada(s) neste empreendimento</div><div class="grid">'+(offers.map(listingCard).join('')||'<div class="card empty">Ainda não há semanas anunciadas para este empreendimento. Seja o primeiro proprietário a publicar uma oferta.</div>')+'</div><div class="notice">Somente semanas publicadas por proprietários aparecem aqui. A disponibilidade depende da confirmação do anunciante e das regras do empreendimento.</div>':'<div class="card empty"><p>Entre na sua conta para consultar semanas reais anunciadas para aluguel ou troca neste empreendimento.</p><button class="btn blue" data-authopen>Entrar para ver semanas</button></div>'));
+ bindCredits();
  if(user&&!r.guideOnly)await track('view_resort',r.city,selectedResortId)
 }
 

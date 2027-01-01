@@ -918,3 +918,5 @@ body:has(#modalroot .story-viewer){overflow:hidden}
 
 .ss-club-room-offer>span:last-child{display:grid;flex:1;min-width:0;width:auto;height:auto;gap:3px;background:none;place-items:start;overflow-wrap:anywhere}
 .ss-club-room-offer>img,.ss-club-room-offer>.swap-club-offer-placeholder{flex:none;width:58px;height:54px}
+.resort-gallery figure>a.ss-photo-credit{background:transparent;border-radius:0;min-height:0;height:auto;line-height:1.45;padding:8px 2px;text-align:left;white-space:normal}
+.resort-gallery figure>a.ss-photo-credit:focus-visible{outline:2px solid currentColor;outline-offset:1px}

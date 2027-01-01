@@ -53,7 +53,7 @@ async function translateSwapStay(lang,save=true,root=document.body){
  if(save)try{localStorage.setItem('swapstay-language',appLanguage)}catch(e){}
  document.documentElement.lang=appLanguage==='pt'?'pt-BR':appLanguage==='en'?'en':'es';
  compactLabels();
- if(save)document.querySelectorAll('.traveler-center,#ssClubRoom').forEach(panel=>panel.dispatchEvent(new Event('ss-panel-language')));
+ if(save)document.querySelectorAll('.traveler-center,#ssClubRoom,[data-archive-credit],[data-archive-note]').forEach(panel=>panel.dispatchEvent(new Event('ss-panel-language')));
  const dictionary=await loadTranslations();
  if(!dictionary){appLanguage='pt';document.documentElement.lang='pt-BR';compactLabels();return}
  const escapeRegExp=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -377,7 +377,7 @@ async function callApi(op,body,expectedOwner){
 function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20270101-global-v29').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20270101-global-v30').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 function resetText(pt,en,es){return ({pt,en,es})[appLanguage]||pt}
 function showPasswordForm(){
@@ -849,15 +849,15 @@ const catalogPhotography=[
  {"name":"Wish Hotel da Bahía by GJP","city":"Salvador","country":"BR","files":["wish-bahia","wish-bahia-2"]},
  {"name":"Wish Hotel da Bahía by GJP LG","city":"Salvador","country":"BR","files":["wish-bahia","wish-bahia-2"]},
  {"name":"Somerpointe Resort - Tahiti Village","city":"Las Vegas","country":"USA","files":["tahiti-village"]},
- {"name":"The Grandview at Las Vegas","city":"Las Vegas","country":"USA","files":["grandview"]},
+ {"name":"The Grandview at Las Vegas","city":"Las Vegas","country":"USA","files":["grandview","grandview-2"]},
  {"name":"Marriott's Grand Chateau","city":"Las Vegas","country":"USA","files":["grand-chateau","grand-chateau-2"]},
  {"name":"Marriott's MountainSide","city":"Park City","country":"USA","files":["mountainside","mountainside-2"]},
  {"name":"Flamingo, a Hilton Grand Vacations Club","city":"Las Vegas","country":"USA","files":["flamingo"]},
  {"name":"The Westin Lagunamar Ocean Resort","city":"Cancun","country":"Mexico","files":["lagunamar"]},
  {"name":"Club Wyndham Grand Desert","city":"Las Vegas","country":"USA","files":["grand-desert"]},
  {"name":"Marriott's BeachPlace Towers","city":"Fort Lauderdale","country":"USA","files":["beachplace"]},
- {"name":"Marriott's Grande Vista","city":"Orlando","country":"USA","files":["grande-vista","grande-vista-2"]},
- {"name":"Marriott's Ko Olina Beach Club","city":"Kapolei","country":"USA","files":["ko-olina","ko-olina-2"]},
+ {"name":"Marriott's Grande Vista","city":"Orlando","country":"USA","files":["grande-vista","grande-vista-2","grande-vista-3"]},
+ {"name":"Marriott's Ko Olina Beach Club","city":"Kapolei","country":"USA","files":["ko-olina","ko-olina-2","ko-olina-3"]},
  {"name":"Acqua Beach Park Resort","city":"Aquiraz","country":"Brasil","files":["acqua-beach-park"]},
  {"name":"Beach Park Acqua","city":"AQUIRAZ","country":"BR","files":["acqua-beach-park"]},
  {"name":"Oceani Beach Park Resort","city":"Aquiraz","country":"Brasil","files":["oceani-beach-park"]},
@@ -872,7 +872,8 @@ const catalogPhotography=[
  {"name":"Costao do Santinho Resort, Golf & Spa (DB81)","city":"Florianopolis","country":"BR","files":["santinho"]},
  {"name":"Marriott's Marbella Beach Resort","city":"Marbella","country":"Spain","files":["marbella","marbella-2"]},
  {"name":"Marriott's Village d'Ile-de-France","city":"Bailly-Romainvilliers","country":"France","files":["ville-france"]},
- {"name":"Massanutten Resort","city":"McGaheysville","country":"USA","files":["massanutten"]}
+ {"name":"Massanutten Resort","city":"McGaheysville","country":"USA","files":["massanutten"]},
+ {"name":"Anfi Resorts","city":"Mogan","country":"Spain","files":["anfi-del-mar"]}
 ];
 const catalogPath=slug=>'/assets/stays/'+slug+'.jpg';
 const localStayPaths=new Set([...localStays.map(row=>row.cover_url),...catalogPhotography.flatMap(row=>row.files.map(catalogPath))]);
@@ -1029,10 +1030,28 @@ document.addEventListener('error',event=>{
   img.outerHTML=emptyOfferPhoto(img.closest('.swap-club-offer,.ss-club-room-offer'));
   return;
  }
+ // Use only the gallery rendered with this card, even if the catalog refreshed.
+ if(img.hasAttribute('data-stay-hero')){
+  const hero=img.closest('.resort-detail-card');
+  if(!hero?.isConnected)return;
+  hero.querySelector('.ss-photo-credit')?.remove();
+  const gallery=hero.parentElement.querySelector('.resort-gallery');
+  const first=gallery?.querySelector('figure');
+  const next=safeStayUrl(first?.querySelector('img')?.src);
+  if(first){
+   const credit=first.querySelector('.ss-photo-credit');
+   if(credit)img.after(credit);
+   first.remove();
+   if(!gallery.childElementCount)gallery.closest('section')?.remove();
+  }
+  if(next&&next!==img.src){img.removeAttribute('srcset');img.removeAttribute('sizes');img.src=next}
+  else img.outerHTML=stayVisual();
+  return;
+ }
  const tile=img.closest('.resort-gallery a');
  if(tile){
   const gallery=tile.closest('.resort-gallery');
-  tile.remove();
+  (tile.closest('figure')||tile).remove();
   if(!gallery.childElementCount)gallery.closest('section')?.remove();
   return;
  }
@@ -1604,13 +1623,13 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20270101-global-v29';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20270101-global-v30';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20270101-global-v29&retry='+secondaryRetries):import('/secondary-screens.js?v=20270101-global-v29')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20270101-global-v30&retry='+secondaryRetries):import('/secondary-screens.js?v=20270101-global-v30')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>{
@@ -2067,7 +2086,7 @@ function ensureLumaStyles(){
 async function ensureLuma(){
  if(!lumaModulePromise)lumaModulePromise=(async()=>{
   await ensureLumaStyles();
-  const module=await import('/luma.js?v=20270101-global-v29');
+  const module=await import('/luma.js?v=20270101-global-v30');
   return module.initLuma({sb,toast,getUser:()=>user,getLanguage:()=>appLanguage});
  })().catch(error=>{lumaModulePromise=null;throw error});
  return lumaModulePromise;
