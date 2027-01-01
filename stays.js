@@ -75,7 +75,9 @@ export async function hostEditor(rows,original=null){
  '<label><input type="checkbox" name="rights" required> Tenho autorização para oferecer esta hospedagem e publicar a foto.</label>'+
  '<p role="alert" id="stay-error"></p><div class="stay-actions"><button type="button" class="btn light" data-close>Cancelar</button><button type="submit" class="btn blue">Salvar anúncio</button></div>';
  modal(original?'Editar anúncio':'Anunciar hospedagem','<form id="stay-editor">'+body+'</form>');
- const form=$('stay-editor'),controls=form.elements,alert=$('stay-error');
+ const form=$('stay-editor'),controls=form.elements,alert=$('stay-error'),route=window.navigationVersion;
+ const active=()=>form.isConnected&&!window.__ssSignedOut&&user?.id===owner&&route===window.navigationVersion;
+ const submit=form.querySelector('[type=submit]');
  if(original)for(const [key,v] of Object.entries(original))if(v!=null&&controls[key]&&key!=='amenities')controls[key].value=v;
  for(const c of form.querySelectorAll('[name=amenities]'))c.checked=!!original?.amenities?.includes(c.value);
  const sync=()=>{
@@ -87,7 +89,8 @@ export async function hostEditor(rows,original=null){
  };
  controls.property_type.onchange=controls.offer_mode.onchange=sync;sync();
  form.addEventListener('submit',async e=>{
-  e.preventDefault();if(form.dataset.inflight)return;form.dataset.inflight='1';
+  e.preventDefault();if(form.dataset.inflight||!active())return;
+  form.dataset.inflight='1';submit.disabled=true;form.setAttribute('aria-busy','true');alert.textContent='';
   const data=new FormData(form),get=k=>String(data.get(k)||'').trim(),photo=data.get('photo');
   let path;
   try{
@@ -100,24 +103,30 @@ export async function hostEditor(rows,original=null){
     if(photo.size>8388608||!['image/png','image/jpeg','image/webp'].includes(photo.type))throw Error('Use JPG, PNG ou WEBP de até 8 MB.');
     try{const bitmap=await createImageBitmap(photo);bitmap.close()}
     catch{throw Error('Use JPG, PNG ou WEBP de até 8 MB.')}
+    if(!active())return;
     path=owner+'/host-properties/'+crypto.randomUUID()+'.'+photo.type.split('/')[1];
     const bucket=sb.storage.from('listing-images'),up=await bucket.upload(path,photo,{upsert:false});
+    if(!active())return;
     if(up.error)throw Error('Não foi possível enviar a foto.');
     photos=[bucket.getPublicUrl(path).data.publicUrl];
    }
-   if(!form.isConnected||owner!==user?.id)return;
+   if(!active())return;
    const payload=Object.fromEntries(['title','description','property_type','space_kind','city','state','country','offer_mode','available_from','available_to'].map(k=>[k,get(k)]));
    const rental=payload.offer_mode!=='exchange';
    Object.assign(payload,{min_nights:+get('min_nights'),guests:+get('guests'),nightly_rate:rental?+get('nightly_rate'):null,rate_currency:rental?get('rate_currency'):null,amenities:data.getAll('amenities'),photo_urls:photos,publication_status:'published'});
    const table=sb.from('host_properties');
    const result=await (original?table.update(payload).eq('id',original.id).eq('owner_id',owner):table.insert({...payload,owner_id:owner,address:''})).select('id').single();
+   if(!active())return;
    if(result.error||!result.data?.id){
     if(path&&result.status>=400&&result.status<500)await sb.storage.from('listing-images').remove([path]);
     throw Error(result.error?.message?.includes('cpf_registration_required')?'Confirme sua identidade em Configurações.':'Não foi possível confirmar a publicação. Confira seus anúncios antes de repetir.');
    }
-   if(user?.id!==owner||!form.isConnected)return;
    closeModal();toast('Anúncio salvo.');await go('weeks');
-  }catch(error){alert.textContent=error.message||'Confira os dados e tente novamente.'}finally{delete form.dataset.inflight}
+  }catch(error){
+   if(active())alert.textContent=error.message||'Confira os dados e tente novamente.';
+  }finally{
+   delete form.dataset.inflight;submit.disabled=false;form.removeAttribute('aria-busy');
+  }
  });
 }
 export const baseFields='id,owner_id,property_type,title,description,city,state,country,photo_urls,resort_id';

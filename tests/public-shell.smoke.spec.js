@@ -1139,20 +1139,24 @@ test('profile editor handles duplicate usernames, private fields and small viewp
     expect(await form.evaluate(f=>f.scrollWidth<=f.clientWidth+1)).toBeTruthy();
   }
 });
-test('host can prepare a one-night apartment for both modes and keep week-only flow separate',async({page})=>{
+async function prepareSingleNight(page){
+ test.skip(!offlineQA,'Local listing services');
  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await expect(page.locator('#homeSearchInput')).toBeVisible();
  // Exercise the staged API only against the service doubles below.
  await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='stay_categories'});
  await page.waitForFunction(()=>!!window.go);
  await page.evaluate(async()=>{
   await window.__swapstayEnsureSecondaryScreens();
   window.user={id:'aa'};window.profile={id:'aa',account_roles:['host']};
+  window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'test-only'}}});
+  window.stayUploads=[];window.stayInserts=[];
   window.sb.rpc=async()=>({data:[]});
   window.sb.from=t=>{
    const data=t==='stay_categories'?[{code:'apartment',pt:'Apartamento',en:'Apartment',es:'Departamento',minimum_nights:1},{code:'multiproperty',pt:'Multipropriedade',minimum_nights:7}]:[];
-   const q=new Proxy({},{get(o,k){if(k==='then')return done=>done({data,error:null});return (...args)=>{if(k==='insert')window.newStay=args[0];if(k==='single')return {data:{id:'save1'}};return q}}});return q;
+   const q=new Proxy({},{get(o,k){if(k==='then')return done=>done({data,error:null});return (...args)=>{if(t==='host_properties'&&k==='insert')window.stayInserts.push(args[0]);if(k==='single')return {data:{id:'save1'}};return q}}});return q;
   };
-  window.sb.storage.from=()=>({upload:async()=>({error:null}),getPublicUrl:()=>({data:{publicUrl:'https://example.invalid/room.png'}})});
+  window.sb.storage.from=()=>({upload:async path=>{window.stayUploads.push(path);return {error:null}},getPublicUrl:()=>({data:{publicUrl:'https://example.invalid/room.png'}})});
   await window.go('explore');
  });
  await page.locator('#community-stays button').filter({hasText:'Anunciar hospedagem'}).click();
@@ -1168,9 +1172,47 @@ test('host can prepare a one-night apartment for both modes and keep week-only f
  await form.locator('[name=nightly_rate]').fill('99.90');
  await form.locator('[name=available_from]').fill('2030-01-05');await form.locator('[name=available_to]').fill('2030-01-06');
  await form.locator('[name=photo]').setInputFiles('apple-touch-icon.png');await form.locator('[name=rights]').check();
+ await expect(form.locator('[name=rights]')).toBeChecked();
+ expect(await form.evaluate(f=>[...f.querySelectorAll(':invalid')].map(el=>el.name))).toEqual([]);
+ return form;
+}
+test('host can prepare a one-night apartment for both modes and keep week-only flow separate',async({page})=>{
+ const form=await prepareSingleNight(page);
  await form.locator('[type=submit]').click();
- await expect.poll(()=>page.evaluate(()=>window.newStay)).toMatchObject({property_type:'apartment',offer_mode:'both',nightly_rate:99.9,min_nights:1,owner_id:'aa'});
+ await expect.poll(()=>page.evaluate(()=>({
+   error:document.querySelector('#stay-error')?.textContent||'',
+   uploads:window.stayUploads.length,inserts:window.stayInserts.length
+ }))).toEqual({error:'',uploads:1,inserts:1});
+ const {payload,path}=await page.evaluate(()=>({payload:stayInserts[0],path:stayUploads[0]}));
+ expect(path).toMatch(/^aa\/host-properties\/[a-f0-9-]+\.png$/);
+ expect(payload).toMatchObject({property_type:'apartment',offer_mode:'both',nightly_rate:99.9,min_nights:1,owner_id:'aa',photo_urls:['https://example.invalid/room.png']});
 });
+for(const action of ['close','switch','repeat']){
+ test('stay photo validation handles '+action+' while decoding',async({page})=>{
+  const form=await prepareSingleNight(page);
+  await form.evaluate(f=>{
+   const decode=window.createImageBitmap.bind(window);
+   window.createImageBitmap=async photo=>{
+    await new Promise(done=>{window.allowDecode=done});
+    return decode(photo);
+   };
+   f.requestSubmit();f.requestSubmit();
+  });
+  await page.waitForFunction(()=>!!window.allowDecode);
+  const result=await form.evaluate(async(f,action)=>{
+   if(action==='close')window.closeModal();
+   if(action==='switch')window.user={id:'bb'};
+   window.allowDecode();
+   await new Promise(done=>{
+    if(!f.dataset.inflight)return done();
+    const obs=new MutationObserver(()=>{if(!f.dataset.inflight){obs.disconnect();done()}});
+    obs.observe(f,{attributes:true});
+   });
+   return [stayUploads.length,stayInserts.length];
+  },action);
+  expect(result).toEqual(action==='repeat'?[1,1]:[0,0]);
+ });
+}
 test('catalog defers later cards, labels illustrations and handles unavailable photos',async({page})=>{
  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
  await page.waitForFunction(()=>!!window.go);
@@ -2005,6 +2047,8 @@ test('Explore lets a phone select the right Santa Maria without losing dates or 
  await locations.getByRole('button',{name:/Rio Grande do Sul/}).click();
  const input=page.locator('#exploresearch');
  await expect(input).toHaveValue('aluguel em Santa Maria em julho, RS');
+ await expect(input).toHaveAttribute('data-world-geocoder','1');
+ await expect(page.locator('.explore-search-wrap .world-place-menu.open')).toHaveCount(0);
  await expect(listings).toHaveCount(1);await expect(listings).toHaveAttribute('data-listing','south');
  await expect(page.locator('.explore-resort-grid [data-resort="north"]')).toHaveCount(0);
  await expect(page.locator('.explore-resort-grid [data-resort="south"]')).toHaveCount(1);
@@ -2934,7 +2978,11 @@ test('recovery rejects incomplete or refused links without reusing another sessi
  await expect(page.locator('#newpassword')).toBeHidden();
  expect(await page.evaluate(()=>location.hash)).toBe('');
  expect(state.updates).toBe(0);
+ expect(state.rest).toBe(0);
  expect(state.logouts).toEqual([]);
+ await page.locator('#closeauth').click();
+ await expect(page.locator('#auth')).toBeHidden();
+ await expect.poll(()=>state.rest).toBeGreaterThan(0);
 });
 test('recovery explains an expired link without repeating service details',async({page})=>{
  await page.goto(baseURL+'/#error=access_denied&error_code=otp_expired&error_description=raw+service+error');
@@ -3166,3 +3214,398 @@ test('session resume gets a fresh login in both tabs after signing out locally',
   expect(await current.evaluate(key=>[localStorage.getItem(key),sessionStorage.getItem('swapstay-active-chat')],tabAuthKey)).toEqual([null,null]);
  }
 });
+
+async function prepareProfileHandoff(page,waitFor){
+  test.skip(!offlineQA,'Local profile services');
+  await page.setViewportSize({width:360,height:760});
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await enterPublicApp(page);
+  await expect(page.locator('#homeSearchInput')).toBeVisible();
+  await page.evaluate(waitFor=>{
+    const me='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const ana='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const bia='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const clara='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    window.user={id:me};
+    window.profile={id:me,username:'viajante',cpf_registered:true};
+    let release;
+    const gate=new Promise(done=>{release=done});
+    const f=window.handoff={me,ana,bia,clara,release,writes:[],blocked:false,settled:false};
+    const person=id=>({id,username:id===ana?'ana':id===bia?'bia':'clara',full_name:id===ana?'Ana':id===bia?'Bia':'Clara'});
+    const wait=async kind=>{
+      if(waitFor===kind&&!f.blocked){f.blocked=true;await gate;f.settled=true}
+    };
+    window.sb.rpc=async()=>({data:null,error:null});
+    window.sb.from=table=>{
+      const filter={};
+      let ids=[],head=false;
+      const q={
+        select:(fields,options)=>{head=options?.head;return q},
+        eq:(k,v)=>{filter[k]=v;return q},in:(k,v)=>{ids=v;return q},
+        gt:()=>q,order:()=>q,limit:()=>q,range:()=>q,
+        maybeSingle:async()=>{
+          if(table==='profiles'&&filter.id===ana)await wait('profile');
+          return {error:null,data:table==='profiles'?person(filter.id):null};
+        },
+        insert:async row=>{if(table==='follows'){f.writes.push(row);await wait('follow')}return {error:null}},
+        then:async done=>{
+          let data=[];
+          if(table==='follows'&&!head&&filter.following_id===ana)data=[{follower_id:clara}];
+          if(table==='follows'&&!head&&filter.follower_id===ana)data=[{following_id:bia}];
+          if(table==='profiles'&&ids.length){if(ids.includes(clara))await wait('people');data=ids.map(person)}
+          if(table==='posts'&&filter.author_id===ana&&waitFor==='media')data=[{id:'post1',content:'Memórias'}];
+          if(table==='post_media')await wait('media');
+          done({data,error:null,count:1});
+        }
+      };
+      return q;
+    };
+  },waitFor);
+}
+
+for(const stage of ['profile','media']){
+  test('profile handoff keeps the latest traveler on a late '+stage+' response',async({page})=>{
+    await prepareProfileHandoff(page,stage);
+    await page.evaluate(()=>{handoff.first=window.publicProfileModal(handoff.ana)});
+    await page.waitForFunction(()=>handoff.blocked);
+    await page.evaluate(()=>window.publicProfileModal(handoff.bia));
+    await expect(page.locator('.public-profile-handle')).toHaveText('@bia');
+    await page.evaluate(()=>{handoff.release();return handoff.first});
+    await expect(page.locator('.public-profile-handle')).toHaveText('@bia');
+    expect(await page.evaluate(()=>sessionStorage.getItem('swapstay-public-profile')===handoff.bia)).toBe(true);
+  });
+}
+
+for(const change of ['route','account']){
+  test('profile handoff discards a pending profile after changing '+change,async({page})=>{
+    await prepareProfileHandoff(page,'profile');
+    await page.evaluate(()=>{handoff.first=window.publicProfileModal(handoff.ana)});
+    await page.waitForFunction(()=>handoff.blocked);
+    await page.evaluate(async change=>{
+      if(change==='route')await window.go('help');
+      else window.user={id:handoff.bia};
+      handoff.release();await handoff.first;
+    },change);
+    await expect(page.locator('.public-profile-handle')).toHaveCount(0);
+    expect(await page.evaluate(()=>sessionStorage.getItem('swapstay-public-profile'))).toBeNull();
+  });
+}
+
+test('profile handoff ignores a connection list for the previous account',async({page})=>{
+  await prepareProfileHandoff(page,'people');
+  await page.evaluate(()=>window.publicProfileModal(handoff.ana));
+  await page.locator('.public-profile-stats [role=button]').first().click();
+  await page.waitForFunction(()=>handoff.blocked);
+  await page.evaluate(()=>{window.user={id:handoff.bia};handoff.release()});
+  await page.waitForFunction(()=>handoff.settled);
+  await expect(page.locator('#ssPeople .ss-person')).toHaveCount(0);
+});
+
+test('profile handoff keeps the selected connections tab and opens the chosen traveler',async({page})=>{
+  await prepareProfileHandoff(page,'people');
+  await page.evaluate(()=>window.publicProfileModal(handoff.ana));
+  await page.locator('.public-profile-stats [role=button]').first().click();
+  await page.waitForFunction(()=>handoff.blocked);
+  await page.locator('.ss-tabs button').nth(1).click();
+  await expect(page.locator('#ssPeople .ss-person')).toContainText('@bia');
+  await page.evaluate(()=>handoff.release());
+  await page.waitForFunction(()=>handoff.settled);
+  await page.locator('#ssPeople [data-publicprofile]').click();
+  await expect(page.locator('.public-profile-handle')).toHaveText('@bia');
+  await expect(page.locator('#ssPeople')).not.toBeVisible();
+});
+
+test('profile handoff isolates follow actions by account and suppresses repeated taps',async({page})=>{
+  await prepareProfileHandoff(page,'follow');
+  await page.evaluate(()=>window.publicProfileModal(handoff.ana));
+  await page.evaluate(()=>{handoff.first=window.followUser(handoff.ana,false)});
+  await page.waitForFunction(()=>handoff.blocked);
+  await page.evaluate(async()=>{
+    await window.followUser(handoff.ana,false);
+    window.user={id:handoff.bia};
+    await window.publicProfileModal(handoff.ana);
+    await window.followUser(handoff.ana,false);
+    handoff.release();await handoff.first;
+  });
+  expect(await page.evaluate(()=>handoff.writes.map(w=>w.follower_id))).toEqual(await page.evaluate(()=>[handoff.me,handoff.bia]));
+  await expect(page.locator('.public-follow-button')).toHaveAttribute('data-following','true');
+  await expect(page.locator('[data-followers-count]')).toHaveText('2');
+});
+
+for(const action of ['dismiss','switch']){
+ test('profile handoff stops a late notification after '+action,async({page})=>{
+  await prepareProfileHandoff(page,'unused');
+  await page.evaluate(async()=>{
+    const initial=sb.from;
+    handoff.readOwners=[];
+    sb.from=table=>{
+      if(table!=='notifications')return initial(table);
+      let writing=false;
+      const q={
+        select:()=>q,order:()=>q,limit:()=>q,is:()=>q,
+        update:()=>{writing=true;return q},
+        eq:(key,value)=>{if(key==='user_id')handoff.readOwners.push(value);return q},
+        then:async done=>{
+          if(writing)await new Promise(resolve=>{handoff.finish=resolve});
+          done({data:[{id:'m1',actor_id:handoff.ana,type:'message',conversation_id:'late',created_at:new Date().toISOString()}],error:null,count:1});
+        }
+      };return q;
+    };
+    await window.openSwapstayNoticePopover();
+  });
+  await page.locator('[data-pop-notice]').first().click();
+  await page.waitForFunction(()=>!!handoff.finish);
+  const result=await page.evaluate(async action=>{
+    if(action==='switch')window.user={id:handoff.bia};
+    else window.closeSwapstayNoticePopover();
+    handoff.finish();
+    await new Promise(r=>setTimeout(r,0));
+    return {owners:handoff.readOwners,active:window.page,me:handoff.me};
+  },action);
+  expect(result.owners).toEqual([result.me,result.me]);
+  expect(result.active).toBe('home');
+ });
+}
+test('profile handoff restores the count and allows a retry after a failed follow',async({page})=>{
+ await prepareProfileHandoff(page,'unused');
+ await page.evaluate(()=>window.publicProfileModal(handoff.ana));
+ const failed=await page.evaluate(async()=>{
+   const original=sb.from;
+   sb.from=t=>t==='follows'?{insert:async()=>({error:Error('offline')})}:original(t);
+   try{await window.followUser(handoff.ana,false);return false}
+   catch(e){return e.message==='offline'}finally{sb.from=original}
+ });
+ expect(failed).toBe(true);
+ await expect(page.locator('.public-follow-button')).toHaveAttribute('data-following','false');
+ await expect(page.locator('[data-followers-count]')).toHaveText('1');
+ await page.locator('.public-follow-button').click();
+ await expect(page.locator('[data-followers-count]')).toHaveText('2');
+ expect(await page.evaluate(()=>handoff.writes.length)).toBe(1);
+});
+
+async function lumaIdentity(page,mode){
+  test.skip(!offlineQA,'Local Luma services');
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await enterPublicApp(page);
+  await expect(page.locator('#homeSearchInput')).toBeVisible();
+  await page.evaluate(async mode=>{
+    const l=window.lumaTest={calls:[],consents:[],reads:[],mode,owner:'alice'};
+    const hold=async stage=>{if(mode===stage)await new Promise(done=>{l.release=done})};
+    window.user={id:'alice'};
+    const session=()=>({data:{session:{user:{id:l.owner},access_token:'fake-'+l.owner,expires_at:4102444800}}});
+    sb.auth.getSession=async()=>session();
+    sb.auth.refreshSession=async()=>{await hold('refresh');return session()};
+    Object.defineProperty(sb,'functions',{value:{},configurable:true});
+    sb.functions.invoke=async(name,{body,headers})=>{
+      l.calls.push({name,action:body.action,id:body.conversation_id,token:headers?.Authorization});
+      if(body.action==='history'){
+        await hold('history');
+        return {data:{conversation:{id:'alice-thread'},messages:[{role:'assistant',content:'Histórico de Alice'}]}};
+      }
+      if(mode==='refresh'&&l.calls.length===2)return {error:{status:401}};
+      await hold('chat');
+      return {data:{conversation_id:'answer-thread',answer:'Resposta privada de Alice'}};
+    };
+    const previous=sb.from;
+    sb.from=t=>t!=='luma_personalization_consents'?previous(t):{
+      select:()=>({eq:(_,id)=>({maybeSingle:async()=>{l.reads.push(id);return {data:mode==='consent'?null:{consented:false}}}})}),
+      upsert:async row=>{l.consents.push(row);return {error:null}}
+    };
+    l.api=await window.__swapstayEnsureLuma();
+    l.switchAccount=()=>{
+      window.user={id:'bob'};l.owner='bob';
+      window.dispatchEvent(new Event('ss-account-change'));
+    };
+    l.open=l.api.launch();
+    if(mode!=='history')await l.open;
+  },mode);
+}
+
+test('Luma identity ignores delayed history and clears private drafts on account switch',async({page})=>{
+ await lumaIdentity(page,'history');
+ await page.waitForFunction(()=>!!lumaTest.release);
+ const state=await page.evaluate(async()=>{
+   const l=lumaTest;
+   document.querySelector('#swapAiInput').value='Rascunho de Alice';
+   l.switchAccount();l.release();await l.open;
+   return [document.querySelector('#swapAiMessages').textContent,document.querySelector('#swapAiInput').value,l.reads];
+ });
+ expect(state).toEqual(['','',[]]);
+ await expect(page.locator('#swapAiPanel')).not.toHaveClass(/\bopen\b/);
+});
+test('Luma identity never retries the former conversation with a different token owner',async({page})=>{
+ await lumaIdentity(page,'refresh');
+ await page.locator('#swapAiInput').fill('Meu roteiro');
+ await page.locator('#swapAiComposer').evaluate(f=>f.requestSubmit());
+ await page.waitForFunction(()=>!!lumaTest.release);
+ await page.evaluate(()=>{lumaTest.owner='bob';lumaTest.release()});
+ await expect(page.locator('#swapAiInput')).toBeEnabled();
+ expect(await page.evaluate(()=>lumaTest.calls.map(c=>c.token))).toEqual(['Bearer fake-alice','Bearer fake-alice']);
+ await expect(page.locator('#swapAiMessages')).not.toContainText('Resposta privada de Alice');
+});
+test('Luma identity discards the previous answer after starting a new conversation',async({page})=>{
+ await lumaIdentity(page,'chat');
+ await page.locator('#swapAiInput').fill('Meu roteiro');
+ await page.locator('#swapAiComposer').evaluate(f=>f.requestSubmit());
+ await page.waitForFunction(()=>!!lumaTest.release);
+ await page.evaluate(async()=>{
+   document.querySelector('#swapAiNew').click();lumaTest.release();
+   await new Promise(r=>setTimeout(r,0));
+ });
+ await expect(page.locator('#swapAiInput')).toBeEnabled();
+ await expect(page.locator('#swapAiMessages')).not.toContainText('Resposta privada de Alice');
+ await page.evaluate(()=>{lumaTest.switchAccount()});
+ await expect(page.locator('#swapAiMessages')).toBeEmpty();
+});
+test('Luma identity keeps one consent prompt and prevents an old choice after sign-in changes',async({page})=>{
+ await lumaIdentity(page,'consent');
+ await page.evaluate(()=>lumaTest.api.launch());
+ await expect(page.locator('.swap-ai-consent')).toHaveCount(1);
+ const writes=await page.evaluate(()=>{
+   const old=document.querySelector('.swap-ai-consent-yes');
+   lumaTest.switchAccount();old.click();return lumaTest.consents;
+ });
+ expect(writes).toEqual([]);
+});
+test('Luma identity records one refusal in the active account and keeps chat available',async({page})=>{
+ await lumaIdentity(page,'consent');
+ await page.evaluate(()=>{const n=document.querySelector('.swap-ai-consent-no');n.click();n.click()});
+ await expect(page.locator('.swap-ai-consent')).toHaveCount(0);
+ expect(await page.evaluate(()=>lumaTest.consents)).toEqual([expect.objectContaining({user_id:'alice',consented:false,accepted_at:null})]);
+ await page.locator('#swapAiInput').fill('Meu roteiro');
+ await page.locator('#swapAiComposer').evaluate(f=>f.requestSubmit());
+ await expect(page.locator('#swapAiMessages')).toContainText('Resposta privada de Alice');
+ expect(await page.evaluate(()=>lumaTest.calls.at(-1))).toMatchObject({action:'chat',id:'alice-thread',token:'Bearer fake-alice'});
+});
+
+test('Luma identity keeps consent readable in three languages and saves a single approval',async({page})=>{
+ await lumaIdentity(page,'consent');
+ for(const [code,label] of [['en','Yes, save them'],['es','Sí, guardar'],['pt','Sim, pode guardar']]){
+  await page.evaluate(async code=>{
+   await window.translateSwapStay(code,false);
+   await lumaTest.api.launch();
+  },code);
+  await expect(page.locator('.swap-ai-consent-yes')).toHaveText(label);
+ }
+ await page.locator('.swap-ai-consent-yes').click();
+ await expect(page.locator('.swap-ai-consent')).toHaveCount(0);
+ expect(await page.evaluate(()=>lumaTest.consents)).toEqual([expect.objectContaining({user_id:'alice',consented:true,revoked_at:null})]);
+});
+test('Luma identity retries once when the renewed session belongs to the same member',async({page})=>{
+ await lumaIdentity(page,'refresh');
+ await page.locator('#swapAiInput').fill('Meu roteiro');
+ await page.locator('#swapAiComposer').evaluate(f=>f.requestSubmit());
+ await page.waitForFunction(()=>!!lumaTest.release);
+ await page.evaluate(()=>lumaTest.release());
+ await expect(page.locator('#swapAiMessages')).toContainText('Resposta privada de Alice');
+ expect(await page.evaluate(()=>lumaTest.calls.map(c=>c.token))).toEqual(Array(3).fill('Bearer fake-alice'));
+});
+
+for(const mode of ['native','fallback']){
+ test('location suggestions preserve mobile focus and selection during a delayed load '+mode,async({page})=>{
+  test.skip(!offlineQA,'Local geocoder fixture');
+  await page.setViewportSize({width:360,height:760});
+  if(mode==='fallback')await page.addInitScript(()=>{Element.prototype.moveBefore=undefined});
+  let resume;
+  const blocked=new Promise(r=>resume=r);
+  await page.route('**/world-geocoder.20261227.js*',async route=>{await blocked;await route.continue()});
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await enterPublicApp(page);
+  await expect(page.locator('#homeSearchInput')).toBeVisible();
+  await page.evaluate(()=>{
+   window.modal('Anúncio','<label>Cidade<input name="city"></label><label>País<input name="country"></label>');
+   const form=document.querySelector('#modalroot');
+   form.querySelector('[name=city]').focus();
+   const field=form.querySelector('[name=country]');
+   field.focus();field.value='Brazil';field.setSelectionRange(3,4);
+  });
+  resume();
+  const field=page.locator('#modalroot input[name=country]');
+  await expect(field).toHaveAttribute('data-world-geocoder','1');
+  expect(await field.evaluate(f=>[f===document.activeElement,f.selectionStart,f.selectionEnd])).toEqual([true,3,4]);
+  await page.keyboard.type('s');
+  await expect(field).toHaveValue('Brasil');
+ });
+}
+
+async function clubIdentity(page,stage,policy='open'){
+ test.skip(!offlineQA,'Local membership fixture');
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+ await enterPublicApp(page);
+ await expect(page.locator('#homeSearchInput')).toBeVisible();
+ await page.evaluate(async({stage,policy})=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  window.user={id:'alice'};
+  const club=window.clubTest={writes:[],reads:[],member:false};
+  const wait=async name=>{if(name===stage&&!club.release)await new Promise(r=>club.release=r)};
+  const data=id=>({id,name:'Clube '+id,creator_id:'admin',visibility:'public',join_policy:policy});
+  sb.from=table=>{
+   const fields={};
+   const q={select:()=>q,eq:(k,v)=>{fields[k]=v;return q},order:()=>q,limit:()=>q,in:()=>q,range:()=>q,
+    maybeSingle:async()=>{
+     if(table==='swapstay_custom_groups'){
+       club.reads.push(fields.id);
+       if(fields.id==='A')await wait('group');
+       return {data:data(fields.id)};
+     }
+     return {data:club.member?{status:'active',role:'member'}:null};
+    },
+    insert:async row=>{
+     club.writes.push(row);
+     if(row.status==='active')club.member=true;
+     await wait('write');
+     return {error:null};
+    },
+    then:async done=>{
+     if(table==='swapstay_custom_group_posts')await wait('wall');
+     done({data:table==='swapstay_custom_groups'?[data('A')]:[]});
+    }
+   };
+   return q;
+  };
+ },{stage,policy});
+}
+test('Club identity cancels joining when the account changes during lookup',async({page})=>{
+ await clubIdentity(page,'group');
+ await page.evaluate(()=>{clubTest.job=window.joinCustomGroup('A')});
+ await page.waitForFunction(()=>!!clubTest.release);
+ await page.evaluate(()=>{window.user={id:'bob'};clubTest.release();return clubTest.job});
+ expect(await page.evaluate(()=>clubTest.writes)).toEqual([]);
+});
+test('Club identity keeps the most recent group when an older room finishes last',async({page})=>{
+ await clubIdentity(page,'group');
+ await page.evaluate(()=>{clubTest.job=window.openCustomGroupRoom('A')});
+ await page.waitForFunction(()=>!!clubTest.release);
+ await page.evaluate(async()=>{await window.openCustomGroupRoom('B');clubTest.release();await clubTest.job});
+ await expect(page.locator('#modalroot h2').first()).toContainText('Clube B');
+});
+test('Club identity does not display a previous account wall after a switch',async({page})=>{
+ await clubIdentity(page,'wall');
+ await page.evaluate(()=>{clubTest.member=true;clubTest.job=window.openCustomGroupRoom('A')});
+ await page.waitForFunction(()=>!!clubTest.release);
+ await page.evaluate(()=>{window.user={id:'bob'};clubTest.release();return clubTest.job});
+ await expect(page.locator('.ss-group-room')).toHaveCount(0);
+});
+for(const policy of ['open','approval']){
+ test('Club identity updates membership after two quick taps for '+policy,async({page})=>{
+  await clubIdentity(page,'write',policy);
+  await page.evaluate(async()=>{
+   document.querySelector('#main').innerHTML='<div id="ssCustomGroupResults"></div>';
+   await window.loadCustomGroupSearch();
+   const btn=document.querySelector('[data-custom-group-join]');
+   btn.click();btn.click();
+  });
+  await page.waitForFunction(()=>!!clubTest.release);
+  await page.evaluate(()=>clubTest.release());
+  const btn=page.locator('#ssCustomGroupResults .ss-soft-action').first();
+  if(policy==='open'){
+   await expect(btn).toBeEnabled();
+   await btn.click();
+   await expect(page.locator('#ssGroupPostForm')).toBeVisible();
+  }else{
+   await expect(btn).toContainText('Solicitação enviada');
+   await expect(btn).toBeDisabled();
+  }
+  expect(await page.evaluate(()=>clubTest.writes)).toEqual([{group_id:'A',user_id:'alice',role:'member',status:policy==='open'?'active':'pending'}]);
+ });
+}
