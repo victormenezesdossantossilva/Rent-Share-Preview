@@ -700,7 +700,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270101-global-v25');
+const staysModule=()=>import('./stays.js?v=20270101-global-v26');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -1261,6 +1261,12 @@ let publicProfileSequence=0,socialSession=0;
 window.addEventListener('ss-account-change',()=>{
  publicProfileSequence++;
  socialSession++;
+ selectedPostFiles=[];activeDailyChallenge=null;
+ for(const id of ['quickpost','quickpostfile','quickpostlocation','quickpostmentions','quickpostclub']){
+  const field=$(id);if(field)field.value='';
+ }
+ renderPostPreview();
+ if($('storyform')||$('quickPostModalForm'))closeModal();
  if($('userReviewForm')||$('ssPeople')||document.querySelector('#modalroot .ss-group-room'))closeModal();
  if($('swapstayNoticePopover'))closeSwapstayNoticePopover();
 });
@@ -2084,7 +2090,50 @@ function storyCaption(form){
  const place=form.elements.storyPlace.value.trim();
  return [form.elements.caption.value.trim(),place?'📍 '+place:''].filter(Boolean).join('\n');
 }
-async function createStory(){startLoading('Publicando seus stories…');const uploaded=[];try{if(!user)throw new Error('Entre na sua conta para publicar stories.');const form=$('storyform');if(!form)throw new Error('Abra novamente a janela de story.');const files=Array.from(form.elements.media.files||[]),caption=storyCaption(form);if(caption.length>240){$('storyPlaceHint').textContent='Reduza a legenda ou o local para até 240 caracteres.';return}if(!files.length)throw new Error('Escolha ao menos uma foto ou vídeo.');if(files.length>10)throw new Error('Escolha no máximo 10 arquivos por sequência de stories.');const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];const rows=[];for(const file of files){if(!allowed.includes(file.type))throw new Error('Formato não permitido: '+file.name);const limit=file.type.startsWith('video/')?25*1024*1024:12*1024*1024;if(file.size>limit)throw new Error(file.type.startsWith('video/')?'O vídeo precisa ter até 25 MB.':'A foto precisa ter até 12 MB.');const path=user.id+'/stories/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');const up=await uploadFileWithProgress('post-media',path,file);if(up.error)throw up.error;uploaded.push(path);rows.push({author_id:user.id,media_url:sb.storage.from('post-media').getPublicUrl(path).data.publicUrl,media_type:file.type.startsWith('video/')?'video':'image',caption,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()})}const saved=await sb.from('stories').insert(rows);if(saved.error)throw new Error('Os arquivos foram enviados, mas não consegui salvar os stories: '+saved.error.message);closeModal();toast(rows.length===1?'Story publicado por 24 horas!':rows.length+' stories publicados por 24 horas!');await go('community')}catch(e){if(uploaded.length)await sb.storage.from('post-media').remove(uploaded);throw e}finally{finishLoading()}}
+// Keep the initiating account fixed across the separate Storage and database requests.
+function mediaOwner(){
+ const id=user?.id,session=socialSession;
+ return {id,active:()=>!!id&&user?.id===id&&socialSession===session&&!window.__ssSignedOut};
+}
+async function createStory(){
+ const owner=mediaOwner(),current=decisionContext(),form=$('storyform');
+ if(!owner.active())throw new Error('Entre na sua conta para publicar stories.');
+ if(!form)throw new Error('Abra novamente a janela de story.');
+ const files=Array.from(form.elements.media.files||[]),caption=storyCaption(form);
+ if(caption.length>240){$('storyPlaceHint').textContent='Reduza a legenda ou o local para até 240 caracteres.';return}
+ if(!files.length)throw new Error('Escolha ao menos uma foto ou vídeo.');
+ if(files.length>10)throw new Error('Escolha no máximo 10 arquivos por sequência de stories.');
+ const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];
+ for(const file of files){
+  if(!allowed.includes(file.type))throw new Error('Formato não permitido: '+file.name);
+  const video=file.type.startsWith('video/');
+  if(!file.size||file.size>(video?25:12)*1024*1024)throw new Error(video?'Escolha um vídeo de até 25 MB.':'Escolha uma foto de até 12 MB.');
+ }
+ startLoading('Publicando seus stories…');
+ const uploaded=[],rows=[];
+ let committed=false;
+ try{
+  for(const file of files){
+   const path=owner.id+'/stories/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');
+   const up=await uploadFileWithProgress('post-media',path,file,owner.id);
+   if(!owner.active())return;
+   if(up.error)throw up.error;
+   uploaded.push(path);
+   rows.push({author_id:owner.id,media_url:sb.storage.from('post-media').getPublicUrl(path).data.publicUrl,
+    media_type:file.type.startsWith('video/')?'video':'image',caption,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()});
+  }
+  const saved=await sb.from('stories').insert(rows);
+  if(!owner.active())return;
+  if(saved.error)throw new Error('Os arquivos foram enviados, mas não consegui salvar os stories: '+saved.error.message);
+  committed=true;
+  if(!current()||!form.isConnected)return;
+  closeModal();toast(rows.length===1?'Story publicado por 24 horas!':rows.length+' stories publicados por 24 horas!');
+  await go('community');
+ }catch(e){
+  if(owner.active()&&!committed&&uploaded.length)await sb.storage.from('post-media').remove(uploaded);
+  if(current()&&form.isConnected)throw e;
+ }finally{finishLoading()}
+}
 
 async function handleSubmit(event,source='community',trigger=null){
  event?.preventDefault?.();
@@ -2113,6 +2162,13 @@ async function handleSubmit(event,source='community',trigger=null){
  }
 }
 async function publishPost(text,fileList){
+ const owner=mediaOwner(),current=decisionContext(),composer=$('quickpost');
+ const originalModal=$('modalroot').firstElementChild;
+ const visible=()=>current()&&composer===$('quickpost')&&originalModal===$('modalroot').firstElementChild;
+ const clubId=$('quickpostclub')?.value||null;
+ const locationText=String($('quickpostlocation')?.value||'').trim().slice(0,120);
+ const mentionsText=String($('quickpostmentions')?.value||'');
+ const challenge=activeDailyChallenge;
  startLoading('Publicando na comunidade…','Validando conteúdo');
  const uploaded=[];
  let createdPostId=null;
@@ -2121,18 +2177,19 @@ async function publishPost(text,fileList){
  const returnPage=(page==='profile'||page==='settings')?page:'community';
  const cleanup=async()=>{
   if(createdPostId){
-   try{const removed=await sb.from('posts').delete().eq('id',createdPostId).eq('author_id',user.id);if(removed.error)console.warn('[SwapStay] Não foi possível reverter o post incompleto:',removed.error)}catch(cleanupError){console.warn('[SwapStay] Falha ao reverter post incompleto:',cleanupError)}
+   try{const removed=await sb.from('posts').delete().eq('id',createdPostId).eq('author_id',owner.id);if(removed.error)console.warn('[SwapStay] Não foi possível reverter o post incompleto:',removed.error)}catch(cleanupError){console.warn('[SwapStay] Falha ao reverter post incompleto:',cleanupError)}
   }
-  if(uploaded.length){
+  if(owner.active()&&uploaded.length){
    try{const removed=await sb.storage.from('post-media').remove(uploaded);if(removed.error)console.warn('[SwapStay] Não foi possível limpar arquivos temporários:',removed.error)}catch(cleanupError){console.warn('[SwapStay] Falha ao limpar arquivos temporários:',cleanupError)}
   }
  };
  try{
-  if(!user?.id)throw new Error('Sua sessão expirou. Entre novamente para publicar.');
+  if(!owner.active())throw new Error('Sua sessão expirou. Entre novamente para publicar.');
   stage='session';
   const sessionResult=await sb.auth.getSession();
+  if(!owner.active())return;
   if(sessionResult.error)throw new Error('Não foi possível validar sua sessão: '+sessionResult.error.message);
-  if(!sessionResult.data?.session?.access_token)throw new Error('Sua sessão expirou. Entre novamente para publicar.');
+  if(!sessionResult.data?.session?.access_token||sessionResult.data.session.user?.id!==owner.id)throw new Error('Sua sessão expirou. Entre novamente para publicar.');
 
   text=String(text||'').trim();
   const files=Array.from(fileList||[]);
@@ -2153,11 +2210,13 @@ async function publishPost(text,fileList){
   for(let i=0;i<files.length;i++){
    const file=files[i];
    const safeName=file.name.replace(/[^a-zA-Z0-9._-]+/g,'_').slice(-100)||'media';
-   const path=user.id+'/posts/'+crypto.randomUUID()+'-'+safeName;
-   uploaded.push(path);
+   const path=owner.id+'/posts/'+crypto.randomUUID()+'-'+safeName;
+
    updateLoading('Enviando mídia '+(i+1)+' de '+files.length,'Preparando '+file.name);
-   const up=await uploadFileWithProgress('post-media',path,file);
+   const up=await uploadFileWithProgress('post-media',path,file,owner.id);
+   if(!owner.active())return;
    if(up?.error)throw Object.assign(new Error('Não foi possível enviar '+file.name+': '+up.error.message),{code:up.error.code||null,details:up.error.details||null,hint:up.error.hint||null,status:up.status||up.error.status||null,statusText:up.error.statusText||null,response:up.response||up.error.response||null,stage:'storage-upload',fileName:file.name,backendError:up.error});
+   uploaded.push(path);
    const publicUrl=sb.storage.from('post-media').getPublicUrl(path)?.data?.publicUrl;
    if(!publicUrl)throw new Error('O arquivo '+file.name+' foi enviado, mas não consegui gerar o endereço da mídia.');
    mediaRows.push({media_url:publicUrl,media_type:file.type.startsWith('video/')?'video':'image',position:i});
@@ -2165,23 +2224,22 @@ async function publishPost(text,fileList){
 
   stage='prepare-payload';
   const hashtags=[...new Set((text.match(/#([\\wÀ-ÿ]+)/g)||[]).map(x=>x.slice(1).toLowerCase()))].slice(0,20);
-  const locationText=String($('quickpostlocation')?.value||'').trim().slice(0,120);
-  const mentionHandles=[...new Set(((String($('quickpostmentions')?.value||'')+' '+text).match(/@([a-zA-Z0-9._]{3,30})/g)||[]).map(x=>x.slice(1).toLowerCase()))];
+  const mentionHandles=[...new Set(((mentionsText+' '+text).match(/@([a-zA-Z0-9._]{3,30})/g)||[]).map(x=>x.slice(1).toLowerCase()))];
   let taggedUserIds=[];
   if(mentionHandles.length){
    const tagged=await sb.from('profiles').select('id,username').in('username',mentionHandles);
+   if(!owner.active())return;
    if(tagged.error)throw Object.assign(new Error('Não foi possível localizar os perfis marcados: '+tagged.error.message),{code:tagged.error.code,details:tagged.error.details,hint:tagged.error.hint,status:tagged.status,backendError:tagged.error});
    const found=new Set((tagged.data||[]).map(x=>String(x.username||'').toLowerCase()));
    const missing=mentionHandles.filter(handle=>!found.has(handle));
    if(missing.length)throw new Error('Não encontrei estes usuários: '+missing.map(x=>'@'+x).join(', '));
-   taggedUserIds=(tagged.data||[]).filter(x=>x.id!==user.id).map(x=>x.id);
+   taggedUserIds=(tagged.data||[]).filter(x=>x.id!==owner.id).map(x=>x.id);
   }
 
-  const clubId=$('quickpostclub')?.value||null;
   stage='insert-post';
   updateLoading('Salvando publicação…','Gravando legenda e dados no SwapStay');
   const saved=await sb.from('posts').insert({
-   author_id:user.id,
+   author_id:owner.id,
    club_id:clubId||null,
    content:text,
    media_url:mediaRows[0]?.media_url||null,
@@ -2190,14 +2248,16 @@ async function publishPost(text,fileList){
    location:locationText||null,
    tagged_user_ids:taggedUserIds
   }).select('id,author_id,club_id,content,media_url,created_at,location,hashtags,tagged_user_ids,profiles!posts_author_id_fkey(full_name,username,avatar_url)').single();
-  if(saved.error)throw Object.assign(new Error('Não foi possível salvar a publicação: '+saved.error.message),{code:saved.error.code,details:saved.error.details,hint:saved.error.hint,status:saved.status,stage:'insert-post',backendError:saved.error});
+  if(!owner.active())return;
+   if(saved.error)throw Object.assign(new Error('Não foi possível salvar a publicação: '+saved.error.message),{code:saved.error.code,details:saved.error.details,hint:saved.error.hint,status:saved.status,stage:'insert-post',backendError:saved.error});
   createdPostId=saved.data.id;
 
   stage='insert-post-media';
   let persistedMedia=[];
   if(mediaRows.length){
    updateLoading('Finalizando publicação…','Vinculando fotos e vídeos');
-   const linked=await sb.from('post_media').insert(mediaRows.map(media=>({...media,post_id:createdPostId,author_id:user.id}))).select('id,post_id,media_url,media_type,position');
+   const linked=await sb.from('post_media').insert(mediaRows.map(media=>({...media,post_id:createdPostId,author_id:owner.id}))).select('id,post_id,media_url,media_type,position');
+   if(!owner.active())return;
    if(linked.error)throw Object.assign(new Error('A publicação foi criada, mas houve uma falha ao vincular as mídias: '+linked.error.message),{code:linked.error.code,details:linked.error.details,hint:linked.error.hint,status:linked.status,stage:'insert-post-media',backendError:linked.error});
    persistedMedia=(linked.data||mediaRows).slice().sort((a,b)=>Number(a.position)-Number(b.position));
    if(persistedMedia.length!==mediaRows.length)throw new Error('Nem todas as mídias foram confirmadas pelo servidor. Tente publicar novamente.');
@@ -2208,13 +2268,16 @@ async function publishPost(text,fileList){
   posts=[createdPost,...(Array.isArray(posts)?posts.filter(item=>item.id!==createdPost.id):[])];
   postWasCommitted=true;
 
-  if(activeDailyChallenge){
+  if(!visible())return createdPost;
+  if(challenge&&challenge===activeDailyChallenge){
    if(text.includes(activeDailyChallenge.prompt)){
-    const mission=await sb.from('swapstay_daily_challenge_completions').insert({user_id:user.id,challenge_date:activeDailyChallenge.date,challenge_key:activeDailyChallenge.key,post_id:createdPostId});
+    const mission=await sb.from('swapstay_daily_challenge_completions').insert({user_id:owner.id,challenge_date:activeDailyChallenge.date,challenge_key:activeDailyChallenge.key,post_id:createdPostId});
+    if(!owner.active())return;
     if(mission.error&&mission.error.code!=='23505')console.warn('[SwapStay] Publicação concluída, mas a missão diária não foi registrada:',mission.error);
-    else if(!mission.error)toast('Desafio diário concluído! Sua participação ficou registrada.');
+    else if(visible()&&!mission.error)toast('Desafio diário concluído! Sua participação ficou registrada.');
    }
-   activeDailyChallenge=null;
+   if(!visible())return createdPost;
+   if(challenge===activeDailyChallenge)activeDailyChallenge=null;
   }
 
   const caption=$('quickpost');if(caption)caption.value='';
@@ -2228,6 +2291,7 @@ async function publishPost(text,fileList){
   await go(returnPage);
   return createdPost;
  }catch(error){
+  if(!owner.active())return;
   console.error('[SwapStay][publishPost] Falha no fluxo de publicação:',{
    stage,message:error?.message||String(error),name:error?.name||null,code:error?.code||null,
    details:error?.details||null,hint:error?.hint||null,status:error?.status||error?.statusCode||null,
@@ -2235,7 +2299,7 @@ async function publishPost(text,fileList){
    createdPostId,postWasCommitted
   },error);
   if(!postWasCommitted)await cleanup();
-  throw error;
+  if(visible())throw error;
  }finally{
   finishLoading();
  }
@@ -3481,7 +3545,29 @@ $('activateHost')?.addEventListener('click',async()=>{
  finally{if($('activateHost'))$('activateHost').disabled=false;}
 });
 $('verificationRequest')?.addEventListener('click',verification);
-$('documentform')?.addEventListener('submit',async e=>{e.preventDefault();const form=e.target,file=form.elements.document.files[0],type=form.elements.document_type.value;if(!file)return;if(file.size>10485760){toast('O arquivo precisa ter até 10 MB.');return}if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type)){toast('Formato não permitido. Envie PDF, JPG, PNG ou WEBP.');return}const safeName=file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');const path=user.id+'/'+crypto.randomUUID()+'-'+safeName;try{const upload=await uploadFileWithProgress('verification-documents',path,file);if(upload.error)throw upload.error;const saved=await sb.from('documents').insert({user_id:user.id,document_type:type,storage_path:path});if(saved.error){await sb.storage.from('verification-documents').remove([path]);throw saved.error}toast('Documento enviado com segurança.');await go('profile')}catch(uploadError){err(uploadError)}});$('logout2')?.addEventListener('click',signOut);
+const documentOwner=mediaOwner();
+$('documentform')?.addEventListener('submit',async e=>{
+ e.preventDefault();
+ const form=e.currentTarget,file=form.elements.document.files[0],type=form.elements.document_type.value;
+ const current=()=>documentOwner.active()&&currentPage()&&form.isConnected;
+ if(!file||!current())return;
+ if(!file.size||file.size>10485760){toast('Escolha um arquivo de até 10 MB.');return}
+ const ext={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
+ if(!ext){toast('Formato não permitido. Envie PDF, JPG, PNG ou WEBP.');return}
+ const path=documentOwner.id+'/'+crypto.randomUUID()+'.'+ext;
+ try{
+  const upload=await uploadFileWithProgress('verification-documents',path,file,documentOwner.id);
+  if(!documentOwner.active())return;
+  if(upload.error)throw upload.error;
+  const saved=await sb.from('documents').insert({user_id:documentOwner.id,document_type:type,storage_path:path});
+  if(!documentOwner.active())return;
+  if(saved.error){await sb.storage.from('verification-documents').remove([path]);throw saved.error}
+  if(current()){toast(resetText('Documento enviado com segurança.','Document uploaded securely.','Documento enviado de forma segura.'));await go('profile')}
+ }catch{
+  if(current())toast(resetText('Não foi possível enviar o documento.','Could not upload the document.','No se pudo enviar el documento.'));
+ }
+});
+$('logout2')?.addEventListener('click',signOut);
  const prefForm=$('notificationPreferencesForm');
  if(prefForm){
   let contactPreferences=null,storedPush=null;

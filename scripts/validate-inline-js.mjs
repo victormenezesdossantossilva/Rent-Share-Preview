@@ -49,6 +49,16 @@ for (const [source, required] of [
 }
 const release = html.match(/src="\/app\.js\?v=([\w-]+)"/)?.[1];
 const worker = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+const advertised = html.match(/<meta name="swapstay-release" content="([\w.-]+)"/)?.[1]?.replaceAll(".", "");
+if (!advertised || advertised !== release) {
+  failures.push("The release metadata must match the app.js asset version.");
+}
+const authScreensJs = readFileSync(new URL("../auth-screens.20261227.js", import.meta.url), "utf8");
+for (const [file, source] of Object.entries({html, appJs, secondaryScreensJs, authScreensJs, worker})) {
+  for (const match of source.matchAll(/\?v=(\d{8}-global-v\d+)/g)) {
+    if (match[1] !== release) failures.push(file + " references a different client release: " + match[1]);
+  }
+}
 if (!release || !appJs.includes("import('/secondary-screens.js?v=" + release + "')") ||
     !appJs.includes(".css?v=" + release + "'") || !worker.includes("'/app.js?v=" + release + "'")) {
   failures.push("The HTML, secondary module, stylesheet and offline shell must use matching asset versions.");

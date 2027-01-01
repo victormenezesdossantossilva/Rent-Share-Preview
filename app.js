@@ -158,15 +158,19 @@ let loadingTasks=0;
 function startLoading(title,detail){loadingTasks++}
 function updateLoading(title,detail,percent){}
 function finishLoading(){loadingTasks=Math.max(0,loadingTasks-1)}
-async function uploadFileWithProgress(bucket,path,file){
+async function uploadFileWithProgress(bucket,path,file,owner=user?.id){
  const ownTask=loadingTasks===0;
  if(ownTask)startLoading('Enviando arquivo…','Preparando transferência');
  try{
   const session=await sb.auth.getSession();
-  const token=session.data.session?.access_token;
+  const token=owner&&user?.id===owner&&!window.__ssSignedOut&&!session.error&&
+   session.data?.session?.user?.id===owner&&session.data.session.access_token;
   if(!token)return {data:null,error:Object.assign(new Error('Sua sessão expirou. Entre novamente para enviar arquivos.'),{status:401,stage:'auth'})};
   return await new Promise(resolve=>{
    const xhr=new XMLHttpRequest();
+   const cancel=()=>xhr.abort();
+   xhr.onabort=()=>resolve({data:null,error:new Error('Transferência interrompida por mudança de conta.')});
+   xhr.onloadend=()=>window.removeEventListener('ss-account-change',cancel);
    const url=SUPA_URL+'/storage/v1/object/'+bucket+'/'+path.split('/').map(encodeURIComponent).join('/');
    xhr.open('POST',url,true);
    xhr.setRequestHeader('apikey',SUPA_KEY);
@@ -186,12 +190,13 @@ async function uploadFileWithProgress(bucket,path,file){
     const error=Object.assign(new Error(body.message||body.error||body.msg||'Falha no upload HTTP '+xhr.status+'.'),{
      status:xhr.status,statusText:xhr.statusText||'',response:body,stage:'storage-upload',bucket,path,fileName:file.name,fileType:file.type,fileSize:file.size
     });
-    console.error('[SwapStay][Storage] Upload recusado pelo servidor:',{status:error.status,statusText:error.statusText,response:error.response,bucket,path,fileName:file.name,fileType:file.type,fileSize:file.size},error);
+    if(bucket!=='verification-documents')console.error('[SwapStay][Storage] Upload recusado pelo servidor:',{status:error.status,statusText:error.statusText,response:error.response,bucket,path,fileName:file.name,fileType:file.type,fileSize:file.size},error);
     resolve({data:null,error,status:xhr.status,response:body});
    };
    xhr.onerror=()=>resolve({data:null,error:Object.assign(new Error('Falha de rede durante o upload.'),{stage:'storage-upload',bucket,path,fileName:file.name,status:0})});
    xhr.ontimeout=()=>resolve({data:null,error:Object.assign(new Error('O upload excedeu o limite de 120 segundos.'),{stage:'storage-upload',bucket,path,fileName:file.name,status:408})});
-   xhr.send(file);
+   window.addEventListener('ss-account-change',cancel,{once:true});
+   try{xhr.send(file)}catch(error){window.removeEventListener('ss-account-change',cancel);throw error}
   });
  }finally{
   if(ownTask)finishLoading();
@@ -345,7 +350,7 @@ async function callApi(op,body,expectedOwner){
 function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20270101-global-v25').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20270101-global-v26').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 function resetText(pt,en,es){return ({pt,en,es})[appLanguage]||pt}
 function showPasswordForm(){
@@ -1419,7 +1424,7 @@ async function editProfile(){await ensureSecondaryStyles();
    uploadedPath=null;
    if(user?.id!==ownerId||!form.isConnected)return;
    profile={...profile,...saved.data};if(avatarUrl){setPhotoStatus('Foto salva e publicada no seu perfil!','success')}else setPhotoStatus('Foto removida do perfil.','success');closeModal();toast(avatarUrl?'Perfil atualizado. Foto confirmada!':'Perfil atualizado com sucesso.');await go('profile');
-  }catch(error){if(uploadedPath)await sb.storage.from('listing-images').remove([uploadedPath]).catch(()=>{});errorLine.hidden=false;errorLine.textContent=error.code?'Não foi possível salvar. Tente novamente.':error.message;errorLine.scrollIntoView({block:'nearest'})}finally{form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações'}
+  }catch(error){if(uploadedPath&&user?.id===ownerId&&!window.__ssSignedOut)await sb.storage.from('listing-images').remove([uploadedPath]).catch(()=>{});errorLine.hidden=false;errorLine.textContent=error.code?'Não foi possível salvar. Tente novamente.':error.message;errorLine.scrollIntoView({block:'nearest'})}finally{form.dataset.saving='false';saveButton.disabled=false;saveButton.textContent='Salvar alterações'}
  });
 }
 
@@ -1547,20 +1552,20 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20270101-global-v25';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20270101-global-v26';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20270101-global-v25&retry='+secondaryRetries):import('/secondary-screens.js?v=20270101-global-v25')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20270101-global-v26&retry='+secondaryRetries):import('/secondary-screens.js?v=20270101-global-v26')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>{
  const route=navigationVersion,owner=user?.id;
  return ensureSecondaryScreens().then(api=>{
   if((name==='publicProfileModal'||name==='followUser'||name==='openSwapstayNoticePopover'||name==='joinCustomGroup'||name==='openCustomGroupRoom'||name==='chats'||name==='chatroom'||name==='openChat'||
-      ['reviewModal','sendExchange','exchangeModal','respondRental','respondExchange','cancelRental','cancelExchange','confirmExchangeCompletion','confirmRentalCompletion','rentListing'].includes(name))&&
+      ['publishPost','createStory','newStoryModal','reviewModal','sendExchange','exchangeModal','respondRental','respondExchange','cancelRental','cancelExchange','confirmExchangeCompletion','confirmRentalCompletion','rentListing'].includes(name))&&
      (route!==navigationVersion||owner!==user?.id||window.__ssSignedOut))return;
   return api[name](...args);
  });
@@ -2010,7 +2015,7 @@ function ensureLumaStyles(){
 async function ensureLuma(){
  if(!lumaModulePromise)lumaModulePromise=(async()=>{
   await ensureLumaStyles();
-  const module=await import('/luma.js?v=20270101-global-v25');
+  const module=await import('/luma.js?v=20270101-global-v26');
   return module.initLuma({sb,toast,getUser:()=>user,getLanguage:()=>appLanguage});
  })().catch(error=>{lumaModulePromise=null;throw error});
  return lumaModulePromise;
