@@ -63,7 +63,7 @@ const s=fs.readFileSync('secondary-screens.js','utf8');
 const fn=s.slice(s.indexOf('const criticalActionLocks'),s.indexOf('function stopTripsRealtime'))+s.slice(s.indexOf('async function confirmExchangeCompletion'),s.indexOf('async function confirmRentalCompletion'));
 for(const [state,ok,result,msg,expected] of [['unavailable',true,null,/fim das datas/,'probe,normal'],['ready',false,null,/^$/,'probe'],['ready',true,'waiting',/Falta/,'probe,confirm'],['waiting',true,null,/Falta/,'probe'],['ready',true,'completed',/concluída/,'probe,confirm'],['ready',true,'unavailable',/não está/,'probe,confirm']]){
  let message='',calls=[];
- const act=vm.runInNewContext(fn+';confirmExchangeCompletion',{user:{id:a},window:{confirm:()=>ok},go:()=>{},toast:m=>message=m,err:e=>{throw e},sb:{rpc:async(name,p)=>{
+ const act=vm.runInNewContext(fn+';confirmExchangeCompletion',{socialSession:0,user:{id:a},window:{confirm:()=>ok},go:()=>{},toast:m=>message=m,err:e=>{throw e},sb:{rpc:async(name,p)=>{
   if(name==='confirm_exchange_completion'){calls.push('normal');return {error:{message:'stay_not_finished_yet'}}}
   calls.push(p.p_confirm?'confirm':'probe');return {data:p.p_confirm?result:state}
  }}});
