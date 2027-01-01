@@ -4200,3 +4200,238 @@ test('composer resilience preserves a newly selected file without reposting the 
  });
  expect(result).toEqual([1,['posts','post_media'],'',['next.png']]);
 });
+
+async function travelerFixture(page){
+ await prepareDecisions(page);
+ await page.setViewportSize({width:320,height:740});
+ await page.evaluate(async()=>{
+  window.profile={id:'viewer',full_name:'Destino',city:'Reservas'};
+  await window.go('traveler');
+ });
+ await expect(page.locator('#tc-plan-form')).toBeVisible();
+}
+
+test('traveler center rejects failed writes and keeps the next draft while deleting a plan',async({page})=>{
+ await travelerFixture(page);
+ const dest=page.locator('#tc-plan-form [name=destination]'),save=page.locator('#tc-plan-form button');
+ const docs=page.locator('[data-tc-check="docs"]');
+ await page.evaluate(()=>{
+  const set=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){
+   if(key.startsWith('swapstay:traveler-center:')&&window.rejectPlan)throw new DOMException('full','QuotaExceededError');
+   set.call(this,key,value);
+  };
+  window.rejectPlan=true;
+ });
+ await dest.fill('Recife');
+ await save.click();
+ await expect(dest).toHaveValue('Recife');
+ await docs.click();
+ const rolledBack=await docs.isChecked();
+ await page.evaluate(()=>{window.rejectPlan=false});
+ await save.click();
+ await expect(page.locator('.tc-plan')).toHaveCount(1);
+ expect(rolledBack).toBe(false);
+ await dest.fill('Manaus');
+ await docs.check();
+ await expect(page.locator('#tc-check-count')).toHaveText('1/6');
+ await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow','1');
+ await page.getByRole('button',{name:'Excluir roteiro Recife'}).click();
+ await expect(dest).toHaveValue('Manaus');
+ await expect(dest).toBeFocused();
+ await page.evaluate(()=>window.go('traveler'));
+ await expect(docs).toBeChecked();
+ await expect(page.locator('.tc-plan')).toHaveCount(0);
+});
+
+test('traveler center keeps data and labels separate across languages and validates dates at 320px',async({page})=>{
+ await travelerFixture(page);
+ const form=page.locator('#tc-plan-form'),dest=form.locator('[name=destination]');
+ await dest.fill('Reservas');
+ await form.locator('[name=start]').fill('2027-09-05');
+ await form.locator('[name=end]').fill('2027-09-04');
+ await form.locator('button').click();
+ await expect(page.locator('.tc-plan')).toHaveCount(0);
+ await form.locator('[name=end]').fill('2027-09-06');
+ await form.locator('button').click();
+ await dest.fill('x'.repeat(100));
+ await form.locator('button').click();
+ await dest.fill('Salvador');
+ for(const [lang,title,button,label,people] of [
+  ['en','Traveler Center','Save itinerary','Delete itinerary Reservas','2 people'],
+  ['es','Centro del viajero','Guardar itinerario','Eliminar itinerario Reservas','2 personas'],
+  ['pt','Central do Viajante','Salvar roteiro','Excluir roteiro Reservas','2 pessoas']
+ ]){
+  await page.evaluate(lang=>window.translateSwapStay(lang),lang);
+  await expect(page.locator('.tc-hero h1')).toHaveText(title);
+  await expect(form.getByRole('button',{name:button})).toBeVisible();
+  await expect(form.locator('option[value="2"]')).toHaveText(people);
+  await expect(page.getByRole('button',{name:label})).toBeVisible();
+  await expect(page.locator('.tc-plan h3').last()).toHaveText('Reservas');
+  await expect(dest).toHaveValue('Salvador');
+  expect(await page.locator('.traveler-center').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ }
+});
+
+test('traveler center clears private markup and ignores detached controls on account switch',async({page})=>{
+ await travelerFixture(page);
+ await page.locator('#tc-plan-form [name=destination]').fill('Porto');
+ const old=await page.evaluate(()=>{
+  const f=document.querySelector('#tc-plan-form'),docs=document.querySelector('[data-tc-check="docs"]');
+  mailbox.next();
+  f.dispatchEvent(new Event('submit',{cancelable:true}));
+  docs.click();
+  return localStorage.getItem('swapstay:traveler-center:v1:viewer');
+ });
+ expect(old).toBeNull();
+ await expect(page.locator('.traveler-center')).toHaveCount(0);
+ await page.evaluate(()=>window.go('traveler'));
+ await expect(page.locator('#tc-plan-count')).toHaveText('0');
+ await expect(page.locator('#tc-check-count')).toHaveText('0/6');
+});
+
+async function clubRoomFixture(page){
+ await prepareDecisions(page);
+ await page.evaluate(async()=>{
+  await window.go('clubs');
+  const trigger=document.createElement('button');
+  trigger.id='testClubOpener';trigger.textContent='Abrir';document.body.append(trigger);trigger.focus();
+  document.body.style.overflow='auto';
+  const rpc=sb.rpc;
+  sb.rpc=async(name,args)=>{
+   if(name==='swapstay_club_merit'&&args?.p_club_id==='slow'){
+    mailbox.blocked=true;await mailbox.gate;
+   }
+   return rpc(name,args);
+  };
+  mailbox.open=(id,member=false)=>window.openClubRoom(id,'feed',{name:id,isMember:member});
+ });
+}
+
+test('Club room identity ignores a delayed room and restores keyboard focus and scrolling',async({page})=>{
+ await clubRoomFixture(page);
+ await page.evaluate(()=>{mailbox.delay('room');mailbox.pending=mailbox.open('slow')});
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{await mailbox.open('Reservas');mailbox.release();await mailbox.pending});
+ const room=page.locator('#ssClubRoom');
+ await expect(room).toHaveCount(1);
+ await expect(room.locator('h2')).toContainText('Reservas');
+ const close=room.locator('[data-room-close]');
+ await expect(close).toBeFocused();
+ await page.keyboard.press('Shift+Tab');
+ expect(await room.evaluate(root=>root.contains(document.activeElement))).toBe(true);
+ await page.keyboard.press('Tab');
+ await expect(close).toBeFocused();
+ await room.locator('[data-room-tab=members]').click();
+ await expect(room.locator('[data-room-tab=members]')).toHaveAttribute('aria-pressed','true');
+ await page.keyboard.press('Escape');
+ await expect(room).toHaveCount(0);
+ await expect(page.locator('#testClubOpener')).toBeFocused();
+ expect(await page.evaluate(()=>document.body.style.overflow)).toBe('auto');
+});
+
+for(const action of ['account','route','cancel']){
+ test('Club room identity cancels pending content on '+action,async({page})=>{
+  await clubRoomFixture(page);
+  await page.evaluate(()=>{mailbox.delay('room');mailbox.pending=mailbox.open('slow')});
+  await page.waitForFunction(()=>mailbox.blocked);
+  await page.evaluate(async action=>{
+   if(action==='account')mailbox.next();
+   if(action==='route')await go('home');
+   if(action==='cancel')window.closeClubRoom();
+   mailbox.release();await mailbox.pending;
+  },action);
+  await expect(page.locator('#ssClubRoom')).toHaveCount(0);
+  expect(await page.evaluate(()=>mailbox.channels['club-room-slow'])).toBeUndefined();
+ });
+}
+
+test('Club room identity protects post drafts, localizes controls and closes on account switch',async({page})=>{
+ await clubRoomFixture(page);
+ await page.evaluate(async()=>{
+  await window.translateSwapStay('es');
+  await mailbox.open('Reservas',true);
+  const from=sb.from;
+  mailbox.delay('post');mailbox.writes=0;
+  sb.from=table=>{
+   const q=from(table);
+   if(table==='posts'){
+    q.insert=values=>{mailbox.writes++;return q};
+    q.single=async()=>{mailbox.blocked=true;await mailbox.gate;return {data:{id:'original',content:'Texto A'}}};
+   }
+   return q;
+  };
+ });
+ const room=page.locator('#ssClubRoom'),form=room.locator('#ssClubRoomPostForm');
+ await expect(room.locator('[data-room-close]')).toHaveAccessibleName('Cerrar');
+ await expect(room.locator('[data-room-tab=members]')).toHaveText('Viajeros');
+ await expect(room.locator('h2')).toContainText('Reservas');
+ await form.getByLabel('Comparte algo con este grupo').fill('Texto A');
+ await form.evaluate(f=>{f.requestSubmit();f.requestSubmit()});
+ await page.waitForFunction(()=>mailbox.blocked);
+ expect(await page.evaluate(()=>mailbox.writes)).toBe(1);
+ await page.evaluate(()=>{mailbox.next();mailbox.release()});
+ await expect(room).toHaveCount(0);
+ expect(await page.evaluate(()=>({cached:posts.some(p=>p.id==='original'),overflow:document.body.style.overflow}))).toEqual({cached:false,overflow:'auto'});
+});
+
+test('Club room identity updates the room link after joining without a reload',async({page})=>{
+ await clubRoomFixture(page);
+ await page.evaluate(async()=>{
+  const from=sb.from;
+  mailbox.joins=[];
+  sb.from=table=>{
+   const q=from(table);
+   if(table==='swapstay_club_members')q.insert=async values=>{mailbox.joins.push(values);return {data:null}};
+   return q;
+  };
+  const card=document.createElement('article');
+  card.innerHTML='<button data-club-join="qa-club">Entrar</button><button data-club-discuss="qa-club" data-club-member="false">Abrir</button>';
+  document.querySelector('#main').append(card);
+  await window.joinClubFromButton(card.firstElementChild,new Set());
+ });
+ await expect(page.locator('[data-club-discuss="qa-club"]')).toHaveAttribute('data-club-member','true');
+ expect(await page.evaluate(()=>mailbox.joins)).toEqual([{club_id:'qa-club',user_id:'viewer'}]);
+ await page.locator('[data-club-discuss="qa-club"]').click();
+ await expect(page.locator('#ssClubRoomPostForm')).toBeVisible();
+});
+
+test('Club room identity keeps a new draft when the first post returns late',async({page})=>{
+ await clubRoomFixture(page);
+ await page.evaluate(async()=>{
+  await window.translateSwapStay('en');
+  await mailbox.open('QA',true);
+  const from=sb.from;mailbox.delay('post');
+  sb.from=table=>{
+   const q=from(table);
+   if(table==='posts'){
+    q.insert=values=>{mailbox.original=values.content;return q};
+    q.single=async()=>{mailbox.blocked=true;await mailbox.gate;return {data:{id:'sent',content:mailbox.original}}};
+   }
+   return q;
+  };
+ });
+ const composer=page.getByLabel('Share something with this group');
+ await composer.fill('Old draft');
+ await page.locator('#ssClubRoomPostForm button').click();
+ await page.waitForFunction(()=>mailbox.blocked);
+ await composer.fill('Next draft');
+ await page.evaluate(()=>mailbox.release());
+ await expect(page.locator('#ssClubRoomPostForm button')).toBeEnabled();
+ await expect(composer).toHaveValue('Next draft');
+ expect(await page.evaluate(()=>mailbox.original)).toBe('Old draft');
+});
+
+test('traveler center preserves changes saved in a second tab',async({page})=>{
+ await travelerFixture(page);
+ const key='swapstay:traveler-center:v1:viewer';
+ const value=JSON.stringify({plans:[{destination:'Natal'}],checks:['docs']});
+ await page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,value]);
+ const input=page.locator('#tc-plan-form [name=destination]');
+ await input.fill('Salvador');
+ await page.locator('#tc-plan-form button').click();
+ await expect(input).toHaveValue('Salvador');
+ expect(await page.evaluate(key=>localStorage.getItem(key),key)).toBe(value);
+ await page.evaluate(()=>window.go('traveler'));
+ await expect(page.locator('.tc-plan h3')).toHaveText('Natal');
+});

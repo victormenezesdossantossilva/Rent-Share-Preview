@@ -47,21 +47,120 @@ function watchTripsRealtime(){
  tripsVisibilityHandler=()=>{if(document.visibilityState==='visible'&&user?.id===uid&&page==='trips')schedule()};
  document.addEventListener('visibilitychange',tripsVisibilityHandler);
 }
+// Keep localized UI distinct from names, destinations, comments and drafts.
+function panelLabels(root,rows,refresh){
+ const labels=new Map(rows.map(row=>[row[0],row])),bindings=[];
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+ while(walker.nextNode()){
+  const node=walker.currentNode,source=node.nodeValue;
+  if(node.parentElement.closest('[data-original]'))continue;
+  const row=labels.get(source.trim());
+  if(row)bindings.push(()=>{node.nodeValue=source.replace(row[0],()=>resetText(...row))});
+ }
+ const apply=()=>{for(const bind of bindings)bind();refresh()};
+ root.addEventListener('ss-panel-language',apply);
+ apply();
+}
+function travelerLabels(root,refresh){
+ panelLabels(root,[
+  ['Central do Viajante','Traveler Center','Centro del viajero'],
+  ['SWAPSTAY · SUA JORNADA COMEÇA AQUI','SWAPSTAY · YOUR JOURNEY STARTS HERE','SWAPSTAY · TU VIAJE EMPIEZA AQUÍ'],
+  ['＋ Planejar viagem','＋ Plan a trip','＋ Planear un viaje'],
+  ['Acompanhar solicitações →','Track requests →','Ver solicitudes →'],
+  ['UM LUGAR PARA SUA PRÓXIMA AVENTURA','YOUR NEXT ADVENTURE','TU PRÓXIMA AVENTURA'],
+  ['Viaje com tudo em ordem.','Get ready to travel.','Viaja con todo en orden.'],
+  ['Seus roteiros e checklist ficam disponíveis neste dispositivo. As solicitações de troca e aluguel são consultadas na área Minhas viagens.','Your itineraries and checklist stay on this device. See My trips for exchange and rental requests.','Tus itinerarios y tu lista se guardan en este dispositivo. Consulta las solicitudes de intercambio y alquiler en Mis viajes.'],
+  ['Roteiros planejados','Planned trips','Viajes planeados'],
+  ['Itens preparados','Items ready','Preparativos listos'],
+  ['Perfil de viajante','Traveler profile','Perfil de viajero'],
+  ['A completar','Incomplete','Por completar'],
+  ['Comunidade','Community','Comunidad'],
+  ['Atalhos da sua jornada','Trip shortcuts','Accesos rápidos'],
+  ['As ferramentas mais importantes reunidas em um só lugar.','All your travel tools in one place.','Tus herramientas de viaje en un solo lugar.'],
+  ['Minhas viagens','My trips','Mis viajes'],
+  ['Acompanhe pedidos de aluguel e propostas de troca.','Track rental requests and exchange proposals.','Consulta solicitudes de alquiler y propuestas de intercambio.'],
+  ['Serviços de Viagem','Travel services','Servicios de viaje'],
+  ['Encontre serviços de voos, traslados, eSIM e experiências.','Find flights, transfers, eSIMs and experiences.','Busca vuelos, traslados, eSIM y experiencias.'],
+  ['Minhas semanas','My weeks','Mis semanas'],
+  ['Gerencie períodos de multipropriedade disponíveis.','Manage your available timeshare weeks.','Gestiona tus semanas de multipropiedad disponibles.'],
+  ['Meu perfil','My profile','Mi perfil'],
+  ['Atualize suas informações e preferências de viagem.','Update your details and travel preferences.','Actualiza tus datos y preferencias de viaje.'],
+  ['Planejar uma viagem','Plan a trip','Planear un viaje'],
+  ['Crie um roteiro pessoal para organizar sua próxima saída.','Create an itinerary for your next trip.','Crea un itinerario para tu próximo viaje.'],
+  ['Destino','Destination','Destino'],
+  ['Data de ida','Departure date','Fecha de salida'],
+  ['Data de volta','Return date','Fecha de vuelta'],
+  ['Viajantes','Travelers','Viajeros'],
+  ['1 pessoa','1 person','1 persona'],
+  ...['2','3','4','5','6+'].map(n=>[n+' pessoas',n+' people',n+' personas']),
+  ['Salvar roteiro','Save itinerary','Guardar itinerario'],
+  ['Roteiros são anotações pessoais salvas localmente neste navegador, vinculadas à sua conta neste dispositivo. Não são reservas confirmadas.','Itineraries are personal notes for your account in this browser. They do not confirm a booking.','Los itinerarios son notas personales de tu cuenta en este navegador. No confirman una reserva.'],
+  ['Meus roteiros','My itineraries','Mis itinerarios'],
+  ['Seus planos guardados para consultar depois.','Your plans saved for later.','Tus planes guardados para más adelante.'],
+  ['Checklist pré-viagem','Pre-trip checklist','Lista antes de viajar'],
+  ['Marque o que já está preparado.','Check off what is ready.','Marca lo que ya tienes listo.'],
+  ['Documentos','Documents','Documentos'],
+  ['Passaporte, RG e vistos necessários','Passport, ID and required visas','Pasaporte, documento de identidad y visados necesarios'],
+  ['Reservas','Bookings','Reservas'],
+  ['Hospedagem, passagens e comprovantes','Accommodation, tickets and receipts','Alojamiento, billetes y comprobantes'],
+  ['Proteção','Protection','Protección'],
+  ['Seguro viagem e contatos de emergência','Travel insurance and emergency contacts','Seguro de viaje y contactos de emergencia'],
+  ['Dinheiro','Money','Dinero'],
+  ['Cartões, moeda e avisos ao banco','Cards, currency and bank travel notices','Tarjetas, moneda y avisos al banco'],
+  ['Conectividade','Connectivity','Conectividad'],
+  ['eSIM, roaming e mapas offline','eSIM, roaming and offline maps','eSIM, roaming y mapas sin conexión'],
+  ['Cuidados','Health','Salud'],
+  ['Medicamentos pessoais e itens essenciais','Personal medication and essentials','Medicamentos personales y artículos esenciales'],
+  ['Confira os requisitos oficiais de documentos, vistos e saúde de cada destino.','Check official document, visa and health requirements for each destination.','Consulta los requisitos oficiales de documentación, visados y salud de cada destino.'],
+  ['Inspiração e comunidade','Inspiration and community','Inspiración y comunidad'],
+  ['Descubra destinos com quem também ama viajar.','Discover places with fellow travelers.','Descubre destinos con otros viajeros.'],
+  ['Explorar destinos','Explore destinations','Explorar destinos'],
+  ['Encontre lugares e oportunidades para sua próxima viagem.','Find places and offers for your next trip.','Encuentra lugares y ofertas para tu próximo viaje.'],
+  ['Participar dos Clubs','Join Clubs','Unirse a los Clubs'],
+  ['Troque dicas, experiências e recomendações com a comunidade.','Exchange tips and experiences with the community.','Intercambia consejos y experiencias con la comunidad.'],
+  ['Conversar no feed','Chat in the feed','Conversar en el feed'],
+  ['Compartilhe ideias e conheça outros viajantes.','Share ideas and meet other travelers.','Comparte ideas y conoce a otros viajeros.']
+ ],refresh);
+}
 async function travelerCenterPage(){
  if(!user){openAuth('Entre na sua conta para acessar sua Central do Viajante.');return}
- const key='swapstay:traveler-center:v1:'+user.id;
- const read=()=>{try{const x=JSON.parse(localStorage.getItem(key)||'{}');return {plans:Array.isArray(x.plans)?x.plans.filter(p=>p&&typeof p==='object'&&typeof p.destination==='string').map(p=>({destination:String(p.destination).slice(0,100),start:typeof p.start==='string'?p.start:'',end:typeof p.end==='string'?p.end:'',people:String(p.people||'1')})):[],checks:Array.isArray(x.checks)?x.checks.filter(v=>typeof v==='string'&&['docs','booking','insurance','money','connectivity','health'].includes(v)):[]}}catch(e){return {plans:[],checks:[]}}};
- let data=read();
- const save=()=>{try{localStorage.setItem(key,JSON.stringify(data));return true}catch(e){toast('Não foi possível salvar neste dispositivo. Verifique o espaço disponível.');return false}};
- const first=esc((profile?.full_name||user.email||'viajante').trim().split(/\s+/)[0]);
+ const current=decisionContext(),key='swapstay:traveler-center:v1:'+user.id;
+ if(!current())return;
+ let snapshot,data={plans:[],checks:[]};
+ try{
+  snapshot=localStorage.getItem(key);
+  const saved=JSON.parse(snapshot??'{}');
+  if(!saved||typeof saved!=='object'||Array.isArray(saved))throw new Error();
+  if(Array.isArray(saved.plans))data.plans=saved.plans.filter(p=>p&&typeof p.destination==='string').map(p=>({
+   destination:p.destination.slice(0,100),start:typeof p.start==='string'?p.start:'',end:typeof p.end==='string'?p.end:'',
+   people:/^[1-6]$/.test(p.people)?String(p.people):'1',createdAt:typeof p.createdAt==='string'?p.createdAt:undefined
+  }));
+  if(Array.isArray(saved.checks))data.checks=[...new Set(saved.checks.filter(id=>['docs','booking','insurance','money','connectivity','health'].includes(id)))];
+ }catch{snapshot=undefined}
+ function save(next){
+  if(!current())return false;
+  try{
+   if(snapshot===undefined)throw new Error();
+   if(snapshot!==localStorage.getItem(key)){
+    toast(resetText('Os planos mudaram em outra janela. Reabra a Central antes de salvar.','Plans changed in another window. Reopen the Traveler Center before saving.','Los planes cambiaron en otra ventana. Vuelve a abrir el Centro antes de guardar.'));
+    return false;
+   }
+   const value=JSON.stringify(next);
+   localStorage.setItem(key,value);
+   snapshot=value;data=next;return true;
+  }catch{
+   toast(resetText('Não foi possível salvar neste dispositivo. Verifique o armazenamento.','Could not save on this device. Check your storage.','No se pudo guardar en este dispositivo. Revisa el almacenamiento.'));
+   return false;
+  }
+ }
+ const first=(profile?.full_name||user.email||'').trim().split(/\s+/)[0];
  const checklist=[['docs','Documentos','Passaporte, RG e vistos necessários'],['booking','Reservas','Hospedagem, passagens e comprovantes'],['insurance','Proteção','Seguro viagem e contatos de emergência'],['money','Dinheiro','Cartões, moeda e avisos ao banco'],['connectivity','Conectividade','eSIM, roaming e mapas offline'],['health','Cuidados','Medicamentos pessoais e itens essenciais']];
  const checked=new Set(data.checks);
- const planCards=data.plans.map((p,i)=>'<article class="tc-plan"><div><span class="tc-kicker">ROTEIRO SALVO</span><h3>'+esc(p.destination)+'</h3><p>'+esc(p.start||'Data a definir')+(p.end?' — '+esc(p.end):'')+' · '+esc(p.people||'1')+' viajante(s)</p></div><button class="btn light sm" data-tc-delete="'+i+'" aria-label="Excluir roteiro">Excluir</button></article>').join('');
  $('main').innerHTML=`
  <style>
- .traveler-center{--tc-ink:#172b4d;--tc-muted:#64748b;--tc-line:#e6edf5;color:var(--tc-ink)}
+ .traveler-center *{min-width:0;overflow-wrap:anywhere}.traveler-center .btn{white-space:normal;max-width:100%}.tc-plan button,.tc-check input{flex-shrink:0}.traveler-center{--tc-ink:#172b4d;--tc-muted:#64748b;--tc-line:#e6edf5;color:var(--tc-ink)}
  .tc-hero{position:relative;overflow:hidden;border-radius:24px;padding:30px;background:linear-gradient(120deg,#102c4c,#245a83 62%,#6b8da9);color:#fff;display:grid;grid-template-columns:1.4fr .8fr;gap:20px;align-items:center}
- .tc-hero:after{content:"✈";position:absolute;right:7%;top:3%;font-size:150px;opacity:.12;transform:rotate(-12deg)}
+ .tc-hero:after{pointer-events:none;content:"✈";position:absolute;right:7%;top:3%;font-size:150px;opacity:.12;transform:rotate(-12deg)}
  .tc-hero h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:9px 0}
  .tc-hero p{color:#e2edf7;max-width:560px;line-height:1.6;margin:0}
  .tc-eyebrow{font-size:11px;letter-spacing:1.8px;font-weight:800;color:#b9d9ef}
@@ -108,15 +207,15 @@ async function travelerCenterPage(){
  @media(max-width:760px){.tc-hero{grid-template-columns:1fr;padding:23px}.tc-side-note{max-width:100%}.tc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-two{grid-template-columns:1fr}}
  @media(max-width:430px){.tc-grid{gap:8px}.tc-stat{padding:13px}.tc-stat b{font-size:21px}.tc-action{padding:13px}.tc-form{grid-template-columns:1fr}.tc-field.full{grid-column:auto}.tc-heading{align-items:flex-start;flex-direction:column}}
  </style>
- <div class="traveler-center">
+ <div class="traveler-center" data-no-translate>
   <section class="tc-hero">
-   <div><span class="tc-eyebrow">SWAPSTAY · SUA JORNADA COMEÇA AQUI</span><h1>Central do Viajante</h1><p>Olá, ${first}. Organize seus planos, acompanhe suas viagens e encontre tudo o que precisa antes de embarcar.</p><div class="tc-hero-actions"><button class="btn tc-primary" data-tc-focus="plan">＋ Planejar viagem</button><button class="btn tc-secondary" data-page="trips">Acompanhar solicitações →</button></div></div>
+   <div><span class="tc-eyebrow">SWAPSTAY · SUA JORNADA COMEÇA AQUI</span><h1>Central do Viajante</h1><p id="tc-hello"></p><div class="tc-hero-actions"><button class="btn tc-primary" data-tc-focus="plan">＋ Planejar viagem</button><button class="btn tc-secondary" data-page="trips">Acompanhar solicitações →</button></div></div>
    <div class="tc-side-note"><span class="tc-eyebrow">UM LUGAR PARA SUA PRÓXIMA AVENTURA</span><b>Viaje com tudo em ordem.</b><small>Seus roteiros e checklist ficam disponíveis neste dispositivo. As solicitações de troca e aluguel são consultadas na área Minhas viagens.</small></div>
   </section>
   <section class="tc-grid">
    <article class="tc-stat"><small>Roteiros planejados</small><b id="tc-plan-count">${data.plans.length}</b></article>
    <article class="tc-stat"><small>Itens preparados</small><b id="tc-check-count">${checked.size}/${checklist.length}</b></article>
-   <article class="tc-stat"><small>Perfil de viajante</small><b style="font-size:17px">${profile?.city?esc(profile.city):'A completar'}</b></article>
+   <article class="tc-stat"><small>Perfil de viajante</small><b style="font-size:17px" ${profile?.city?"data-original":""}>${profile?.city?esc(profile.city):'A completar'}</b></article>
    <article class="tc-stat"><small>Comunidade</small><b style="font-size:17px">SwapStay Clubs</b></article>
   </section>
   <section class="tc-section"><div class="tc-heading"><div><h2>Atalhos da sua jornada</h2><p>As ferramentas mais importantes reunidas em um só lugar.</p></div></div>
@@ -139,10 +238,10 @@ async function travelerCenterPage(){
     </form>
     <p class="tc-disclaimer">Roteiros são anotações pessoais salvas localmente neste navegador, vinculadas à sua conta neste dispositivo. Não são reservas confirmadas.</p>
    </article>
-   <article class="tc-card"><div class="tc-heading"><div><h2>Meus roteiros</h2><p>Seus planos guardados para consultar depois.</p></div></div><div id="tc-plans">${planCards||'<div class="tc-empty">Você ainda não salvou um roteiro. Comece escolhendo seu próximo destino.</div>'}</div></article>
+   <article class="tc-card"><div class="tc-heading"><div><h2>Meus roteiros</h2><p>Seus planos guardados para consultar depois.</p></div></div><div id="tc-plans" aria-live="polite"></div></article>
   </section>
   <section class="tc-section tc-two">
-   <article class="tc-card"><div class="tc-heading"><div><h2>Checklist pré-viagem</h2><p>Marque o que já está preparado.</p></div><span id="tc-percent" class="tc-kicker">${Math.round(checked.size/checklist.length*100)}% concluído</span></div><div class="tc-progress"><span id="tc-progress-fill" style="width:${checked.size/checklist.length*100}%"></span></div><div class="tc-checks">${checklist.map(([id,title,desc])=>'<label class="tc-check"><input type="checkbox" data-tc-check="'+id+'" '+(checked.has(id)?'checked':'')+'><span><b>'+title+'</b><small>'+desc+'</small></span></label>').join('')}</div><p class="tc-disclaimer">O checklist é um lembrete geral; confira exigências oficiais de documentos, vistos e saúde para cada destino.</p></article>
+   <article class="tc-card"><div class="tc-heading"><div><h2 id="tc-checklist-title">Checklist pré-viagem</h2><p>Marque o que já está preparado.</p></div><span id="tc-percent" class="tc-kicker">${Math.round(checked.size/checklist.length*100)}% concluído</span></div><div class="tc-progress" role="progressbar" aria-labelledby="tc-checklist-title" aria-valuemin="0" aria-valuemax="${checklist.length}"><span id="tc-progress-fill" style="width:${checked.size/checklist.length*100}%"></span></div><div class="tc-checks">${checklist.map(([id,title,desc])=>'<label class="tc-check"><input type="checkbox" data-tc-check="'+id+'" '+(checked.has(id)?'checked':'')+'><span><b>'+title+'</b><small>'+desc+'</small></span></label>').join('')}</div><p class="tc-disclaimer">Confira os requisitos oficiais de documentos, vistos e saúde de cada destino.</p></article>
    <article class="tc-card"><div class="tc-heading"><div><h2>Inspiração e comunidade</h2><p>Descubra destinos com quem também ama viajar.</p></div></div>
     <button class="tc-action" style="width:100%;margin-bottom:9px" data-page="explore"><i>🗺️</i><b>Explorar destinos</b><small>Encontre lugares e oportunidades para sua próxima viagem.</small></button>
     <button class="tc-action" style="width:100%;margin-bottom:9px" data-page="clubs"><i>✦</i><b>Participar dos Clubs</b><small>Troque dicas, experiências e recomendações com a comunidade.</small></button>
@@ -150,11 +249,68 @@ async function travelerCenterPage(){
    </article>
   </section>
  </div>`;
- const updateProgress=()=>{const n=data.checks.length,p=Math.round(n/checklist.length*100);const a=$('tc-check-count'),b=$('tc-percent'),c=$('tc-progress-fill');if(a)a.textContent=n+'/'+checklist.length;if(b)b.textContent=p+'% concluído';if(c)c.style.width=p+'%'};
- $('tc-plan-form')?.addEventListener('submit',e=>{e.preventDefault();const f=e.currentTarget,destination=f.elements.destination.value.trim(),start=f.elements.start.value,end=f.elements.end.value,people=f.elements.people.value;if(!destination)return;if(start&&end&&end<start){toast('A data de volta precisa ser igual ou posterior à ida.');return}data.plans.unshift({destination,start,end,people,createdAt:new Date().toISOString()});if(save()){toast('Roteiro salvo neste dispositivo.');travelerCenterPage() }});
- $('main').querySelectorAll('[data-tc-check]').forEach(el=>el.addEventListener('change',()=>{const id=el.dataset.tcCheck;data.checks=el.checked?[...new Set([...data.checks,id])]:data.checks.filter(x=>x!==id);if(save())updateProgress()}));
- $('main').querySelectorAll('[data-tc-delete]').forEach(el=>el.addEventListener('click',()=>{const index=Number(el.dataset.tcDelete);if(!Number.isInteger(index)||index<0||index>=data.plans.length)return;data.plans.splice(index,1);if(save())travelerCenterPage()}));
- $('main').querySelector('[data-tc-focus="plan"]')?.addEventListener('click',()=>$('tc-plan')?.scrollIntoView({behavior:'smooth',block:'center'}));
+ const root=document.querySelector('.traveler-center'),form=$('tc-plan-form'),plans=$('tc-plans');
+ const active=()=>root.isConnected&&current();
+ function renderPlans(){
+  $('tc-plan-count').textContent=data.plans.length;
+  plans.innerHTML=data.plans.map((p,index)=>{
+   const count=p.people==='6'?'6+':p.people;
+   const unit=count==='1'?resetText('viajante','traveler','viajero'):resetText('viajantes','travelers','viajeros');
+   const when=p.start||resetText('Data a definir','Date to be decided','Fecha por definir');
+   return '<article class="tc-plan"><div><span class="tc-kicker">'+resetText('ROTEIRO SALVO','SAVED ITINERARY','ITINERARIO GUARDADO')+'</span><h3>'+esc(p.destination)+'</h3><p>'+esc(when)+(p.end?' — '+esc(p.end):'')+' · '+esc(count)+' '+unit+'</p></div><button type="button" class="btn light sm" data-tc-delete="'+index+'" aria-label="'+resetText('Excluir roteiro','Delete itinerary','Eliminar itinerario')+' '+esc(p.destination)+'">'+resetText('Excluir','Delete','Eliminar')+'</button></article>';
+  }).join('')||'<div class="tc-empty">'+resetText('Você ainda não salvou um roteiro. Comece escolhendo seu próximo destino.','No itineraries yet. Choose your next destination to get started.','Todavía no hay itinerarios. Elige tu próximo destino para empezar.')+'</div>';
+ }
+ function updateProgress(){
+  const n=data.checks.length,p=Math.round(n/checklist.length*100);
+  $('tc-check-count').textContent=n+'/'+checklist.length;
+  $('tc-percent').textContent=p+resetText('% concluído','% complete','% completado');
+  $('tc-progress-fill').style.width=p+'%';
+  root.querySelector('.tc-progress').setAttribute('aria-valuenow',String(n));
+ }
+ travelerLabels(root,()=>{
+  if(!active())return;
+  const name=first||resetText('viajante','traveler','viajero');
+  $('tc-hello').textContent=resetText('Olá, '+name+'. Organize seus planos, acompanhe suas viagens e encontre tudo o que precisa antes de embarcar.',
+   'Hi, '+name+'. Plan and track your trips and find what you need before departure.',
+   'Hola, '+name+'. Organiza tus planes, sigue tus viajes y encuentra lo que necesitas antes de partir.');
+  form.elements.destination.placeholder=resetText('Ex.: Gramado, Portugal, Orlando','E.g. Gramado, Portugal, Orlando','Ej. Gramado, Portugal, Orlando');
+  renderPlans();updateProgress();
+ });
+ form.addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!active())return;
+  const {destination,start,end,people}=form.elements;
+  if(!destination.value.trim()){destination.focus();return}
+  if(start.value&&end.value&&end.valueAsNumber<start.valueAsNumber){
+   toast(resetText('A data de volta precisa ser igual ou posterior à ida.','Return cannot be before departure.','La vuelta no puede ser anterior a la salida.'));
+   end.focus();return;
+  }
+  const plan={destination:destination.value.trim(),start:start.value,end:end.value,people:people.value,createdAt:new Date().toISOString()};
+  if(!save({...data,plans:[plan,...data.plans]}))return;
+  form.reset();renderPlans();
+  toast(resetText('Roteiro salvo neste dispositivo.','Itinerary saved on this device.','Itinerario guardado en este dispositivo.'));
+ });
+ root.querySelectorAll('[data-tc-check]').forEach(el=>el.addEventListener('change',()=>{
+  if(!active())return;
+  const id=el.dataset.tcCheck;
+  const checks=el.checked?[...new Set([...data.checks,id])]:data.checks.filter(x=>x!==id);
+  if(save({...data,checks}))updateProgress();
+  else el.checked=data.checks.includes(id);
+ }));
+ plans.addEventListener('click',event=>{
+  if(!active())return;
+  const index=Number(event.target.closest('[data-tc-delete]')?.dataset.tcDelete);
+  if(!Number.isInteger(index)||index<0||index>=data.plans.length)return;
+  if(!save({...data,plans:data.plans.filter((_,i)=>i!==index)}))return;
+  renderPlans();
+  const buttons=plans.querySelectorAll('button');
+  (buttons[index]||buttons[index-1]||form.elements.destination).focus();
+ });
+ root.querySelector('[data-tc-focus]').addEventListener('click',()=>{
+  if(!active())return;
+  form.elements.destination.focus({preventScroll:true});
+  $('tc-plan').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'center'});
+ });
 }
 
 async function staysPage(){
@@ -700,7 +856,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270101-global-v28');
+const staysModule=()=>import('./stays.js?v=20270101-global-v29');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -1261,6 +1417,8 @@ let publicProfileSequence=0,socialSession=0;
 window.addEventListener('ss-account-change',()=>{
  publicProfileSequence++;
  socialSession++;
+ document.querySelector('#main .traveler-center,#main .clubs-directory-page')?.remove();
+ closeClubRoom(false);
  selectedPostFiles=[];activeDailyChallenge=null;
  for(const id of ['quickpost','quickpostfile','quickpostlocation','quickpostmentions','quickpostclub']){
   const field=$(id);if(field)field.value='';
@@ -1626,15 +1784,78 @@ async function renderClubsWorldMap(){
  }catch(error){console.warn('Radar geográfico indisponível:',error);mapNode.hidden=true;status.textContent='O mapa não carregou nesta tentativa. O radar em lista continua disponível.'}
 }
 
-function closeClubRoom(){const root=document.getElementById('ssClubRoom');if(root)root.remove();document.body.style.overflow=clubRoomBodyOverflow;if(clubRoomChannel){sb.removeChannel(clubRoomChannel);clubRoomChannel=null}}
+function clubRoomLabels(root,club){
+ root.setAttribute('data-no-translate','');
+ root.querySelectorAll('.ss-club-room-header h2,.ss-club-room-header p,.ss-club-room-post p,.ss-club-room-author,.ss-club-room-post>small,.ss-club-room-highlight,.ss-club-room-golden-card p,.ss-club-room-golden-card h3,.ss-club-room-about p,.clubs-card-tag').forEach(el=>el.setAttribute('data-original',''));
+ panelLabels(root,[
+  ['SWAPSTAY CLUB · ESPAÇO DA COMUNIDADE','SWAPSTAY CLUB · COMMUNITY SPACE','SWAPSTAY CLUB · ESPACIO DE LA COMUNIDAD'],
+  ['viajantes','travelers','viajeros'],['histórias','stories','historias'],['oportunidades','offers','ofertas'],
+  ['↻ Atualizar','↻ Refresh','↻ Actualizar'],
+  ['Mural','Board','Muro'],['Desafios','Challenges','Retos'],['Viajantes','Travelers','Viajeros'],
+  ['Destaques','Highlights','Destacados'],['Oportunidades','Offers','Ofertas'],['Sobre','About','Acerca de'],
+  ['Compartilhe algo com esta turma','Share something with this group','Comparte algo con este grupo'],
+  ['Publicar no Club ↗','Post to Club ↗','Publicar en el Club ↗'],
+  ['Conheça o espaço. Para publicar, curtir e comentar, entre no Club pelo cartão de descoberta.','Explore the room. Join from the Club card to post, like and comment.','Explora la sala. Únete desde la tarjeta del Club para publicar, indicar que te gusta y comentar.'],
+  ['Sua publicação','Your post','Tu publicación'],
+  ['Entre no Club para salvar e avaliar dicas','Join the Club to save and rate tips','Únete al Club para guardar y valorar consejos'],
+  ['O primeiro capítulo ainda será escrito.','Be the first to post.','Sé la primera persona en publicar.'],
+  ['Compartilhe uma dica, uma foto ou uma história que ajude outros viajantes.','Share a tip, photo or story to help other travelers.','Comparte un consejo, una foto o una historia para ayudar a otros viajeros.'],
+  ['Pequenas missões, grandes histórias','Small challenges, big stories','Pequeños retos, grandes historias'],
+  ['Participe dos desafios e ajude a comunidade a descobrir novos caminhos.','Take part in challenges and help others discover new places.','Participa en los retos y ayuda a descubrir nuevos lugares.'],
+  ['Concluído hoje','Completed today','Completado hoy'],['Responder no mural ↗','Reply on the board ↗','Responder en el muro ↗'],
+  ['Entre no Club para participar','Join the Club to participate','Únete al Club para participar'],
+  ['Reconhecimento por utilidade','Helpful contributions','Aportes útiles'],
+  ['Salvamentos valem 5 pontos, marcações úteis 3 e curtidas 1. Interações próprias não contam.','Saves earn 5 points, helpful votes 3 and likes 1. Your own interactions do not count.','Cada guardado vale 5 puntos, cada voto útil 3 y cada me gusta 1. Tus propias interacciones no cuentan.'],
+  ['SEU PROGRESSO NESTE CLUB','YOUR PROGRESS IN THIS CLUB','TU PROGRESO EN ESTE CLUB'],
+  ['✦ DICA DE OURO DA SEMANA','✦ TIP OF THE WEEK','✦ CONSEJO DE LA SEMANA'],
+  ['Quem faz parte desta turma','Club members','Miembros del Club'],
+  ['Carregue a lista de viajantes ao abrir esta aba.','Open this tab to load travelers.','Abre esta pestaña para ver a los viajeros.'],
+  ['Oportunidades do Club','Club offers','Ofertas del Club'],
+  ['✦ NOSSO PROPÓSITO','✦ OUR PURPOSE','✦ NUESTRO PROPÓSITO'],
+  ['Viajar fica melhor quando a gente compartilha.','Travel is better together.','Viajar es mejor en compañía.'],
+  ['Temas deste Club','Club topics','Temas del Club'],
+  ['Temas em atualização.','Topics are being updated.','Estamos actualizando los temas.'],
+  ['Boas conversas começam com curiosidade, respeito e experiências reais.','Good conversations start with curiosity, respect and real experiences.','Las buenas conversaciones empiezan con curiosidad, respeto y experiencias reales.']
+ ],()=>{
+  root.querySelector('[role=dialog]').setAttribute('aria-label',resetText('Ambiente do Club ','Club room ','Sala del Club ')+club.name);
+  root.querySelector('[data-room-close]').setAttribute('aria-label',resetText('Fechar','Close','Cerrar'));
+  root.querySelector('nav').setAttribute('aria-label',resetText('Seções do Club','Club sections','Secciones del Club'));
+  const composer=root.querySelector('textarea');
+  if(composer)composer.placeholder=resetText('Uma dica, uma história, uma experiência…','A tip, a story, an experience…','Un consejo, una historia, una experiencia…');
+  root.querySelectorAll('[data-room-comment]').forEach(form=>{
+   const label=resetText('Escreva um comentário','Write a comment','Escribe un comentario');
+   form.elements.content.setAttribute('aria-label',label);form.elements.content.placeholder=label+'…';
+   form.querySelector('button').setAttribute('aria-label',resetText('Enviar comentário','Post comment','Publicar comentario'));
+  });
+ });
+}
+let clubRoomSequence=0,clubRoomOpener=null;
+function closeClubRoom(restoreFocus=true){
+ clubRoomSequence++;
+ const root=$('ssClubRoom'),opener=clubRoomOpener;
+ clubRoomOpener=null;
+ if(root){
+  root.remove();document.body.style.overflow=clubRoomBodyOverflow;
+  if(restoreFocus&&opener?.isConnected)opener.focus({preventScroll:true});
+ }
+ if(clubRoomChannel){sb.removeChannel(clubRoomChannel);clubRoomChannel=null}
+}
 
 async function openClubRoom(clubId,tab='feed',clubMeta={}){
- const previous=document.getElementById('ssClubRoom'),scrollTop=previous?.querySelector('.ss-club-room-scroll')?.scrollTop||0;if(previous)previous.remove();
+ const previous=$('ssClubRoom'),scrollTop=previous?.querySelector('.ss-club-room-scroll')?.scrollTop||0;
+ const opener=clubRoomOpener||document.activeElement;
+ closeClubRoom(false);
+ clubRoomOpener=opener;
+ const sequence=clubRoomSequence,account=user?.id,session=socialSession,route=navigationVersion;
+ const current=()=>sequence===clubRoomSequence&&account===user?.id&&session===socialSession&&route===navigationVersion&&!window.__ssSignedOut;
+ if(!current())return;
  const club={id:clubId,name:clubMeta.name||'Club SwapStay',description:clubMeta.description||'',emoji:clubMeta.emoji||'✈',accent:clubMeta.accent||''},members=[],offers=[];
  let roomPostRows=(posts||[]).filter(p=>p.club_id===clubId&&p.visibility==='public').slice(0,40);
  try{const fresh=await sb.from('posts').select('id,author_id,club_id,content,media_url,location,hashtags,created_at,profiles!posts_author_id_fkey(full_name,username,avatar_url)').eq('club_id',clubId).eq('visibility','public').order('created_at',{ascending:false}).limit(40);if(!fresh.error)roomPostRows=fresh.data||[];else console.warn('Mural do Club usando conteúdo em cache:',fresh.error)}catch(error){console.warn('Mural do Club usando conteúdo em cache:',error)}
+ if(!current())return;
  const ids=roomPostRows.map(p=>p.id);let likes=[],comments=[];
  if(ids.length){const settled=await Promise.allSettled([sb.from('post_likes').select('post_id,user_id').in('post_id',ids),sb.from('comments').select('id,post_id,author_id,content,created_at,profiles!comments_author_id_fkey(full_name,username,avatar_url)').in('post_id',ids).order('created_at')]);const likeResult=settled[0].status==='fulfilled'?settled[0].value:null,commentResult=settled[1].status==='fulfilled'?settled[1].value:null;if(likeResult&&!likeResult.error)likes=likeResult.data||[];else console.warn('Curtidas do Club indisponíveis:',likeResult?.error||settled[0].reason);if(commentResult&&!commentResult.error)comments=commentResult.data||[];else console.warn('Comentários do Club indisponíveis:',commentResult?.error||settled[1].reason)}
+ if(!current())return;
  const isMember=!!user&&clubMeta.isMember===true;
  let memberCount=0,clubCategoryTags=[];
  try{
@@ -1642,26 +1863,38 @@ async function openClubRoom(clubId,tab='feed',clubMeta={}){
    sb.rpc('get_swapstay_club_stats'),
    sb.from('swapstay_club_category_map').select('category_id,is_primary').eq('club_id',clubId)
   ]);
+ if(!current())return;
   if(!statsResult.error){const stat=(statsResult.data||[]).find(row=>row.club_id===clubId);memberCount=Number(stat?.member_count)||0}
   if(!categoryLinksResult.error){
    const categoryIds=(categoryLinksResult.data||[]).map(row=>row.category_id);
    if(categoryIds.length){const categoryResult=await sb.from('swapstay_club_categories').select('id,name,icon,sort_order').in('id',categoryIds).eq('is_active',true).order('sort_order');if(!categoryResult.error)clubCategoryTags=categoryResult.data||[]}
   }
  }catch(error){console.warn('Metadados da sala do Club indisponíveis:',error)}
+ if(!current())return;
  if(isMember){try{const refreshed=await sb.rpc('swapstay_refresh_club_weekly_highlight',{p_club_id:clubId});if(refreshed.error)console.warn('Dica de Ouro ainda não atualizada:',refreshed.error)}catch(error){console.warn('Dica de Ouro indisponível:',error)}}
+ if(!current())return;
  let meritRows=[];try{const merit=await sb.rpc('swapstay_club_merit',{p_club_id:clubId});if(!merit.error)meritRows=merit.data||[];else console.warn('Reputação do Club indisponível:',merit.error)}catch(error){console.warn('Reputação do Club indisponível:',error)}
+ if(!current())return;
  const meritByPost=new Map(meritRows.map(x=>[x.post_id,x]));
  const roomPosts=roomPostRows.map(p=>{const cached=(posts||[]).find(x=>x.id===p.id);const postLikes=likes.filter(x=>x.post_id===p.id);return {...p,liked:!!user&&postLikes.some(x=>x.user_id===user.id),likes:postLikes.length,comments:comments.filter(x=>x.post_id===p.id),media:p.media_url?[{media_url:p.media_url,media_type:'image',position:0}]:cached?.media||[],merit:meritByPost.get(p.id)||{helpful_count:0,save_count:0,like_count:postLikes.length,merit_score:0,my_helpful:false,my_saved:false,author_points:0,author_badge:null,is_golden_tip:false}}});
+ const savedLabel=saved=>saved?resetText('★ Salva','★ Saved','★ Guardada'):resetText('☆ Salvar','☆ Save','☆ Guardar');
+ const useful=()=>resetText('✦ Foi útil','✦ Helpful','✦ Útil');
+ const likesLabel=()=>resetText(' curtidas',' likes',' me gusta');
+ const commentsLabel=()=>resetText(' comentários',' comments',' comentarios');
  const postsHtml=roomPosts.map(p=>{
   const src=p.media_url,liked=!!p.liked,likeCount=Number(p.likes||p.likes_count||p.like_count||0),commentCount=Number(p.comments?.length||p.comments_count||p.comment_count||0),m=p.merit||{};
   const badge=m.author_badge?'<small class="ss-club-room-badge" title="Reconhecimento por contribuição útil; não é certificação.">'+esc(m.author_badge)+'</small>':'';
   const canContribute=isMember&&user&&p.author_id!==user.id;
-  const contribution=canContribute?'<button type="button" data-room-save="'+p.id+'" data-saved="'+(m.my_saved?'true':'false')+'" aria-pressed="'+(m.my_saved?'true':'false')+'">'+(m.my_saved?'★ Salva':'☆ Salvar')+' · '+Number(m.save_count||0)+'</button><button type="button" data-room-helpful="'+p.id+'" data-helpful="'+(m.my_helpful?'true':'false')+'" aria-pressed="'+(m.my_helpful?'true':'false')+'">✦ Foi útil · '+Number(m.helpful_count||0)+'</button>':(isMember&&user&&p.author_id===user.id?'<span class="ss-club-room-own-note">Sua publicação</span>':'<span class="ss-club-room-own-note">Entre no Club para salvar e avaliar dicas</span>');
-  return '<article class="ss-club-room-post" data-room-post="'+p.id+'">'+(m.is_golden_tip?'<div class="ss-club-room-golden-label">✦ DICA DE OURO DA SEMANA</div>':'')+'<div class="ss-club-room-author">'+(p.profiles?.avatar_url?'<img src="'+esc(p.profiles.avatar_url)+'" alt="">':'<span>'+esc((p.profiles?.full_name||'V')[0])+'</span>')+'<div><b>'+esc(p.profiles?.full_name||'Viajante')+'</b>'+badge+'<small>@'+esc(p.profiles?.username||'viajante')+' · '+new Date(p.created_at).toLocaleDateString('pt-BR')+'</small></div></div><p>'+esc(p.content||'')+'</p>'+(p.location?'<small>⌖ '+esc(p.location)+'</small>':'')+(src?'<div class="ss-club-room-post-media"><img loading="lazy" decoding="async" src="'+esc(src)+'" alt="Publicação"></div>':'')+'<div class="ss-club-room-post-actions"><button type="button" data-room-like="'+p.id+'" data-liked="'+liked+'" aria-pressed="'+liked+'">'+(liked?'♥ ':'♡ ')+likeCount+' curtidas</button>'+contribution+'<span data-room-comment-count="'+p.id+'">◯ '+commentCount+' comentários</span></div><div class="ss-club-room-comments" data-room-comments="'+p.id+'">'+(p.comments||[]).slice(0,8).map(c=>'<p class="ss-club-room-comment">'+esc(c.content||'')+'</p>').join('')+'</div>'+(isMember?'<form class="ss-club-room-comment-form" data-room-comment="'+p.id+'"><input name="content" maxlength="500" required placeholder="Escreva um comentário…"><button>↗</button></form>':'')+'</article>'
+  const contribution=canContribute?'<button type="button" data-room-save="'+p.id+'" data-saved="'+(m.my_saved?'true':'false')+'" aria-pressed="'+(m.my_saved?'true':'false')+'">'+savedLabel(m.my_saved)+' · '+Number(m.save_count||0)+'</button><button type="button" data-room-helpful="'+p.id+'" data-helpful="'+(m.my_helpful?'true':'false')+'" aria-pressed="'+(m.my_helpful?'true':'false')+'">'+useful()+' · '+Number(m.helpful_count||0)+'</button>':(isMember&&user&&p.author_id===user.id?'<span class="ss-club-room-own-note">Sua publicação</span>':'<span class="ss-club-room-own-note">Entre no Club para salvar e avaliar dicas</span>');
+  return '<article class="ss-club-room-post" data-room-post="'+p.id+'">'+(m.is_golden_tip?'<div class="ss-club-room-golden-label">✦ DICA DE OURO DA SEMANA</div>':'')+'<div class="ss-club-room-author">'+(p.profiles?.avatar_url?'<img src="'+esc(p.profiles.avatar_url)+'" alt="">':'<span>'+esc((p.profiles?.full_name||'V')[0])+'</span>')+'<div><b>'+esc(p.profiles?.full_name||'Viajante')+'</b>'+badge+'<small>@'+esc(p.profiles?.username||'viajante')+' · '+new Date(p.created_at).toLocaleDateString('pt-BR')+'</small></div></div><p>'+esc(p.content||'')+'</p>'+(p.location?'<small>⌖ '+esc(p.location)+'</small>':'')+(src?'<div class="ss-club-room-post-media"><img loading="lazy" decoding="async" src="'+esc(src)+'" alt="Publicação"></div>':'')+'<div class="ss-club-room-post-actions"><button type="button" data-room-like="'+p.id+'" data-liked="'+liked+'" aria-pressed="'+liked+'">'+(liked?'♥ ':'♡ ')+likeCount+likesLabel()+'</button>'+contribution+'<span data-room-comment-count="'+p.id+'">◯ '+commentCount+commentsLabel()+'</span></div><div class="ss-club-room-comments" data-room-comments="'+p.id+'">'+(p.comments||[]).slice(0,8).map(c=>'<p class="ss-club-room-comment">'+esc(c.content||'')+'</p>').join('')+'</div>'+(isMember?'<form class="ss-club-room-comment-form" data-room-comment="'+p.id+'"><input name="content" maxlength="500" required placeholder="Escreva um comentário…"><button>↗</button></form>':'')+'</article>'
  }).join('')||'<div class="ss-club-room-empty"><b>O primeiro capítulo ainda será escrito.</b><p>Compartilhe uma dica, uma foto ou uma história que ajude outros viajantes.</p></div>';
  const peopleHtml='<p class="muted">Carregue a lista de viajantes ao abrir esta aba.</p>';
- const offersHtml=offers.map(o=>'<button class="ss-club-room-offer" data-listing="'+esc(o.listing_id)+'">'+offerPhoto(o,true)+'<span><b>'+esc(o.title||o.resort_name||'Oportunidade')+'</b><small>'+esc([o.resort_name,o.city,o.state].filter(Boolean).join(' · ')||o.location||'Ver detalhes')+'</small></span></button>').join('')||'<p class="muted">Ainda não há oportunidades compatíveis. Elas aparecerão aqui quando houver semanas publicadas.</p>';
- const challengePrompts=['Compartilhe uma dica que só quem já visitou este destino conhece.','Qual experiência deste destino você colocaria no topo da lista?','Monte um mini roteiro de 3 dias para alguém que vai pela primeira vez.'];
+ const offersHtml=offers.map(o=>'<button class="ss-club-room-offer" data-listing="'+esc(o.listing_id)+'">'+offerPhoto(o,true)+'<span><b>'+esc(o.title||o.resort_name||'Oportunidade')+'</b><small>'+esc([o.resort_name,o.city,o.state].filter(Boolean).join(' · ')||o.location||'Ver detalhes')+'</small></span></button>').join('')||'<p class="muted">'+resetText('Ainda não há oportunidades compatíveis. Elas aparecerão aqui quando houver semanas publicadas.','Matching offers will appear here when weeks are listed.','Las ofertas aparecerán aquí cuando se publiquen semanas.')+'</p>';
+ const challengePrompts=[
+  resetText('Compartilhe uma dica que só quem já visitou este destino conhece.','Share a tip only a past visitor would know.','Comparte un consejo que solo conoce quien ya visitó este destino.'),
+  resetText('Qual experiência deste destino você colocaria no topo da lista?','What would be first on your list here?','¿Qué experiencia pondrías en primer lugar?'),
+  resetText('Monte um mini roteiro de 3 dias para alguém que vai pela primeira vez.','Plan a three-day trip for a first-time visitor.','Prepara un itinerario de tres días para una primera visita.')
+ ];
  const badgeAuthors=new Map();roomPosts.forEach(p=>{const badge=p.merit?.author_badge;if(!badge||!p.author_id)return;const old=badgeAuthors.get(p.author_id);if(!old||Number(p.merit.author_points||0)>old.points)badgeAuthors.set(p.author_id,{name:p.profiles?.full_name||'Viajante',username:p.profiles?.username||'viajante',avatar:p.profiles?.avatar_url||'',badge,points:Number(p.merit.author_points||0)})});
  const highlightsHtml=[...badgeAuthors.values()].sort((a,b)=>b.points-a.points).slice(0,8).map(p=>'<div class="ss-club-room-highlight">'+(p.avatar?'<img src="'+esc(p.avatar)+'" alt="">':'<span class="ss-club-room-rank-avatar">'+esc(p.name[0])+'</span>')+'<span><b>'+esc(p.name)+'</b><small>@'+esc(p.username)+' · '+esc(p.badge)+' · '+p.points+' pontos de utilidade</small></span><em>✦ Reconhecido</em></div>').join('')||'<p class="muted">Os reconhecimentos aparecem quando as contribuições recebem salvamentos e marcações úteis de outros viajantes. Curtidas sozinhas não concedem badges.</p>';
  const myPosts=roomPosts.filter(p=>user&&p.author_id===user.id),myMerit=myPosts.reduce((best,p)=>Number(p.merit?.author_points||0)>Number(best?.author_points||0)?p.merit:best,null),myPoints=Number(myMerit?.author_points||0),myBadge=myMerit?.author_badge||'',nextLevel=myPoints<10?10:myPoints<75?75:myPoints<250?250:null;
@@ -1670,33 +1903,66 @@ async function openClubRoom(clubId,tab='feed',clubMeta={}){
  const goldenTipHtml=goldenPost?'<article class="ss-club-room-golden-card"><span>✦ DICA DE OURO DA SEMANA</span><h3>'+esc(goldenPost.profiles?.full_name||'Viajante')+' compartilhou:</h3><p>'+esc(goldenPost.content||'')+'</p><small>'+Number(goldenPost.merit.save_count||0)+' salvamentos · '+Number(goldenPost.merit.helpful_count||0)+' marcações úteis</small><button type="button" data-room-golden="'+goldenPost.id+'">Ver no mural ↗</button></article>':'<div class="ss-club-room-golden-empty"><b>A Dica de Ouro desta semana ainda está em aberto.</b><p>O destaque exige pelo menos três salvamentos de viajantes diferentes. Sem esse critério, não há vencedor.</p></div>';
  const nowForChallenge=new Date(),roomChallengeDate=[nowForChallenge.getFullYear(),String(nowForChallenge.getMonth()+1).padStart(2,'0'),String(nowForChallenge.getDate()).padStart(2,'0')].join('-');
  let roomChallengeDone=false,activeRoomChallenge=null;
- if(user){const completion=await sb.from('swapstay_daily_challenge_completions').select('challenge_key').eq('user_id',user.id).eq('challenge_date',roomChallengeDate).maybeSingle();if(!completion.error)roomChallengeDone=!!completion.data;else console.warn('Status do desafio do Club indisponível:',completion.error)}
- const challengeHtml=challengePrompts.map((p,i)=>'<article class="ss-club-room-challenge"><span>DESAFIO '+(i+1)+' · V1</span><b>'+esc(p)+'</b><button type="button" data-room-challenge="'+i+'" '+(isMember&&!roomChallengeDone?'':'disabled')+'>'+(roomChallengeDone?'Concluído hoje':isMember?'Responder no mural ↗':'Entre no Club para participar')+'</button></article>').join('');
- const root=document.createElement('div');root.id='ssClubRoom';root.className='ss-club-room-backdrop';
- root.innerHTML='<section class="ss-club-room" role="dialog" aria-modal="true" aria-label="Ambiente do Club '+esc(club.name)+'"><header class="ss-club-room-header"><div><small>SWAPSTAY CLUB · ESPAÇO DA COMUNIDADE</small><h2>'+esc(club.emoji||'✈')+' '+esc(club.name)+'</h2><p>'+esc(club.description||'')+'</p></div><button data-room-close aria-label="Fechar">×</button></header><div class="ss-club-room-stats"><span><b>'+memberCount+'</b> viajantes</span><span><b>'+roomPosts.length+'</b> histórias</span><span><b>—</b> oportunidades</span><button data-room-refresh>↻ Atualizar</button></div><nav class="ss-club-room-tabs">'+[['feed','Mural'],['challenges','Desafios'],['members','Viajantes'],['highlights','Destaques'],['offers','Oportunidades'],['about','Sobre']].map(([k,v])=>'<button data-room-tab="'+k+'" class="'+(tab===k?'active':'')+'">'+v+'</button>').join('')+'</nav><div class="ss-club-room-scroll"><section data-room-panel="feed" '+(tab==='feed'?'':'hidden')+'>'+(isMember?'<form id="ssClubRoomPostForm" class="ss-club-room-composer"><label>Compartilhe algo com esta turma</label><textarea name="content" maxlength="1500" rows="3" required placeholder="Uma dica, uma história, uma experiência…"></textarea><button type="submit">Publicar no Club ↗</button></form>':'<div class="ss-club-room-join-note">Conheça o espaço. Para publicar, curtir e comentar, entre no Club pelo cartão de descoberta.</div>')+'<div class="ss-club-room-feed">'+postsHtml+'</div></section><section data-room-panel="challenges" '+(tab==='challenges'?'':'hidden')+'><div class="ss-club-room-panel-heading"><b>Pequenas missões, grandes histórias</b><small>Participe dos desafios e ajude a comunidade a descobrir novos caminhos.</small></div><div class="ss-club-room-challenges">'+challengeHtml+'</div></section><section data-room-panel="highlights" '+(tab==='highlights'?'':'hidden')+'><div class="ss-club-room-panel-heading"><b>Reconhecimento por utilidade</b><small>Salvamentos valem 5 pontos, marcações úteis 3 e curtidas 1. Interações próprias não contam.</small></div>'+goldenTipHtml+myProgressHtml+'<div class="ss-club-room-highlights">'+highlightsHtml+'</div></section><section data-room-panel="members" '+(tab==='members'?'':'hidden')+'><h3>Quem faz parte desta turma</h3><div class="ss-club-room-members">'+peopleHtml+'</div></section><section data-room-panel="offers" '+(tab==='offers'?'':'hidden')+'><h3>Oportunidades do Club</h3><div class="ss-club-room-offers">'+offersHtml+'</div></section><section data-room-panel="about" '+(tab==='about'?'':'hidden')+'><div class="ss-club-room-about"><span>✦ NOSSO PROPÓSITO</span><h3>Viajar fica melhor quando a gente compartilha.</h3><p>'+esc(club.description||'Um espaço para trocar dicas, experiências e inspirações.')+'</p><div class="ss-club-room-about-tags"><b>Temas deste Club</b><div style="display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 16px">'+(clubCategoryTags.map(category=>'<span class="clubs-card-tag">'+esc(category.icon||'✦')+' '+esc(category.name)+'</span>').join('')||'<span class="muted">Temas em atualização.</span>')+'</div></div><b>Boas conversas começam com curiosidade, respeito e experiências reais.</b><p>Inspire alguém: conte sua melhor dica de viagem, seu resort favorito ou um destino que ainda sonha conhecer.</p></div></section></div></section>';
- const loadClubRoomMembers=async()=>{const panel=root.querySelector('[data-room-panel="members"]'),list=panel?.querySelector('.ss-club-room-members');if(!list||list.dataset.loaded==='true'||list.dataset.loading==='true')return;list.dataset.loading='true';list.innerHTML='<p class="muted">Carregando viajantes…</p>';try{const result=await sb.rpc('swapstay_public_club_room_members',{p_club_id:clubId});if(result.error)throw result.error;const people=result.data||[];list.dataset.loaded='true';list.innerHTML=people.map(p=>'<div class="ss-club-room-member">'+(p.avatar_url?'<img loading="lazy" src="'+esc(p.avatar_url)+'" alt="">':'<span>'+esc((p.full_name||'V')[0])+'</span>')+'<div><b>'+esc(p.full_name||'Viajante')+(p.is_verified?' ✓':'')+'</b><small>@'+esc(p.username||'viajante')+(p.city?' · '+esc(p.city):'')+'</small></div></div>').join('')||'<p class="muted">Os primeiros viajantes estão chegando.</p>';const stat=root.querySelector('.ss-club-room-stats span:first-child b');if(stat)stat.textContent=people.length}catch(error){list.innerHTML='<p class="muted">Não foi possível carregar a lista agora.</p>'}finally{list.dataset.loading='false'}};
- const loadClubRoomOffers=async()=>{const panel=root.querySelector('[data-room-panel="offers"]');if(!panel||panel.dataset.loaded==='true'||panel.dataset.loading==='true')return;panel.dataset.loading='true';panel.innerHTML='<h3>Oportunidades do Club</h3><p>Buscando oportunidades compatíveis…</p>';try{const result=await sb.rpc('swapstay_public_club_offer_feed',{p_limit:60});if(result.error)throw result.error;const rows=(result.data||[]).filter(o=>o.club_id===clubId);const stat=root.querySelector('.ss-club-room-stats span:nth-child(3) b');if(stat)stat.textContent=rows.length;panel.dataset.loaded='true';panel.innerHTML='<h3>Oportunidades do Club</h3><div class="ss-club-room-offers">'+(rows.map(o=>'<button class="ss-club-room-offer" data-listing="'+esc(o.listing_id)+'"><span><b>'+esc(o.title||o.resort_name||'Oportunidade')+'</b><small>'+esc([o.resort_name,o.city,o.state].filter(Boolean).join(' · ')||o.location||'Ver detalhes')+'</small></span></button>').join('')||'<p class="muted">Ainda não há oportunidades compatíveis. Elas aparecerão aqui quando houver semanas publicadas.</p>')+'</div>'}catch(error){panel.innerHTML='<h3>Oportunidades do Club</h3><p>Não foi possível carregar as oportunidades agora. Tente novamente.</p><button type="button" data-room-refresh>Atualizar</button>'}finally{panel.dataset.loading='false'}};
+ if(user)try{const completion=await sb.from('swapstay_daily_challenge_completions').select('challenge_key').eq('user_id',user.id).eq('challenge_date',roomChallengeDate).maybeSingle();if(!current())return;if(!completion.error)roomChallengeDone=!!completion.data;else console.warn('Status do desafio do Club indisponível:',completion.error)}catch{if(current())console.warn('Status do desafio indisponível.')}
+ if(!current())return;
+ const challengeHtml=challengePrompts.map((p,i)=>'<article class="ss-club-room-challenge"><span>'+resetText('DESAFIO ','CHALLENGE ','RETO ')+(i+1)+' · V1</span><b>'+esc(p)+'</b><button type="button" data-room-challenge="'+i+'" '+(isMember&&!roomChallengeDone?'':'disabled')+'>'+(roomChallengeDone?'Concluído hoje':isMember?'Responder no mural ↗':'Entre no Club para participar')+'</button></article>').join('');
+ const root=document.createElement('div');root.id='ssClubRoom';root.className='ss-club-room-backdrop';root.style.gridTemplateColumns='minmax(0,1fr)';root.style.overflowWrap='anywhere';
+ root.innerHTML='<section class="ss-club-room" role="dialog" aria-modal="true" aria-label="Ambiente do Club '+esc(club.name)+'"><header class="ss-club-room-header"><div><small>SWAPSTAY CLUB · ESPAÇO DA COMUNIDADE</small><h2>'+esc(club.emoji||'✈')+' '+esc(club.name)+'</h2><p>'+esc(club.description||'')+'</p></div><button data-room-close aria-label="Fechar">×</button></header><div class="ss-club-room-stats"><span><b>'+memberCount+'</b> viajantes</span><span><b>'+roomPosts.length+'</b> histórias</span><span><b>—</b> oportunidades</span><button data-room-refresh>↻ Atualizar</button></div><nav class="ss-club-room-tabs">'+[['feed','Mural'],['challenges','Desafios'],['members','Viajantes'],['highlights','Destaques'],['offers','Oportunidades'],['about','Sobre']].map(([k,v])=>'<button data-room-tab="'+k+'" aria-pressed="'+(tab===k)+'" class="'+(tab===k?'active':'')+'">'+v+'</button>').join('')+'</nav><div class="ss-club-room-scroll"><section data-room-panel="feed" '+(tab==='feed'?'':'hidden')+'>'+(isMember?'<form id="ssClubRoomPostForm" class="ss-club-room-composer"><label for="ssClubRoomText">Compartilhe algo com esta turma</label><textarea id="ssClubRoomText" name="content" maxlength="1500" rows="3" required placeholder="Uma dica, uma história, uma experiência…"></textarea><button type="submit">Publicar no Club ↗</button></form>':'<div class="ss-club-room-join-note">Conheça o espaço. Para publicar, curtir e comentar, entre no Club pelo cartão de descoberta.</div>')+'<div class="ss-club-room-feed">'+postsHtml+'</div></section><section data-room-panel="challenges" '+(tab==='challenges'?'':'hidden')+'><div class="ss-club-room-panel-heading"><b>Pequenas missões, grandes histórias</b><small>Participe dos desafios e ajude a comunidade a descobrir novos caminhos.</small></div><div class="ss-club-room-challenges">'+challengeHtml+'</div></section><section data-room-panel="highlights" '+(tab==='highlights'?'':'hidden')+'><div class="ss-club-room-panel-heading"><b>Reconhecimento por utilidade</b><small>Salvamentos valem 5 pontos, marcações úteis 3 e curtidas 1. Interações próprias não contam.</small></div>'+goldenTipHtml+myProgressHtml+'<div class="ss-club-room-highlights">'+highlightsHtml+'</div></section><section data-room-panel="members" '+(tab==='members'?'':'hidden')+'><h3>Quem faz parte desta turma</h3><div class="ss-club-room-members">'+peopleHtml+'</div></section><section data-room-panel="offers" '+(tab==='offers'?'':'hidden')+'><h3>'+resetText('Oportunidades do Club','Club offers','Ofertas del Club')+'</h3><div class="ss-club-room-offers">'+offersHtml+'</div></section><section data-room-panel="about" '+(tab==='about'?'':'hidden')+'><div class="ss-club-room-about"><span>✦ NOSSO PROPÓSITO</span><h3>Viajar fica melhor quando a gente compartilha.</h3><p>'+esc(club.description||'Um espaço para trocar dicas, experiências e inspirações.')+'</p><div class="ss-club-room-about-tags"><b>Temas deste Club</b><div style="display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 16px">'+(clubCategoryTags.map(category=>'<span class="clubs-card-tag">'+esc(category.icon||'✦')+' '+esc(category.name)+'</span>').join('')||'<span class="muted">Temas em atualização.</span>')+'</div></div><b>Boas conversas começam com curiosidade, respeito e experiências reais.</b><p>Inspire alguém: conte sua melhor dica de viagem, seu resort favorito ou um destino que ainda sonha conhecer.</p></div></section></div></section>';
+ const loadClubRoomMembers=async()=>{const panel=root.querySelector('[data-room-panel="members"]'),list=panel?.querySelector('.ss-club-room-members');if(!list||list.dataset.loaded==='true'||list.dataset.loading==='true')return;list.dataset.loading='true';list.innerHTML='<p class="muted">'+resetText('Carregando viajantes…','Loading travelers…','Cargando viajeros…')+'</p>';try{const result=await sb.rpc('swapstay_public_club_room_members',{p_club_id:clubId});if(!current())return;if(result.error)throw result.error;const people=result.data||[];list.dataset.loaded='true';list.innerHTML=people.map(p=>'<div class="ss-club-room-member">'+(p.avatar_url?'<img loading="lazy" src="'+esc(p.avatar_url)+'" alt="">':'<span>'+esc((p.full_name||'V')[0])+'</span>')+'<div><b>'+esc(p.full_name||'Viajante')+(p.is_verified?' ✓':'')+'</b><small>@'+esc(p.username||'viajante')+(p.city?' · '+esc(p.city):'')+'</small></div></div>').join('')||'<p class="muted">'+resetText('Os primeiros viajantes estão chegando.','The first travelers are on their way.','Los primeros viajeros están por llegar.')+'</p>';const stat=root.querySelector('.ss-club-room-stats span:first-child b');if(stat)stat.textContent=people.length}catch(error){list.innerHTML='<p class="muted">'+resetText('Não foi possível carregar a lista agora.','Could not load members.','No se pudo cargar la lista.')+'</p>'}finally{list.dataset.loading='false'}};
+ const loadClubRoomOffers=async()=>{const panel=root.querySelector('[data-room-panel="offers"]');if(!panel||panel.dataset.loaded==='true'||panel.dataset.loading==='true')return;panel.dataset.loading='true';panel.innerHTML='<h3>'+resetText('Oportunidades do Club','Club offers','Ofertas del Club')+'</h3><p>'+resetText('Buscando oportunidades compatíveis…','Looking for matching offers…','Buscando ofertas compatibles…')+'</p>';try{const result=await sb.rpc('swapstay_public_club_offer_feed',{p_limit:60});if(!current())return;if(result.error)throw result.error;const rows=(result.data||[]).filter(o=>o.club_id===clubId);const stat=root.querySelector('.ss-club-room-stats span:nth-child(3) b');if(stat)stat.textContent=rows.length;panel.dataset.loaded='true';panel.innerHTML='<h3>'+resetText('Oportunidades do Club','Club offers','Ofertas del Club')+'</h3><div class="ss-club-room-offers">'+(rows.map(o=>'<button class="ss-club-room-offer" data-listing="'+esc(o.listing_id)+'"><span><b>'+esc(o.title||o.resort_name||'Oportunidade')+'</b><small>'+esc([o.resort_name,o.city,o.state].filter(Boolean).join(' · ')||o.location||'Ver detalhes')+'</small></span></button>').join('')||'<p class="muted">'+resetText('Ainda não há oportunidades compatíveis. Elas aparecerão aqui quando houver semanas publicadas.','Matching offers will appear here when weeks are listed.','Las ofertas aparecerán aquí cuando se publiquen semanas.')+'</p>')+'</div>'}catch(error){panel.innerHTML='<h3>'+resetText('Oportunidades do Club','Club offers','Ofertas del Club')+'</h3><p>'+resetText('Não foi possível carregar as oportunidades agora. Tente novamente.','Could not load offers. Try again.','No se pudieron cargar las ofertas. Inténtalo de nuevo.')+'</p><button type="button" data-room-refresh>'+resetText('Atualizar','Refresh','Actualizar')+'</button>'}finally{panel.dataset.loading='false'}};
  document.body.appendChild(root);clubRoomBodyOverflow=document.body.style.overflow;document.body.style.overflow='hidden';root.querySelector('.ss-club-room-scroll').scrollTop=scrollTop;
- const close=()=>closeClubRoom();
- root.addEventListener('click',async e=>{const b=e.target.closest('button');if(b?.hasAttribute('data-room-close')){close();return}if(b?.dataset.roomTab){tab=b.dataset.roomTab;if(tab==='offers')loadClubRoomOffers();if(tab==='members')loadClubRoomMembers();root.querySelectorAll('[data-room-tab]').forEach(x=>x.classList.toggle('active',x===b));root.querySelectorAll('[data-room-panel]').forEach(x=>x.hidden=x.dataset.roomPanel!==b.dataset.roomTab);return}if(b?.hasAttribute('data-room-refresh')){await openClubRoom(clubId,tab,{...club,isMember});return}if(b?.dataset.roomLike){if(!user){openAuth('Entre para curtir publicações deste Club.');return}const liked=b.dataset.liked==='true',count=Number((b.textContent.match(/\d+/)||['0'])[0]),r=liked?await sb.from('post_likes').delete().eq('post_id',b.dataset.roomLike).eq('user_id',user.id):await sb.from('post_likes').insert({post_id:b.dataset.roomLike,user_id:user.id});if(r.error){err(r.error);return}b.dataset.liked=String(!liked);b.textContent=(liked?'♡ ':'♥ ')+Math.max(0,count+(liked?-1:1))+' curtidas';const post=(posts||[]).find(p=>p.id===b.dataset.roomLike);if(post){post.liked=!liked;post.likes=Math.max(0,Number(post.likes||0)+(liked?-1:1))}return}if(b?.dataset.roomSave){if(!user||!isMember){openAuth('Entre no Club para salvar dicas.');return}const id=b.dataset.roomSave,saved=b.dataset.saved==='true',result=saved?await sb.from('saved_posts').delete().eq('post_id',id).eq('user_id',user.id):await sb.from('saved_posts').insert({post_id:id,user_id:user.id});if(result.error){err(result.error);return}const post=roomPosts.find(x=>x.id===id);if(post){post.merit.save_count=Math.max(0,Number(post.merit.save_count||0)+(saved?-1:1));post.merit.merit_score=post.merit.save_count*5+Number(post.merit.helpful_count||0)*3+Number(post.merit.like_count||0)}b.dataset.saved=String(!saved);b.setAttribute('aria-pressed',String(!saved));b.textContent=(!saved?'★ Salva':'☆ Salvar')+' · '+Math.max(0,Number((b.textContent.match(/\d+/)||['0'])[0])+(saved?-1:1));return}if(b?.dataset.roomHelpful){if(!user||!isMember){openAuth('Entre no Club para marcar uma dica como útil.');return}const id=b.dataset.roomHelpful,marked=b.dataset.helpful==='true',result=marked?await sb.from('club_helpful_marks').delete().eq('post_id',id).eq('actor_user_id',user.id):await sb.from('club_helpful_marks').insert({club_id:clubId,post_id:id,actor_user_id:user.id});if(result.error&&result.error.code!=='23505'){err(result.error);return}const post=roomPosts.find(x=>x.id===id);if(post){post.merit.helpful_count=Math.max(0,Number(post.merit.helpful_count||0)+(marked?-1:1));post.merit.merit_score=Number(post.merit.save_count||0)*5+post.merit.helpful_count*3+Number(post.merit.like_count||0)}b.dataset.helpful=String(!marked);b.setAttribute('aria-pressed',String(!marked));b.textContent='✦ Foi útil · '+Math.max(0,Number((b.textContent.match(/\d+/)||['0'])[0])+(marked?-1:1));return}if(b?.dataset.roomGolden){const feedTab=root.querySelector('[data-room-tab="feed"]');feedTab?.click();requestAnimationFrame(()=>root.querySelector('[data-room-post="'+b.dataset.roomGolden+'"]')?.scrollIntoView({behavior:'smooth',block:'center'}));return}if(b?.dataset.roomChallenge!==undefined){if(roomChallengeDone){toast('Você já concluiu o desafio de hoje.');return}const index=Number(b.dataset.roomChallenge),prompt=challengePrompts[index];activeRoomChallenge={key:'club-room-v1-'+index,prompt,date:roomChallengeDate};const feedTab=root.querySelector('[data-room-tab="feed"]');feedTab?.click();const box=root.querySelector('#ssClubRoomPostForm textarea');if(box){box.value=prompt+' ';box.focus()}return}if(b?.dataset.listing){const listingId=b.dataset.listing;close();selectedListing=listingId;await go('details');return}});
- root.querySelector('#ssClubRoomPostForm')?.addEventListener('submit',async e=>{e.preventDefault();if(!user){openAuth('Entre para publicar no Club.');return}const form=e.currentTarget,button=form.querySelector('button'),input=form.elements.content,content=input.value.trim();if(!content)return;button.disabled=true;button.textContent='Publicando…';try{const r=await sb.from('posts').insert({author_id:user.id,club_id:clubId,content,visibility:'public',hashtags:[],tagged_user_ids:[]}).select('id,author_id,club_id,content,media_url,location,hashtags,created_at,profiles!posts_author_id_fkey(full_name,username,avatar_url)').single();if(r.error)throw r.error;const created={...r.data,likes:0,liked:false,comments:[],media:[]};posts=[created,...(posts||[])];if(activeRoomChallenge&&content.includes(activeRoomChallenge.prompt)){const completion=await sb.from('swapstay_daily_challenge_completions').insert({user_id:user.id,challenge_date:activeRoomChallenge.date,challenge_key:activeRoomChallenge.key,post_id:r.data.id});if(!completion.error){roomChallengeDone=true;toast('Desafio do Club concluído!')}else if(completion.error.code==='23505'){roomChallengeDone=true;toast('Seu desafio diário já foi concluído hoje.')}else console.warn('Não foi possível registrar o desafio:',completion.error);activeRoomChallenge=null}input.value='';await openClubRoom(clubId,'feed',{...club,isMember:true});toast('Sua publicação já está no mural do Club.')}catch(error){err(error);button.disabled=false;button.textContent='Publicar no Club ↗'}});
- root.querySelectorAll('[data-room-comment]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();if(!user){openAuth('Entre para comentar no Club.');return}const input=form.elements.content,content=input.value.trim();if(!content)return;const b=form.querySelector('button');b.disabled=true;try{const r=await sb.from('comments').insert({post_id:form.dataset.roomComment,author_id:user.id,content}).select('id,content,created_at').single();if(r.error)throw r.error;const box=root.querySelector('[data-room-comments="'+form.dataset.roomComment+'"]');if(box){const row=document.createElement('p');row.className='ss-club-room-comment';row.textContent=content;box.appendChild(row)}const count=root.querySelector('[data-room-comment-count="'+form.dataset.roomComment+'"]');if(count){const n=Number((count.textContent.match(/\d+/)||['0'])[0])+1;count.textContent='◯ '+n+' comentários'}input.value='';b.disabled=false}catch(error){err(error);b.disabled=false}}));
- root.addEventListener('click',e=>{if(e.target===root)close()});const onClubRoomKeydown=event=>{if(event.key==='Escape'){close();document.removeEventListener('keydown',onClubRoomKeydown)}};document.addEventListener('keydown',onClubRoomKeydown);
- if(clubRoomChannel)sb.removeChannel(clubRoomChannel);clubRoomChannel=sb.channel('club-room-'+clubId).on('postgres_changes',{event:'INSERT',schema:'public',table:'posts',filter:'club_id=eq.'+clubId},()=>{const b=root.querySelector('[data-room-refresh]');if(b)b.textContent='Novas histórias · atualizar ↻'}).subscribe();
+ const close=()=>{if(current())closeClubRoom()};
+ root.addEventListener('click',async e=>{if(!current())return;const b=e.target.closest('button');if(b?.hasAttribute('data-room-close')){close();return}if(b?.dataset.roomTab){tab=b.dataset.roomTab;if(tab==='offers')loadClubRoomOffers();if(tab==='members')loadClubRoomMembers();root.querySelectorAll('[data-room-tab]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});root.querySelectorAll('[data-room-panel]').forEach(x=>x.hidden=x.dataset.roomPanel!==b.dataset.roomTab);return}if(b?.hasAttribute('data-room-refresh')){await openClubRoom(clubId,tab,{...club,isMember});return}if(b?.matches('[data-room-like],[data-room-save],[data-room-helpful]')){
+ if(b.disabled)return;
+ b.disabled=true;
+ try{
+ if(b.dataset.roomLike){if(!user){openAuth('Entre para curtir publicações deste Club.');return}const liked=b.dataset.liked==='true',count=Number((b.textContent.match(/\d+/)||['0'])[0]),r=liked?await sb.from('post_likes').delete().eq('post_id',b.dataset.roomLike).eq('user_id',user.id):await sb.from('post_likes').insert({post_id:b.dataset.roomLike,user_id:user.id});if(!current())return;if(r.error){err(r.error);return}b.dataset.liked=String(!liked);b.setAttribute('aria-pressed',String(!liked));b.textContent=(liked?'♡ ':'♥ ')+Math.max(0,count+(liked?-1:1))+likesLabel();const post=(posts||[]).find(p=>p.id===b.dataset.roomLike);if(post){post.liked=!liked;post.likes=Math.max(0,Number(post.likes||0)+(liked?-1:1))}return}if(b?.dataset.roomSave){if(!user||!isMember){openAuth('Entre no Club para salvar dicas.');return}const id=b.dataset.roomSave,saved=b.dataset.saved==='true',result=saved?await sb.from('saved_posts').delete().eq('post_id',id).eq('user_id',user.id):await sb.from('saved_posts').insert({post_id:id,user_id:user.id});if(!current())return;if(result.error){err(result.error);return}const post=roomPosts.find(x=>x.id===id);if(post){post.merit.save_count=Math.max(0,Number(post.merit.save_count||0)+(saved?-1:1));post.merit.merit_score=post.merit.save_count*5+Number(post.merit.helpful_count||0)*3+Number(post.merit.like_count||0)}b.dataset.saved=String(!saved);b.setAttribute('aria-pressed',String(!saved));b.textContent=savedLabel(!saved)+' · '+Math.max(0,Number((b.textContent.match(/\d+/)||['0'])[0])+(saved?-1:1));return}if(b?.dataset.roomHelpful){if(!user||!isMember){openAuth('Entre no Club para marcar uma dica como útil.');return}const id=b.dataset.roomHelpful,marked=b.dataset.helpful==='true',result=marked?await sb.from('club_helpful_marks').delete().eq('post_id',id).eq('actor_user_id',user.id):await sb.from('club_helpful_marks').insert({club_id:clubId,post_id:id,actor_user_id:user.id});if(!current())return;if(result.error&&result.error.code!=='23505'){err(result.error);return}const post=roomPosts.find(x=>x.id===id);if(post){post.merit.helpful_count=Math.max(0,Number(post.merit.helpful_count||0)+(marked?-1:1));post.merit.merit_score=Number(post.merit.save_count||0)*5+post.merit.helpful_count*3+Number(post.merit.like_count||0)}b.dataset.helpful=String(!marked);b.setAttribute('aria-pressed',String(!marked));b.textContent=useful()+' · '+Math.max(0,Number((b.textContent.match(/\d+/)||['0'])[0])+(marked?-1:1));return}}catch(error){if(current())err(error)}finally{if(current())b.disabled=false}
+ }
+ if(b?.dataset.roomGolden){const feedTab=root.querySelector('[data-room-tab="feed"]');feedTab?.click();requestAnimationFrame(()=>root.querySelector('[data-room-post="'+b.dataset.roomGolden+'"]')?.scrollIntoView({behavior:'smooth',block:'center'}));return}if(b?.dataset.roomChallenge!==undefined){if(roomChallengeDone){toast(resetText('Você já concluiu o desafio de hoje.',"You already completed today's challenge.",'Ya completaste el reto de hoy.'));return}const index=Number(b.dataset.roomChallenge),prompt=challengePrompts[index];activeRoomChallenge={key:'club-room-v1-'+index,prompt,date:roomChallengeDate};const feedTab=root.querySelector('[data-room-tab="feed"]');feedTab?.click();const box=root.querySelector('#ssClubRoomPostForm textarea');if(box){box.value=prompt+' ';box.focus()}return}if(b?.dataset.listing){const listingId=b.dataset.listing;close();selectedListing=listingId;await go('details');return}});
+ root.querySelector('#ssClubRoomPostForm')?.addEventListener('submit',async e=>{e.preventDefault();if(!current()||e.currentTarget.querySelector('button').disabled)return;if(!user){openAuth('Entre para publicar no Club.');return}const form=e.currentTarget,button=form.querySelector('button'),input=form.elements.content,content=input.value.trim();if(!content)return;button.disabled=true;button.textContent=resetText('Publicando…','Posting…','Publicando…');try{const r=await sb.from('posts').insert({author_id:user.id,club_id:clubId,content,visibility:'public',hashtags:[],tagged_user_ids:[]}).select('id,author_id,club_id,content,media_url,location,hashtags,created_at,profiles!posts_author_id_fkey(full_name,username,avatar_url)').single();if(!current())return;if(r.error)throw r.error;const created={...r.data,likes:0,liked:false,comments:[],media:[]};posts=[created,...(posts||[])];if(activeRoomChallenge&&content.includes(activeRoomChallenge.prompt)){try{const completion=await sb.from('swapstay_daily_challenge_completions').insert({user_id:user.id,challenge_date:activeRoomChallenge.date,challenge_key:activeRoomChallenge.key,post_id:r.data.id});if(!current())return;if(!completion.error){roomChallengeDone=true;toast('Desafio do Club concluído!')}else if(completion.error.code==='23505'){roomChallengeDone=true;toast('Seu desafio diário já foi concluído hoje.')}else console.warn('Não foi possível registrar o desafio:',completion.error)}catch{if(!current())return;console.warn('Não foi possível registrar o desafio.')}activeRoomChallenge=null}toast(resetText('Sua publicação já está no mural do Club.','Your post is on the Club board.','Tu publicación ya está en el muro del Club.'));
+ if(input.value.trim()!==content){
+  const refresh=root.querySelector('[data-room-refresh]');
+  if(refresh)refresh.textContent=resetText('Ver atualização ↻','View update ↻','Ver actualización ↻');
+  return;
+ }
+ input.value='';await openClubRoom(clubId,'feed',{...club,isMember:true});
+ }catch(error){if(current())err(error)}
+ finally{if(current()){button.disabled=false;button.textContent=resetText('Publicar no Club ↗','Post to Club ↗','Publicar en el Club ↗')}}});
+ root.querySelectorAll('[data-room-comment]').forEach(form=>form.addEventListener('submit',async e=>{e.preventDefault();if(!current()||e.currentTarget.querySelector('button').disabled)return;if(!user){openAuth('Entre para comentar no Club.');return}const input=form.elements.content,content=input.value.trim();if(!content)return;const b=form.querySelector('button');b.disabled=true;try{const r=await sb.from('comments').insert({post_id:form.dataset.roomComment,author_id:user.id,content}).select('id,content,created_at').single();if(!current())return;if(r.error)throw r.error;const box=root.querySelector('[data-room-comments="'+form.dataset.roomComment+'"]');if(box){const row=document.createElement('p');row.className='ss-club-room-comment';row.textContent=content;box.appendChild(row)}const count=root.querySelector('[data-room-comment-count="'+form.dataset.roomComment+'"]');if(count){const n=Number((count.textContent.match(/\d+/)||['0'])[0])+1;count.textContent='◯ '+n+commentsLabel()}if(input.value.trim()===content)input.value='';b.disabled=false}catch(error){if(current()){err(error);b.disabled=false}}}));
+ clubRoomLabels(root,club);
+ const closeButton=root.querySelector('[data-room-close]');
+ closeButton.focus({preventScroll:true});
+ root.addEventListener('click',event=>{if(event.target===root)close()});
+ root.addEventListener('keydown',event=>{
+  if(!current()||event.defaultPrevented)return;
+  if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();return}
+  if(event.key!=='Tab')return;
+  const buttons=[...root.querySelectorAll('button:enabled,input:enabled,textarea:enabled,a[href]')].filter(el=>el.getClientRects().length&&!el.closest('[hidden]'));
+  const first=buttons[0],last=buttons.at(-1);
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}
+ });
+ if(tab==='members')void loadClubRoomMembers();
+ if(tab==='offers')void loadClubRoomOffers();
+ if(clubRoomChannel)sb.removeChannel(clubRoomChannel);clubRoomChannel=sb.channel('club-room-'+clubId).on('postgres_changes',{event:'INSERT',schema:'public',table:'posts',filter:'club_id=eq.'+clubId},()=>{if(!current())return;const b=root.querySelector('[data-room-refresh]');if(b)b.textContent=resetText('Novas histórias · atualizar ↻','New stories · refresh ↻','Nuevas historias · actualizar ↻')}).subscribe();
 }
 
 async function joinClubFromButton(button,memberIds){
  const clubId=button&&button.dataset.clubJoin;if(!clubId)return;
  if(!user){openAuth('Entre ou crie sua conta para participar deste Club.');return}
- if(button.dataset.busy==='true')return;
+ const current=decisionContext();
+ if(!current()||button.dataset.busy==='true')return;
  button.dataset.busy='true';button.disabled=true;const oldText=button.textContent;button.textContent='Entrando…';
  try{
   const result=await sb.from('swapstay_club_members').insert({club_id:clubId,user_id:user.id});
+  if(!current())return;
   if(result.error&&result.error.code!=='23505')throw result.error;
   if(memberIds)memberIds.add(clubId);void refreshMyGroups();
   button.textContent='✓ Você participa';button.classList.add('is-joined');button.dataset.clubMember='true';button.removeAttribute('data-club-join');delete button.dataset.busy;
-  // Only this button changes state; no navigation, reload, counter or other UI action.
- }catch(error){button.disabled=false;button.textContent=oldText;delete button.dataset.busy;err(error)}
+  for(const open of document.querySelectorAll('[data-club-discuss]')){
+   if(open.dataset.clubDiscuss===clubId)open.dataset.clubMember='true';
+  }
+ }catch(error){if(!current())return;button.disabled=false;button.textContent=oldText;delete button.dataset.busy;err(error)}
 }
 
 async function clubsDirectoryPage(mineOnly=false){
@@ -1706,7 +1972,7 @@ async function clubsDirectoryPage(mineOnly=false){
  }
  const main=$('main');main.innerHTML='<div class="clubs-directory-page"><header class="clubs-directory-hero"><span>SWAPSTAY CLUBS</span><h1>Encontre sua turma de viagem.</h1><p>Comunidades gratuitas para trocar experiências, tirar dúvidas, descobrir destinos e conhecer pessoas que viajam como você.</p><div class="clubs-hero-actions"><button type="button" class="btn light ss-soft-action" data-social-search>Buscar viajantes e grupos</button><button type="button" class="btn blue ss-soft-action" data-create-custom-group>＋ Criar meu grupo</button></div></header><section class="clubs-network-section" id="clubsNetworkDirectory"><h2>Clubes de férias e redes de intercâmbio</h2><p>Conheça programas e redes que podem ampliar suas possibilidades de hospedagem.</p><div class="clubs-network-loading">Carregando programas e resorts associados…</div></section></div>';
  const safe=async(promise,label)=>{try{const r=await promise;if(r.error){console.warn('Clubs: '+label,r.error);return []}return r.data||[]}catch(error){console.warn('Clubs: '+label,error);return []}};
- const mountedDirectory=main.firstElementChild;
+ const mountedDirectory=main.firstElementChild,directorySession=socialSession,directoryOwner=user?.id;
  const [clubs,categories,links,members,stats]=await Promise.all([
   safe(sb.from('swapstay_clubs').select('id,slug,name,description,emoji,accent,sort_order').eq('is_active',true).order('sort_order'),'lista'),
   safe(sb.from('swapstay_club_categories').select('id,slug,family,name,icon,sort_order').eq('is_active',true).order('sort_order'),'categorias'),
@@ -1714,7 +1980,7 @@ async function clubsDirectoryPage(mineOnly=false){
   user?safe(sb.from('swapstay_club_members').select('club_id,notification_opt_in').eq('user_id',user.id),'participações'):Promise.resolve([]),
   safe(sb.rpc('get_swapstay_club_stats'),'contagens')
  ]);
- if(!mountedDirectory.isConnected)return;
+ if(!mountedDirectory.isConnected||directorySession!==socialSession||directoryOwner!==user?.id)return;
  const clubsUnavailable=!clubs.length;
  const byId=new Map(categories.map(c=>[c.id,c])),mapped=new Map();
  links.forEach(link=>{const cat=byId.get(link.category_id);if(!cat)return;const rows=mapped.get(link.club_id)||[];rows.push(Object.assign({},cat,{is_primary:link.is_primary}));mapped.set(link.club_id,rows)});
@@ -1951,7 +2217,7 @@ const addStoryButton=document.querySelector('.add-story');if(addStoryButton)addS
  document.querySelectorAll('[data-club-join]').forEach(btn=>btn.addEventListener('click',()=>joinClubFromButton(btn,myClubIds)));
  document.querySelectorAll('[data-club-notify]').forEach(btn=>btn.addEventListener('click',async()=>{if(!user)return;const next=btn.dataset.enabled!=='true';btn.disabled=true;const r=await sb.from('swapstay_club_members').update({notification_opt_in:next}).eq('club_id',btn.dataset.clubNotify).eq('user_id',user.id);if(r.error){btn.disabled=false;err(r.error);return}toast(next?'Avisos deste Club ativados.':'Avisos deste Club pausados.');await go('community')}));
  document.querySelectorAll('[data-club-leave]').forEach(btn=>btn.addEventListener('click',async()=>{if(!user)return;const r=await sb.from('swapstay_club_members').delete().eq('club_id',btn.dataset.clubLeave).eq('user_id',user.id);if(r.error){err(r.error);return}toast('Você saiu do Club. Pode voltar quando quiser.');await go('community')}));
- document.querySelectorAll('[data-club-discuss]').forEach(btn=>btn.addEventListener('click',()=>{openClubRoom(btn.dataset.clubDiscuss,'feed',{name:btn.dataset.clubName,description:btn.dataset.clubDescription,emoji:btn.dataset.clubEmoji,isMember:myClubIds.has(btn.dataset.clubDiscuss)}).catch(error=>{console.error('Club room:',error);err(error)})}));
+ document.querySelectorAll('[data-club-discuss]').forEach(btn=>btn.addEventListener('click',event=>{event.stopPropagation();openClubRoom(btn.dataset.clubDiscuss,'feed',{name:btn.dataset.clubName,description:btn.dataset.clubDescription,emoji:btn.dataset.clubEmoji,isMember:myClubIds.has(btn.dataset.clubDiscuss)}).catch(error=>{console.error('Club room:',error);err(error)})}));
  document.querySelector('[data-daily-challenge]')?.addEventListener('click',()=>{const box=$('quickpost');if(!user){openAuth('Entre para responder ao desafio diário.');return}if(box){activeDailyChallenge={date:challengeDate,key:'travel-story-'+((dayKey%7)+7)%7,prompt:dailyPrompt};box.value=dailyPrompt+'\\n\\n';box.focus();box.scrollIntoView({behavior:'smooth',block:'center'})}});
  document.querySelectorAll('[data-destination-filter]').forEach(btn=>btn.addEventListener('click',()=>{const search=$('feedsearch');if(search){search.value=btn.dataset.destinationFilter||'';search.dispatchEvent(new Event('input',{bubbles:true}));$('socialposts')?.scrollIntoView({behavior:'smooth',block:'start'})}}));
  const search=$('feedsearch'),tabs=[...document.querySelectorAll('[data-feedfilter]')];let visibleLimit=12;
