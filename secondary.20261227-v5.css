@@ -920,3 +920,17 @@ body:has(#modalroot .story-viewer){overflow:hidden}
 .ss-club-room-offer>img,.ss-club-room-offer>.swap-club-offer-placeholder{flex:none;width:58px;height:54px}
 .resort-gallery figure>a.ss-photo-credit{background:transparent;border-radius:0;min-height:0;height:auto;line-height:1.45;padding:8px 2px;text-align:left;white-space:normal}
 .resort-gallery figure>a.ss-photo-credit:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.help-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.help-filter .input{flex:1 1 160px;min-width:0;font-size:16px}
+.help-filter [hidden]{display:none!important}
+.help-topic summary:focus-visible{outline:2px solid #254b75;outline-offset:-3px;border-radius:13px}
+.help-topic summary b,.help-topic p,.help-manual-head,.help-bottom{overflow-wrap:anywhere}
+.help-topic p{font-size:14px;color:#40546f}
+#helpMatchStatus:empty{margin:0}
+@media(max-width:480px){.help-manual-head{grid-template-columns:minmax(0,1fr)}.help-topic p{padding:0 14px 15px}.help-bottom .btn{white-space:normal;max-width:100%}.help-bottom span{min-width:min(200px,100%)}}
+#travelServices{min-width:0;overflow-wrap:anywhere}
+#travelServices .ss-service-footer{flex-wrap:wrap}
+#travelServices .ss-service-footer a{min-height:44px}
+#travelServices .ss-br-hotel-form :is(label,input,select,button),#travelServices .ss-br-hotel-form{min-width:0;max-width:100%}
+#travelServices button{white-space:normal}
+@media(max-width:480px){#travelServices .ss-br-hotel-dates{grid-template-columns:minmax(0,1fr)}#travelServices .ss-br-hotel-form :is(input,select){font-size:16px}}
