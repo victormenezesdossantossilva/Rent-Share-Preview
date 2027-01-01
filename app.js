@@ -345,7 +345,7 @@ async function callApi(op,body,expectedOwner){
 function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261231-global-v21').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20261231-global-v22').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 function resetText(pt,en,es){return ({pt,en,es})[appLanguage]||pt}
 function showPasswordForm(){
@@ -458,6 +458,7 @@ window.addEventListener('hashchange',()=>{
 
 function boot(){
  if(window.__ssSignedOut||recovery)return Promise.resolve();
+ if(awaitingLinkDismissal){awaitingLinkDismissal=false;authCallbackMessage=''}
  initLanguage();
  if(bootPromise)return bootPromise;
  startLoading('Conectando ao SwapStay…','Verificando sua sessão e carregando seus dados');
@@ -1539,17 +1540,29 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261231-global-v21';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20261231-global-v22';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261231-global-v21&retry='+secondaryRetries):import('/secondary-screens.js?v=20261231-global-v21')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20261231-global-v22&retry='+secondaryRetries):import('/secondary-screens.js?v=20261231-global-v22')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
-for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>ensureSecondaryScreens().then(api=>api[name](...args))})}}
-function openAuth(message){$('auth').classList.remove('hidden');if(message)authMsg(message)}function closeAuth(){if(recovery){void savePassword(true);return}$('auth').classList.add('hidden')}let signingOut=false;
+for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>{
+ const route=navigationVersion,owner=user?.id;
+ return ensureSecondaryScreens().then(api=>{
+  if((name==='publicProfileModal'||name==='followUser'||name==='openSwapstayNoticePopover'||name==='joinCustomGroup'||name==='openCustomGroupRoom')&&
+     (route!==navigationVersion||owner!==user?.id||window.__ssSignedOut))return;
+  return api[name](...args);
+ });
+}})}}
+function openAuth(message){$('auth').classList.remove('hidden');if(message)authMsg(message)}function closeAuth(){
+ if(recovery){void savePassword(true);return}
+ $('auth').classList.add('hidden');
+ if(awaitingLinkDismissal){awaitingLinkDismissal=false;authCallbackMessage='';void boot().catch(err)}
+}
+let signingOut=false,awaitingLinkDismissal=false;
 try{
  const notice=sessionStorage.getItem('ss-erased');
  if(notice){sessionStorage.removeItem('ss-erased');setTimeout(()=>toast(notice),750)}
@@ -1805,6 +1818,10 @@ sb.auth.onAuthStateChange((event,session)=>{
   clearAccountUI();location.replace(location.pathname);return;
  }
  if(event==='SIGNED_IN'&&session){
+ if(awaitingLinkDismissal){
+  if(session.user?.id===rejectedPreviousUser)return;
+  awaitingLinkDismissal=false;authCallbackMessage='';
+ }
  // A refocus notification for the same account must not rebuild the current page.
  if(window.__ssSignedOut||session.user?.id===user?.id)return;
  const changed=session.user?.id!==user?.id;
@@ -1832,6 +1849,16 @@ function invalidLinkMessage(){
   'This link expired or could not be verified. Enter your email and select “Forgot password?” to request another link.',
   'El enlace caducó o no se pudo verificar. Escribe tu correo y pulsa “Olvidé mi contraseña” para solicitar otro.');
 }
+let rejectedPreviousUser;
+function showRejectedLink(){
+ // A rejected callback must not start loading an earlier account in the background.
+ awaitingLinkDismissal=true;
+ $('brandIntro')?.remove();
+ $('app').classList.add('hidden');
+ setAuthMode('login');
+ openAuth(authCallbackMessage);
+ $('authemail').focus();
+}
 async function startSession(){
  readAuthReturn();
  const task=recovery;
@@ -1855,12 +1882,8 @@ async function startSession(){
   recovery=null;
   authCallbackMessage=invalidLinkMessage();
  }
+ if(authCallbackMessage){rejectedPreviousUser=result.data?.session?.user?.id;showRejectedLink();return}
  await boot();
- if(authCallbackMessage){
-  openAuth(authCallbackMessage);
-  $('authemail').focus();
-  return;
- }
  const sharedPost=new URLSearchParams(location.search).get('post');
  if(sharedPost){await go('community');setTimeout(()=>openPostDetail(sharedPost),180)}
 }
@@ -1869,7 +1892,7 @@ startSession().catch(error=>{
  history.replaceState({},document.title,location.pathname);
  clearPasswordForm();
  authCallbackMessage=invalidLinkMessage();
- void boot().catch(err);
+ showRejectedLink();
 });
 
 const aiLaunch=document.createElement('button');aiLaunch.id='swapAiLauncher';aiLaunch.type='button';
@@ -1976,7 +1999,7 @@ function ensureLumaStyles(){
 async function ensureLuma(){
  if(!lumaModulePromise)lumaModulePromise=(async()=>{
   await ensureLumaStyles();
-  const module=await import('/luma.js?v=20261231-global-v21');
+  const module=await import('/luma.js?v=20261231-global-v22');
   return module.initLuma({sb,toast,getUser:()=>user,getLanguage:()=>appLanguage});
  })().catch(error=>{lumaModulePromise=null;throw error});
  return lumaModulePromise;
@@ -1987,8 +2010,9 @@ aiLaunch.addEventListener('click',async event=>{
  if(lumaOpening)return;
  lumaOpening=true;
  try{
+  const owner=user?.id;
   const luma=await ensureLuma();
-  await luma.launch();
+  if(owner===user?.id&&!window.__ssSignedOut)await luma.launch();
  }catch(error){
   console.error('Falha ao carregar o módulo da Luma:',error);
   toast('Não foi possível carregar a Luma. Tente novamente.');

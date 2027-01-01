@@ -21,12 +21,14 @@ for(const fail of [false,true]){
  const code=src.slice(src.indexOf(" $('sendform').addEventListener"),src.indexOf('function pushKeyBytes')).trim().slice(0,-1);
  vm.runInNewContext(code,{$:id=>({sendform:{addEventListener:(_,f)=>send=f},messageinput:input})[id],err:()=>error=true,activeChat:'room',sb:{rpc:async name=>{assert.equal(name,'send_message');return {error:fail}}}});
  await send({preventDefault:noop,submitter:button});assert.equal(button.disabled,false);assert.equal(input.value,fail?'olá':'');assert.equal(error,fail);
- const btn={dataset:{},setAttribute:noop,classList:{contains:()=>true,toggle:noop}};
+ const events=[],btn={dataset:{follow:'second'},setAttribute:noop,classList:{contains:()=>true,toggle:noop}};
  const follow=vm.runInNewContext(src.slice(src.indexOf('async function followUser'),src.indexOf('async function confirmExchangeCompletion'))+';followUser',{
- document:{querySelectorAll:()=>[btn],querySelector:()=>null},pendingFollows:new Set(),user:{id:'first'},$:noop,track:noop,toast:noop,
+ window:{},socialSession:1,navigationVersion:1,
+ document:{querySelectorAll:()=>[btn],querySelector:()=>null},pendingFollows:new Set(),user:{id:'first'},$:noop,track:async(type,city,resort,meta)=>events.push([type,meta.author_id]),toast:noop,
  sb:{from:()=>({insert:async()=>({error:fail}),delete:()=>({eq:()=>({eq:async()=>({error:fail})})})})}});
  if(fail)await assert.rejects(follow('second',false));else await follow('second',false);
  assert.equal(btn.dataset.following,String(!fail));
+ assert.deepEqual(events,fail?[]:[['follow','second']]);
  if(!fail){await follow('second',true);assert.equal(btn.dataset.following,'false')}
 }
 console.log('Login, signup, message and follow controls OK');

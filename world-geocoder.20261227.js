@@ -10,7 +10,16 @@
   el.dataset.worldGeocoder='1';el.setAttribute('autocomplete','off');el.setAttribute('aria-autocomplete','list');
   const parent=el.parentElement;if(!parent)return;
   const wrap=document.createElement('div');wrap.className='world-place-wrap';
-  parent.insertBefore(wrap,el);wrap.appendChild(el);
+  // The lazy module can arrive in the middle of typing or selecting text.
+  const focused=el===document.activeElement;
+  const range=focused&&el.selectionStart!=null?[el.selectionStart,el.selectionEnd,el.selectionDirection]:null;
+  parent.insertBefore(wrap,el);
+  if(typeof wrap.moveBefore==='function')wrap.moveBefore(el,null);
+  else wrap.appendChild(el);
+  if(focused&&el.isConnected&&document.activeElement===document.body){
+   el.focus({preventScroll:true});
+  }
+  if(range&&document.activeElement===el)el.setSelectionRange(...range);
   const menu=document.createElement('div');menu.className='world-place-menu';menu.setAttribute('role','listbox');wrap.appendChild(menu);
   const showStatus=t=>{menu.innerHTML='<div class="world-place-status">'+t+'</div>';menu.classList.add('open')};
   const render=(items,query)=>{
@@ -72,9 +81,15 @@
    }catch(e){if(e.name!=='AbortError')showStatus('Não foi possível carregar sugestões agora. Confira sua conexão e tente novamente.')}
   };
   el.addEventListener('input',()=>{selected=false;for(const k of ['placeId','latitude','longitude','countryCode'])delete el.dataset[k];controllers.get(el)?.abort();close(wrap);clearTimeout(timers.get(el));const t=setTimeout(search,260);timers.set(el,t)});
-  el.addEventListener('focus',()=>{if(!el.dataset.placeId&&el.value.trim().length>=3)search()});
+  // The results view restores focus after applying a filter. Do not reopen
+  // suggestions on top of the action buttons for a query already applied.
+  const offerSuggestions=()=>{
+   if(el.id==='exploresearch'&&el.value===window.searchText)return;
+   if(!el.dataset.placeId&&el.value.trim().length>=3)search();
+  };
+  el.addEventListener('focus',offerSuggestions);
   el.addEventListener('keydown',e=>{if(e.key==='Escape'){clearTimeout(timers.get(el));controllers.get(el)?.abort();close(wrap)};if(e.key==='ArrowDown'&&menu.classList.contains('open')){e.preventDefault();menu.querySelector('button')?.focus()}});
-  if(document.activeElement===el&&el.value.trim().length>=3)search();
+  if(document.activeElement===el)offerSuggestions();
   wrap.addEventListener('focusout',()=>setTimeout(()=>{if(!wrap.contains(document.activeElement)){controllers.get(el)?.abort();clearTimeout(timers.get(el));close(wrap)}},120));
  }
  function scan(root=document){root.querySelectorAll(citySelector).forEach(el=>setup(el,'city'));root.querySelectorAll(countrySelector).forEach(el=>setup(el,'country'))}

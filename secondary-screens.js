@@ -509,10 +509,28 @@ async function loadCustomGroupSearch(term='',limit=24){
   next.onclick=()=>{box.dataset.limit=String(limit+24);next.disabled=true;loadCustomGroupSearch(term,limit+24).catch(error=>{next.disabled=false;err(error)})};
   box.append(next);
  }
- box.querySelectorAll('[data-custom-group-join]').forEach(button=>button.addEventListener('click',async()=>{if(button.dataset.busy==='true')return;button.dataset.busy='true';button.disabled=true;const original=button.textContent;button.textContent='Entrando…';try{const groupId=button.dataset.customGroupJoin,status=await joinCustomGroup(groupId);button.textContent=status==='active'?'✓ Você participa':'Solicitação enviada';button.classList.remove('blue');button.classList.add('light');button.removeAttribute('data-custom-group-join');button.setAttribute('aria-pressed',status==='active'?'true':'false');delete button.dataset.busy;
-  if(status==='active'){button.disabled=false;button.onclick=()=>openCustomGroupRoom(groupId).catch(err)}
-  void refreshMyGroups();
- }catch(error){button.disabled=false;button.textContent=original;delete button.dataset.busy;err(error)}}));
+ box.querySelectorAll('[data-custom-group-join]').forEach(button=>button.onclick=async()=>{
+  if(!button.isConnected||button.disabled||uid!==user?.id)return;
+  const groupId=button.dataset.customGroupJoin,original=button.textContent;
+  button.disabled=true;button.textContent='Entrando…';
+  try{
+   const status=await joinCustomGroup(groupId);
+   if(!status||uid!==user?.id)return;
+   void refreshMyGroups();
+   if(!button.isConnected)return;
+   button.textContent=status==='active'?'✓ Você participa':'Solicitação enviada';
+   button.classList.remove('blue');button.classList.add('light');
+   delete button.dataset.customGroupJoin;
+   button.setAttribute('aria-pressed',String(status==='active'));
+   if(status==='active'){
+    button.disabled=false;
+    button.onclick=()=>{if(uid===user?.id)openCustomGroupRoom(groupId).catch(err)};
+   }
+  }catch(error){
+   if(!button.isConnected||uid!==user?.id)return;
+   button.disabled=false;button.textContent=original;err(error);
+  }
+ });
  box.querySelectorAll('[data-custom-group-open]').forEach(button=>button.addEventListener('click',()=>openCustomGroupRoom(button.dataset.customGroupOpen).catch(err)));
  box.querySelectorAll('[data-custom-group-delete]').forEach(button=>button.addEventListener('click',async()=>{
   if(!user||button.dataset.busy==='true')return;
@@ -578,42 +596,61 @@ function createCustomGroupModal(){
  });
 }
 async function joinCustomGroup(groupId){
+ if(!groupId||window.__ssSignedOut)return;
+ const account=user?.id,session=socialSession,route=navigationVersion;
+ const valid=()=>session===socialSession&&account===user?.id&&route===navigationVersion&&!window.__ssSignedOut;
  if(!user){openAuth('Entre para participar deste grupo.');return}
  const groupResult=await sb.from('swapstay_custom_groups').select('id,visibility,join_policy').eq('id',groupId).maybeSingle();
+ if(!valid())return;
  if(groupResult.error)throw groupResult.error;if(!groupResult.data)throw new Error('Este grupo não está disponível.');
  const group=groupResult.data;if(group.visibility==='private')throw new Error('Este grupo aceita somente convites.');
  const status=group.join_policy==='approval'?'pending':'active';
- const joined=await sb.from('swapstay_custom_group_members').insert({group_id:groupId,user_id:user.id,role:'member',status});
+ const joined=await sb.from('swapstay_custom_group_members').insert({group_id:groupId,user_id:account,role:'member',status});
+ if(!valid())return;
  if(joined.error&&joined.error.code!=='23505')throw joined.error;
  if(joined.error?.code==='23505'){
-  const current=await sb.from('swapstay_custom_group_members').select('status').eq('group_id',groupId).eq('user_id',user.id).maybeSingle();
+  const current=await sb.from('swapstay_custom_group_members').select('status').eq('group_id',groupId).eq('user_id',account).maybeSingle();
+  if(!valid())return;
   if(current.error)throw current.error;
-  return current.data?.status||status;
+  if(!['active','pending'].includes(current.data?.status))throw Error('Não foi possível confirmar sua participação. Atualize o grupo e tente novamente.');
+  return current.data.status;
  }
  return status;
 }
 
+let groupRoomSequence=0;
 async function openCustomGroupRoom(groupId){
+ if(!groupId||window.__ssSignedOut)return;
+ const account=user?.id,session=socialSession,route=navigationVersion,request=++groupRoomSequence;
+ const previous=$('modalroot').firstElementChild;
+ const current=()=>session===socialSession&&account===user?.id&&route===navigationVersion&&
+   request===groupRoomSequence&&!window.__ssSignedOut;
+ const ready=()=>current()&&previous===$('modalroot').firstElementChild;
  const groupResult=await sb.from('swapstay_custom_groups').select('id,name,description,emoji,visibility,join_policy,creator_id,created_at').eq('id',groupId).maybeSingle();
+ if(!ready())return;
  if(groupResult.error)throw groupResult.error;if(!groupResult.data){toast('Este grupo não está disponível para sua conta.');return}
  const group=groupResult.data;
  const membershipResult=user?await sb.from('swapstay_custom_group_members').select('role,status').eq('group_id',groupId).eq('user_id',user.id).maybeSingle():{data:null,error:null};
+ if(!ready())return;
  if(membershipResult.error)throw membershipResult.error;
  const membership=membershipResult.data,isCreator=group.creator_id===user?.id,isMember=membership?.status==='active'||isCreator,isAdmin=isCreator||(isMember&&['owner','admin'].includes(membership?.role));
  const [postResult,memberResult]=await Promise.all([
   sb.from('swapstay_custom_group_posts').select('id,group_id,author_id,content,created_at').eq('group_id',groupId).order('created_at',{ascending:false}).limit(40),
   isMember?sb.from('swapstay_custom_group_members').select('user_id,role,status,joined_at').eq('group_id',groupId).order('joined_at',{ascending:true}).limit(100):Promise.resolve({data:[],error:null})
  ]);
+ if(!ready())return;
  if(postResult.error)throw postResult.error;if(memberResult.error)throw memberResult.error;
  const postRows=postResult.data||[],memberRows=memberResult.data||[],postIds=postRows.map(row=>row.id);
  const [commentsResult,reactionsResult]=postIds.length?await Promise.all([
   sb.from('swapstay_custom_group_comments').select('id,post_id,author_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:true}),
   sb.from('swapstay_custom_group_reactions').select('post_id,user_id,reaction').in('post_id',postIds)
  ]):[{data:[],error:null},{data:[],error:null}];
+ if(!ready())return;
  if(commentsResult.error)throw commentsResult.error;if(reactionsResult.error)throw reactionsResult.error;
  const comments=commentsResult.data||[],reactions=reactionsResult.data||[];
  const profileIds=[...new Set([...postRows.map(row=>row.author_id),...comments.map(row=>row.author_id),...memberRows.map(row=>row.user_id),group.creator_id].filter(Boolean))];
  const profilesResult=profileIds.length?await sb.from('profiles').select('id,full_name,username,avatar_url,is_verified').in('id',profileIds):{data:[],error:null};
+ if(!ready())return;
  if(profilesResult.error)throw profilesResult.error;
  const profileById=new Map((profilesResult.data||[]).map(row=>[row.id,row]));
  const myLikes=new Set(reactions.filter(row=>row.user_id===user?.id&&row.reaction==='like').map(row=>row.post_id));
@@ -629,32 +666,35 @@ async function openCustomGroupRoom(groupId){
  (isMember?'<div class="ss-group-room-tabs"><span>✦ Mural</span><span>♙ '+memberRows.filter(row=>row.status==='active').length+' membros</span><span>◎ Comunidade</span></div><form id="ssGroupPostForm" class="ss-group-composer"><textarea class="input" name="content" maxlength="5000" rows="3" required placeholder="Compartilhe uma dica, foto ou história com o grupo…"></textarea><div><small>Publicação em texto · até 5.000 caracteres</small><button class="btn blue ss-soft-action" type="submit">Publicar</button></div></form>':'')+
  '<section class="ss-group-room-content"><div class="ss-group-feed">'+(postsMarkup||'<div class="ss-custom-group-empty"><span>✈️</span><b>O mural está começando agora.</b><small>Seja a primeira pessoa a compartilhar uma história de viagem.</small></div>')+'</div><aside class="ss-group-sidebar">'+(isMember?'<section class="ss-group-side-card"><h3>Viajantes do grupo</h3>'+memberMarkup+'</section>':'')+(isAdmin?'<section class="ss-group-side-card"><h3>Solicitações pendentes</h3>'+(pendingMarkup||'<small>Nenhuma solicitação aguardando.</small>')+'</section><section class="ss-group-side-card"><h3>Convidar viajantes</h3><form id="ssGroupInviteSearch"><input class="input" name="query" placeholder="Buscar por nome ou @usuário" required><button class="btn light sm ss-soft-action" type="submit">Buscar pessoas</button></form><div id="ssGroupInviteResults"></div></section>':'')+'</aside></div>'+
  (isMember?'<div class="ss-group-room-footer">'+(isCreator?'':'<button type="button" class="btn light ss-soft-action" id="ssGroupLeave">Sair do grupo</button>')+(isCreator?'<button type="button" class="ss-link-button danger" id="ssGroupDelete">Excluir meu grupo</button>':'')+'</div>':'')+
- (!isMember&&group.visibility==='public'?'<div class="ss-group-room-footer"><button type="button" class="btn blue ss-soft-action" id="ssGroupJoin">'+(group.join_policy==='approval'?'Solicitar entrada':'Entrar no grupo')+'</button></div>':'')+'</div>';
+ (!isMember&&membership?.status!=='pending'&&group.visibility==='public'?'<div class="ss-group-room-footer"><button type="button" class="btn blue ss-soft-action" id="ssGroupJoin">'+(group.join_policy==='approval'?'Solicitar entrada':'Entrar no grupo')+'</button></div>':'')+'</div>';
  modal('Grupo · '+group.name,roomBody);
  const root=$('modalroot'),dialog=root.querySelector('.modal');dialog?.classList.add('ss-custom-group-modal');
+ const active=()=>current()&&dialog?.isConnected;
  root.querySelector('#ssGroupDelete')?.addEventListener('click',async event=>{
+  if(!active())return;
   const button=event.currentTarget;if(button.dataset.busy==='true')return;
   if(!confirm('Excluir este grupo permanentemente? As publicações, comentários e membros também serão removidos.'))return;
   button.dataset.busy='true';button.disabled=true;button.textContent='Excluindo…';
   try{
    const deleted=await sb.from('swapstay_custom_groups').delete().eq('id',groupId).eq('creator_id',user.id).select('id').maybeSingle();
+   if(!active())return;
    if(deleted.error)throw deleted.error;
    if(!deleted.data)throw new Error('Não foi possível confirmar que este grupo pertence à sua conta.');
    closeModal();void refreshMyGroups();toast('Grupo excluído.');await loadCustomGroupSearch($('groupPublicFilter')?.value??searchText);
   }catch(error){button.disabled=false;button.textContent='Excluir meu grupo';delete button.dataset.busy;err(error)}
  });
- root.querySelector('#ssGroupPostForm')?.addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type=submit]'),content=String(new FormData(form).get('content')||'').trim();if(!content)return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_posts').insert({group_id:groupId,author_id:user.id,content});if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}});
- root.querySelectorAll('[data-group-comment]').forEach(form=>form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('button'),content=String(new FormData(form).get('content')||'').trim();if(!content)return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_comments').insert({post_id:form.dataset.groupComment,author_id:user.id,content});if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
- root.querySelectorAll('[data-group-like]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{const postId=button.dataset.groupLike;if(myLikes.has(postId)){const result=await sb.from('swapstay_custom_group_reactions').delete().eq('post_id',postId).eq('user_id',user.id).eq('reaction','like');if(result.error)throw result.error}else{const result=await sb.from('swapstay_custom_group_reactions').insert({post_id:postId,user_id:user.id,reaction:'like'});if(result.error&&result.error.code!=='23505')throw result.error}await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
- root.querySelector('#ssGroupInviteSearch')?.addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,q=String(new FormData(form).get('query')||'').replace(/^@/,'').replace(/[%_]/g,'').trim(),target=root.querySelector('#ssGroupInviteResults');if(q.length<2){target.innerHTML='<small>Digite pelo menos 2 caracteres.</small>';return}target.textContent='Buscando…';try{const [byName,byHandle]=await Promise.all([sb.from('profiles').select('id,full_name,username,avatar_url').ilike('full_name','%'+q+'%').neq('id',user.id).limit(8),sb.from('profiles').select('id,full_name,username,avatar_url').ilike('username','%'+q+'%').neq('id',user.id).limit(8)]);if(byName.error)throw byName.error;if(byHandle.error)throw byHandle.error;const people=[...new Map([...(byName.data||[]),...(byHandle.data||[])].map(person=>[person.id,person])).values()];target.innerHTML=people.length?people.map(person=>'<div class="ss-group-invite-person"><span class="ss-group-avatar">'+(person.avatar_url?'<img src="'+esc(person.avatar_url)+'" alt="">':esc((person.full_name||'V')[0]))+'</span><span><b>'+esc(person.full_name||'Viajante')+'</b><small>@'+esc(person.username||'viajante')+'</small></span><button type="button" class="btn light sm ss-soft-action" data-group-invite="'+person.id+'">Adicionar</button></div>').join(''):'<small>Nenhuma pessoa encontrada.</small>';target.querySelectorAll('[data-group-invite]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{const targetUserId=button.dataset.groupInvite;const added=await sb.from('swapstay_custom_group_members').insert({group_id:groupId,user_id:targetUserId,role:'member',status:'active',invited_by:user.id});if(added.error?.code==='23505'){const existing=await sb.from('swapstay_custom_group_members').select('status').eq('group_id',groupId).eq('user_id',targetUserId).maybeSingle();if(existing.error)throw existing.error;if(!existing.data)throw added.error;if(existing.data.status==='pending'){const approved=await sb.from('swapstay_custom_group_members').update({status:'active',invited_by:user.id}).eq('group_id',groupId).eq('user_id',targetUserId).eq('status','pending').select('user_id').maybeSingle();if(approved.error)throw approved.error;if(!approved.data){const current=await sb.from('swapstay_custom_group_members').select('status').eq('group_id',groupId).eq('user_id',targetUserId).maybeSingle();if(current.error)throw current.error;if(current.data?.status!=='active')throw new Error('Não foi possível concluir o convite. Atualize o grupo e tente novamente.')}}}else if(added.error)throw added.error;toast('Viajante adicionado ao grupo.');await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}))}catch(error){target.textContent='Não foi possível buscar pessoas.';err(error)}});
- root.querySelectorAll('[data-group-approve]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{const result=await sb.from('swapstay_custom_group_members').update({status:'active'}).eq('group_id',groupId).eq('user_id',button.dataset.groupApprove);if(result.error)throw result.error;toast('Entrada aprovada.');await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
- root.querySelectorAll('[data-group-remove]').forEach(button=>button.addEventListener('click',async()=>{if(!confirm('Remover esta pessoa do grupo?'))return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_members').delete().eq('group_id',groupId).eq('user_id',button.dataset.groupRemove);if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){button.disabled=false;err(error)}}));
- root.querySelector('#ssGroupJoin')?.addEventListener('click',async event=>{const el=event.currentTarget;if(el.dataset.busy==='true')return;el.dataset.busy='true';el.disabled=true;const original=el.textContent;el.textContent='Entrando…';try{const status=await joinCustomGroup(groupId);el.textContent=status==='active'?'✓ Você participa':'Solicitação enviada';el.classList.remove('blue');el.classList.add('light');el.removeAttribute('id');el.setAttribute('aria-pressed',status==='active'?'true':'false');delete el.dataset.busy}catch(error){el.disabled=false;el.textContent=original;delete el.dataset.busy;err(error)}});
- root.querySelector('#ssGroupLeave')?.addEventListener('click',async()=>{if(!confirm('Deseja sair deste grupo?'))return;const result=await sb.from('swapstay_custom_group_members').delete().eq('group_id',groupId).eq('user_id',user.id);if(result.error){err(result.error);return}closeModal();void refreshMyGroups();toast('Você saiu do grupo.')});
+ root.querySelector('#ssGroupPostForm')?.addEventListener('submit',async event=>{event.preventDefault();if(!active())return;const form=event.currentTarget,button=form.querySelector('button[type=submit]'),content=String(new FormData(form).get('content')||'').trim();if(!content||button.disabled)return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_posts').insert({group_id:groupId,author_id:user.id,content});if(!active())return;if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){if(active()){button.disabled=false;err(error)}}});
+ root.querySelectorAll('[data-group-comment]').forEach(form=>form.addEventListener('submit',async event=>{event.preventDefault();if(!active())return;const button=form.querySelector('button'),content=String(new FormData(form).get('content')||'').trim();if(!content||button.disabled)return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_comments').insert({post_id:form.dataset.groupComment,author_id:user.id,content});if(!active())return;if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){if(active()){button.disabled=false;err(error)}}}));
+ root.querySelectorAll('[data-group-like]').forEach(button=>button.addEventListener('click',async()=>{if(!active()||button.disabled)return;button.disabled=true;try{const postId=button.dataset.groupLike;if(myLikes.has(postId)){const result=await sb.from('swapstay_custom_group_reactions').delete().eq('post_id',postId).eq('user_id',user.id).eq('reaction','like');if(!active())return;if(result.error)throw result.error}else{const result=await sb.from('swapstay_custom_group_reactions').insert({post_id:postId,user_id:user.id,reaction:'like'});if(!active())return;if(result.error&&result.error.code!=='23505')throw result.error}await openCustomGroupRoom(groupId)}catch(error){if(active()){button.disabled=false;err(error)}}}));
+ root.querySelector('#ssGroupInviteSearch')?.addEventListener('submit',async event=>{event.preventDefault();if(!active())return;const form=event.currentTarget,q=String(new FormData(form).get('query')||'').replace(/^@/,'').replace(/[%_]/g,'').trim(),target=root.querySelector('#ssGroupInviteResults');if(q.length<2){target.innerHTML='<small>Digite pelo menos 2 caracteres.</small>';return}target.textContent='Buscando…';try{const [byName,byHandle]=await Promise.all([sb.from('profiles').select('id,full_name,username,avatar_url').ilike('full_name','%'+q+'%').neq('id',user.id).limit(8),sb.from('profiles').select('id,full_name,username,avatar_url').ilike('username','%'+q+'%').neq('id',user.id).limit(8)]);if(!active())return;if(byName.error)throw byName.error;if(byHandle.error)throw byHandle.error;const people=[...new Map([...(byName.data||[]),...(byHandle.data||[])].map(person=>[person.id,person])).values()];target.innerHTML=people.length?people.map(person=>'<div class="ss-group-invite-person"><span class="ss-group-avatar">'+(person.avatar_url?'<img src="'+esc(person.avatar_url)+'" alt="">':esc((person.full_name||'V')[0]))+'</span><span><b>'+esc(person.full_name||'Viajante')+'</b><small>@'+esc(person.username||'viajante')+'</small></span><button type="button" class="btn light sm ss-soft-action" data-group-invite="'+person.id+'">Adicionar</button></div>').join(''):'<small>Nenhuma pessoa encontrada.</small>';target.querySelectorAll('[data-group-invite]').forEach(button=>button.addEventListener('click',async()=>{if(!active()||button.disabled)return;button.disabled=true;try{const targetUserId=button.dataset.groupInvite;const added=await sb.from('swapstay_custom_group_members').insert({group_id:groupId,user_id:targetUserId,role:'member',status:'active',invited_by:user.id});if(!active())return;if(added.error?.code==='23505'){const existing=await sb.from('swapstay_custom_group_members').select('status').eq('group_id',groupId).eq('user_id',targetUserId).maybeSingle();if(!active())return;if(existing.error)throw existing.error;if(!existing.data)throw added.error;if(existing.data.status==='pending'){const approved=await sb.from('swapstay_custom_group_members').update({status:'active',invited_by:user.id}).eq('group_id',groupId).eq('user_id',targetUserId).eq('status','pending').select('user_id').maybeSingle();if(!active())return;if(approved.error)throw approved.error;if(!approved.data){const current=await sb.from('swapstay_custom_group_members').select('status').eq('group_id',groupId).eq('user_id',targetUserId).maybeSingle();if(!active())return;if(current.error)throw current.error;if(current.data?.status!=='active')throw new Error('Não foi possível concluir o convite. Atualize o grupo e tente novamente.')}}}else if(added.error)throw added.error;toast('Viajante adicionado ao grupo.');await openCustomGroupRoom(groupId)}catch(error){if(active()){button.disabled=false;err(error)}}}))}catch(error){target.textContent='Não foi possível buscar pessoas.';err(error)}});
+ root.querySelectorAll('[data-group-approve]').forEach(button=>button.addEventListener('click',async()=>{if(!active()||button.disabled)return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_members').update({status:'active'}).eq('group_id',groupId).eq('user_id',button.dataset.groupApprove);if(!active())return;if(result.error)throw result.error;toast('Entrada aprovada.');await openCustomGroupRoom(groupId)}catch(error){if(active()){button.disabled=false;err(error)}}}));
+ root.querySelectorAll('[data-group-remove]').forEach(button=>button.addEventListener('click',async()=>{if(!active()||!confirm('Remover esta pessoa do grupo?'))return;button.disabled=true;try{const result=await sb.from('swapstay_custom_group_members').delete().eq('group_id',groupId).eq('user_id',button.dataset.groupRemove);if(!active())return;if(result.error)throw result.error;await openCustomGroupRoom(groupId)}catch(error){if(active()){button.disabled=false;err(error)}}}));
+ root.querySelector('#ssGroupJoin')?.addEventListener('click',async event=>{if(!active())return;if(!user){openAuth('Entre para participar deste grupo.');return}const el=event.currentTarget;if(el.dataset.busy==='true')return;el.dataset.busy='true';el.disabled=true;const original=el.textContent;el.textContent='Entrando…';try{const status=await joinCustomGroup(groupId);if(!active()||!status)return;void refreshMyGroups();el.textContent=status==='active'?'✓ Você participa':'Solicitação enviada';el.classList.remove('blue');el.classList.add('light');el.removeAttribute('id');el.setAttribute('aria-pressed',status==='active'?'true':'false');delete el.dataset.busy;if(status==='active')await openCustomGroupRoom(groupId)}catch(error){el.disabled=false;el.textContent=original;delete el.dataset.busy;err(error)}});
+ root.querySelector('#ssGroupLeave')?.addEventListener('click',async()=>{if(!active()||!confirm('Deseja sair deste grupo?'))return;const result=await sb.from('swapstay_custom_group_members').delete().eq('group_id',groupId).eq('user_id',user.id);if(!active())return;if(result.error){err(result.error);return}closeModal();void refreshMyGroups();toast('Você saiu do grupo.')});
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261231-global-v21');
+const staysModule=()=>import('./stays.js?v=20261231-global-v22');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -1211,17 +1251,27 @@ async function resortDetails(){
  if(user&&!r.guideOnly)await track('view_resort',r.city,selectedResortId)
 }
 
+let publicProfileSequence=0,socialSession=0;
+window.addEventListener('ss-account-change',()=>{
+ publicProfileSequence++;
+ socialSession++;
+ if($('ssPeople')||document.querySelector('#modalroot .ss-group-room'))closeModal();
+ if($('swapstayNoticePopover'))closeSwapstayNoticePopover();
+});
 async function publicProfileModal(id){
- if(!id)return;
+ if(!id||window.__ssSignedOut)return;
+ const seq=++publicProfileSequence,route=navigationVersion,account=viewer();
+ const current=()=>seq===publicProfileSequence&&route===navigationVersion&&account===viewer()&&!window.__ssSignedOut;
  try{
   const [pr,rr,fc,fg,followState,postsResult,storiesResult]=await Promise.all([sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at').eq('id',id).maybeSingle(),sb.from('user_reviews').select('id,reviewer_id,rating,title,review,review_type,created_at').eq('reviewed_user_id',id).eq('visibility','published').order('created_at',{ascending:false}).limit(12),sb.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',id),sb.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',id),user&&user.id!==id?sb.from('follows').select('follower_id').eq('follower_id',user.id).eq('following_id',id).maybeSingle():Promise.resolve({data:null,error:null}),sb.from('posts').select('id,content,media_url,created_at,location').eq('author_id',id).order('created_at',{ascending:false}).limit(30),sb.from('stories').select('id,media_url,media_type,caption,created_at,expires_at').eq('author_id',id).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(10)]);
+  if(!current())return;
   if(pr.error)throw pr.error;if(rr.error)throw rr.error;if(fc.error)throw fc.error;if(fg.error)throw fg.error;if(followState.error)throw followState.error;if(postsResult.error)throw postsResult.error;if(storiesResult.error)throw storiesResult.error;
   if(!pr.data){toast('Este perfil não está disponível.');return}
   const p=pr.data,reviews=rr.data||[],profilePosts=postsResult.data||[],profileStories=storiesResult.data||[],postIds=profilePosts.map(post=>post.id),ids=[...new Set(reviews.map(x=>x.reviewer_id))];
   let profileMedia=[];
-  if(postIds.length){const mediaResult=await sb.from('post_media').select('post_id,media_url,media_type,position').in('post_id',postIds).order('position');if(mediaResult.error)console.warn('[SwapStay] post_media indisponível; usando mídia principal da publicação:',mediaResult.error);else profileMedia=mediaResult.data||[]}
+  if(postIds.length){const mediaResult=await sb.from('post_media').select('post_id,media_url,media_type,position').in('post_id',postIds).order('position');if(!current())return;if(mediaResult.error)console.warn('[SwapStay] post_media indisponível; usando mídia principal da publicação:',mediaResult.error);else profileMedia=mediaResult.data||[]}
   let authors={};
-  if(ids.length){const ar=await sb.from('profiles').select('id,full_name,username,avatar_url,is_verified').in('id',ids);if(ar.error)throw ar.error;authors=Object.fromEntries((ar.data||[]).map(x=>[x.id,x]))}
+  if(ids.length){const ar=await sb.from('profiles').select('id,full_name,username,avatar_url,is_verified').in('id',ids);if(!current())return;if(ar.error)throw ar.error;authors=Object.fromEntries((ar.data||[]).map(x=>[x.id,x]))}
   const hostReviews=reviews.filter(x=>x.review_type==='host'),travelerReviews=reviews.filter(x=>x.review_type==='traveler');
   const averageOf=list=>list.length?(list.reduce((sum,x)=>sum+Number(x.rating||0),0)/list.length).toFixed(1):'—';
   const avgHost=averageOf(hostReviews),avgTraveler=averageOf(travelerReviews),avg=averageOf(reviews);
@@ -1266,7 +1316,7 @@ async function publicProfileModal(id){
   socialSections.innerHTML=storyMarkup+postMarkup;
   const profileMain=$('main');const reviewsSection=profileMain?.querySelector('.public-profile-reviews');if(reviewsSection)reviewsSection.insertAdjacentElement('beforebegin',socialSections);else if(profileMain)profileMain.appendChild(socialSections);if(!socialSections.isConnected)throw new Error('Não foi possível renderizar as publicações deste perfil.');
   window.scrollTo({top:0,behavior:'smooth'});
- }catch(e){err(e)}
+ }catch(e){if(current())err(e)}
 }
 
 async function editExchangePreferences(listingId){
@@ -2273,14 +2323,16 @@ function reportPostModal(id){
 
 
 const pendingFollows=new Set();
-async function connectionIds(owner,incoming){
+async function connectionIds(owner,incoming,valid){
  const col=incoming?'follower_id':'following_id',key=incoming?'following_id':'follower_id',list=[];
- for(let start=0;;start+=500){
+ for(let start=0;valid();start+=500){
   const r=await sb.from('follows').select(col).eq(key,owner).order(col).range(start,start+499);
+  if(!valid())return [];
   if(r.error)throw r.error;
   for(const row of r.data)list.push(row[col]);
   if(r.data.length<500)return list;
  }
+ return [];
 }
 async function people(ids){
  const result=[];
@@ -2296,29 +2348,32 @@ function face(p){
 }
 function wireConnections(owner,root){
  if(!root)return;
- const mine=owner===user?.id,viewer=user?.id;
+ const mine=owner===user?.id,viewer=user?.id,session=socialSession,route=navigationVersion;
+ const active=()=>session===socialSession&&route===navigationVersion&&viewer===user?.id&&root.isConnected&&!window.__ssSignedOut;
  root.dataset.owner=owner;
  const shared=document.createElement('button');
  shared.type='button';shared.className='ss-shared';shared.hidden=true;
  root.after(shared);
  const labels=['Seguidores','Seguindo','Em comum'];
- const mutual=async()=>{
-  const [incoming,outgoing]=await Promise.all([connectionIds(owner,true),connectionIds(viewer,false)]);
+ const mutual=async valid=>{
+  const [incoming,outgoing]=await Promise.all([connectionIds(owner,true,valid),connectionIds(viewer,false,valid)]);
   const following=new Set(outgoing);
   return incoming.filter(id=>following.has(id)&&id!==viewer&&id!==owner);
  };
  let version=0;
  async function summary(){
-  if(!viewer||mine)return;
-  const current=++version;
+  if(!viewer||mine||!active())return;
+  const current=++version,valid=()=>current===version&&active()&&shared.isConnected;
   try{
-   const ids=await mutual(),rows=await people(ids.slice(0,3));
-   if(current!==version||!shared.isConnected)return;
+   const ids=await mutual(valid);
+   if(!valid())return;
+   const rows=await people(ids.slice(0,3));
+   if(!valid())return;
    shared.hidden=!rows.length;
    if(!rows.length)return;
    const extra=ids.length-Math.min(2,rows.length);
    shared.innerHTML=rows.map(face).join('')+'<span>Seguido por <b>'+rows.slice(0,2).map(p=>esc(p.username?'@'+p.username:p.full_name||'Viajante')).join(', ')+'</b>'+(extra?' e mais '+extra:'')+' · '+ids.length+' em comum</span>';
-  }catch{if(current===version)shared.hidden=true}
+  }catch{if(valid())shared.hidden=true}
  }
  root.refreshShared=summary;void summary();
  shared.onclick=()=>openList(2);
@@ -2328,21 +2383,25 @@ function wireConnections(owner,root){
   node.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();node.click()}};
  });
  function openList(initial){
+  if(!active())return;
   if(!viewer){openAuth('Entre para ver as conexões.');return}
   modal('Conexões','<div class="ss-tabs">'+labels.slice(0,mine?2:3).map(t=>'<button type="button" class="btn sm">'+t+'</button>').join('')+'</div><input class="input" type="search" id="ssFind" aria-label="Buscar por nome ou @usuário" placeholder="Buscar por nome ou @usuário"><div id="ssPeople" aria-live="polite"></div>');
   const box=$('ssPeople'),input=$('ssFind'),tabs=[...document.querySelectorAll('.ss-tabs button')];
   let turn=0;
   async function show(tab){
-   const current=++turn;
+   if(!active())return;
+   const current=++turn,valid=()=>current===turn&&active()&&box.isConnected;
+   box.onchangeFollow=null;
    tabs.forEach((b,i)=>{b.className='btn sm '+(i===tab?'blue':'light');b.setAttribute('aria-pressed',String(i===tab))});
    input.value='';input.oninput=null;box.textContent='Buscando viajantes…';
    try{
-    const [ids,outgoing]=await Promise.all([tab===2?mutual():connectionIds(owner,tab===0),connectionIds(viewer,false)]);
-    if(current!==turn||!box.isConnected)return;
+    const [ids,outgoing]=await Promise.all([tab===2?mutual(valid):connectionIds(owner,tab===0,valid),connectionIds(viewer,false,valid)]);
+    if(!valid())return;
     const following=new Set(outgoing),rows=[];
     const norm=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
     let limit=30;
     function render(){
+     if(!valid())return;
      const q=norm(input.value).replace(/^@/,'');
      const found=rows.filter(p=>norm([p.full_name,p.username].join(' ')).includes(q));
      box.innerHTML=found.slice(0,limit).map(p=>{
@@ -2356,21 +2415,55 @@ function wireConnections(owner,root){
     input.oninput=()=>{limit=30;render()};
     for(let i=0;i<ids.length;i+=50){
      const batch=await people(ids.slice(i,i+50));
-     if(current!==turn||!box.isConnected)return;
+     if(!valid())return;
      rows.push(...batch);render();
     }
     if(!ids.length)render();
-   }catch{if(current===turn)box.textContent='Não foi possível carregar. Toque na aba para tentar novamente.'}
+   }catch{if(valid())box.textContent='Não foi possível carregar. Toque na aba para tentar novamente.'}
   }
   tabs.forEach((b,i)=>b.onclick=()=>show(i));void show(initial);
  }
 }
-async function followUser(id,following){if(pendingFollows.has(id))return;if(!user){openAuth('Entre ou crie uma conta para seguir viajantes.');return}if(id===user.id)return;const next=!following,buttons=[...document.querySelectorAll('[data-follow="'+id+'"]')],setButtonState=(btn,state)=>{btn.dataset.following=String(state);btn.setAttribute('aria-pressed',String(state));btn.textContent=btn.classList.contains('follow-mini')?(state?'Seguindo':'Seguir'):(state?'✓ Seguindo':'+ Seguir');btn.classList.toggle('is-following',state);btn.classList.toggle('is-not-following',!state);btn.classList.toggle('light',state);btn.classList.toggle('blue',!state)};pendingFollows.add(id);
- buttons.forEach(btn=>setButtonState(btn,next));
+async function followUser(id,following){
+ const owner=user?.id,session=socialSession,route=navigationVersion;
+ if(window.__ssSignedOut||!id||id===owner)return false;
+ if(!owner){openAuth('Entre ou crie uma conta para seguir viajantes.');return false}
+ const key=JSON.stringify([session,owner,id]);
+ if(pendingFollows.has(key))return false;
+ const active=()=>owner===user?.id&&session===socialSession&&!window.__ssSignedOut;
+ const next=!following,buttons=[...document.querySelectorAll('[data-follow]')].filter(b=>b.dataset.follow===id);
  const stats=document.querySelector('.my-profile-stats,.public-profile-stats');
- const countNode=stats?.dataset.owner===id?stats.children[1].querySelector('b'):stats?.dataset.owner===user.id?stats.children[2].querySelector('b'):null;if(countNode){const current=Number(countNode.textContent)||0;countNode.textContent=String(Math.max(0,current+(next?1:-1)))}try{const r=next?await sb.from('follows').insert({follower_id:user.id,following_id:id}):await sb.from('follows').delete().eq('follower_id',user.id).eq('following_id',id);if(r.error)throw r.error;$('ssPeople')?.onchangeFollow?.(id,next);
- void stats?.refreshShared?.();
- if(next)Promise.resolve().then(()=>track('follow',null,null,{author_id:id})).catch(()=>{});toast(next?'Você começou a seguir este viajante.':'Você deixou de seguir este viajante.')}catch(e){buttons.forEach(btn=>setButtonState(btn,following));if(countNode){const current=Number(countNode.textContent)||0;countNode.textContent=String(Math.max(0,current+(next?-1:1)))}throw e}finally{pendingFollows.delete(id)}}
+ const countNode=stats?.dataset.owner===id?stats.children[1].querySelector('b'):stats?.dataset.owner===owner?stats.children[2].querySelector('b'):null;
+ function show(state,delta){
+  for(const btn of buttons){
+   btn.dataset.following=String(state);
+   btn.setAttribute('aria-pressed',String(state));
+   btn.textContent=btn.classList.contains('follow-mini')?(state?'Seguindo':'Seguir'):(state?'✓ Seguindo':'+ Seguir');
+   btn.classList.toggle('is-following',state);btn.classList.toggle('is-not-following',!state);
+   btn.classList.toggle('light',state);btn.classList.toggle('blue',!state);
+  }
+  if(countNode)countNode.textContent=String(Math.max(0,(Number(countNode.textContent)||0)+delta));
+ }
+ pendingFollows.add(key);
+ try{
+  show(next,next?1:-1);
+  const r=next?await sb.from('follows').insert({follower_id:owner,following_id:id}):
+   await sb.from('follows').delete().eq('follower_id',owner).eq('following_id',id);
+  if(!active())return false;
+  if(r.error)throw r.error;
+  if(next)void track('follow',null,null,{author_id:id}).catch(()=>{});
+  if(route!==navigationVersion)return true;
+  $('ssPeople')?.onchangeFollow?.(id,next);
+  if(stats?.isConnected)void stats.refreshShared?.();
+  if(!stats||stats.isConnected)toast(next?'Você começou a seguir este viajante.':'Você deixou de seguir este viajante.');
+  return true;
+ }catch(e){
+  if(!active())return false;
+  show(following,next?-1:1);
+  if(route!==navigationVersion)return false;
+  throw e;
+ }finally{pendingFollows.delete(key)}
+}
 
 async function confirmExchangeCompletion(id){return runCriticalActionOnce('exchange-complete:'+id,async()=>{
  const viewer=user?.id;
@@ -2941,7 +3034,7 @@ async function renderNotifications(){
  (unread?'<div class="notifications-toolbar"><span>'+unreadSummary+'</span><button class="btn light sm" data-readall>Marcar todas como lidas</button></div>':'<div class="notifications-toolbar"><span>Você está em dia com suas notificações.</span></div>')+
  '<section class="notifications-list">'+(notifications.map(n=>'<article class="notification-card '+(n.read_at?'':'unread')+'" '+(n.conversation_id?'data-notification-chat="'+esc(n.conversation_id)+'"':'')+' style="display:flex;align-items:center;gap:12px;padding:14px 16px">'+avatarMarkup(n)+'<div class="notification-copy" style="flex:1;min-width:0"><p style="margin:0;line-height:1.4">'+actorMarkup(n)+'</p><small>'+new Date(n.created_at).toLocaleString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small>'+(n.type==='follow'&&n.actor_id&&n.actor_id!==user.id?'<button type="button" class="btn '+(alreadyFollowing.has(n.actor_id)?'light':'blue')+' sm" style="margin-top:8px" data-follow-back="'+esc(n.actor_id)+'" '+(alreadyFollowing.has(n.actor_id)?'disabled aria-pressed="true"':'aria-pressed="false"')+'>'+(alreadyFollowing.has(n.actor_id)?'Seguindo':'Seguir de volta')+'</button>':'')+(n.conversation_id?'<button class="notification-read" data-notification-openchat="'+esc(n.conversation_id)+'">Abrir conversa</button>':'')+(n.type==='exchange_request'?'<button class="notification-read" data-notification-exchanges>Ver solicitação de troca</button>':'')+(n.type==='rental_request'?'<button class="notification-read" data-notification-rentals>Ver pedido de aluguel</button>':'')+(['group_invite','group_join_request','group_join_approved','group_removed'].includes(n.type)?'<button class="notification-read" data-page="clubs">Ver grupos</button>':'')+(n.type==='luma_invite'?'<button class="notification-read" data-notification-luma>Conversar com a Luma</button>':n.type==='review_prompt'?'<button class="notification-read" data-page="trips">Ver minha viagem e avaliar</button>':n.type==='club_post'?'<button class="notification-read" data-page="community">Abrir comunidade</button>':n.type==='listing_match'&&n.listing_id?'<button class="notification-read" data-notification-openlisting="'+esc(n.listing_id)+'">Ver oferta</button>':'')+(n.read_at?'':'<button class="notification-read" data-readnotice="'+esc(n.id)+'">Marcar como lida</button>')+'</div></article>').join('')||'<div class="account-empty"><h3>Nenhuma notificação por enquanto</h3><p>Quando houver novidades sobre suas atividades, elas aparecerão aqui.</p></div>')+'</section>';
  void refreshPushPanel(document.querySelector('.device-push'),owner);
- document.querySelectorAll('[data-follow-back]').forEach(btn=>btn.addEventListener('click',async()=>{if(btn.disabled||btn.textContent.trim()==='Seguindo')return;const id=btn.dataset.followBack;btn.disabled=true;const previous=btn.textContent;try{await followUser(id,false);btn.textContent='Seguindo';btn.classList.remove('blue');btn.classList.add('light');btn.setAttribute('aria-pressed','true')}catch(e){btn.disabled=false;btn.textContent=previous;err(e)}}));
+ document.querySelectorAll('[data-follow-back]').forEach(btn=>btn.addEventListener('click',async()=>{if(btn.disabled||btn.textContent.trim()==='Seguindo')return;const id=btn.dataset.followBack;btn.disabled=true;const previous=btn.textContent;try{if(!await followUser(id,false)){btn.disabled=false;return}btn.textContent='Seguindo';btn.classList.remove('blue');btn.classList.add('light');btn.setAttribute('aria-pressed','true')}catch(e){btn.disabled=false;btn.textContent=previous;err(e)}}));
  document.querySelectorAll('[data-notification-openlisting]').forEach(btn=>btn.addEventListener('click',async()=>{selectedListing=btn.dataset.notificationOpenlisting;try{const readBtn=btn.closest('.notification-card')?.querySelector('[data-readnotice]');if(readBtn)await markRead(readBtn.dataset.readnotice);await go('details')}catch(e){err(e)}}));
  document.querySelectorAll('[data-notification-luma]').forEach(btn=>btn.addEventListener('click',async()=>{try{if(typeof aiLaunch!=='undefined'&&aiLaunch)aiLaunch.click();if(typeof aiInput!=='undefined'){setTimeout(()=>{aiInput.value='Quero conversar sobre minha próxima viagem.';aiInput.focus()},250)}const readBtn=btn.closest('.notification-card')?.querySelector('[data-readnotice]');if(readBtn)await markRead(readBtn.dataset.readnotice)}catch(e){err(e)}}));
 }
@@ -3344,6 +3437,7 @@ async function verification(){
 
 async function openSwapstayNoticePopover(trigger){
  if(!user){openAuth('Entre na sua conta para acompanhar suas notificações.');return}
+ const owner=user.id,session=socialSession,route=navigationVersion;
  if(swapstayNoticePopoverOpen){closeSwapstayNoticePopover();return}
  closeSwapstayNoticePopover();
  document.getElementById('swapstayNoticePopover')?.remove();
@@ -3354,13 +3448,16 @@ async function openSwapstayNoticePopover(trigger){
  if(trigger){const rect=trigger.getBoundingClientRect();panel.style.setProperty('--notice-anchor-right',Math.max(12,window.innerWidth-rect.right)+'px');panel.style.setProperty('--notice-anchor-top',Math.min(window.innerHeight-180,rect.bottom+10)+'px')}document.body.appendChild(panel);
  panel.querySelector('.swapstay-notice-close').addEventListener('click',closeSwapstayNoticePopover);
  panel.querySelector('.swapstay-notice-all').addEventListener('click',()=>{closeSwapstayNoticePopover();go('notifications')});
+ const current=()=>panel.isConnected&&!panel.classList.contains('is-closing')&&owner===user?.id&&session===socialSession&&route===navigationVersion&&!window.__ssSignedOut;
  try{
-  const r=await sb.from('notifications').select('id,type,message,created_at,read_at,actor_id,conversation_id,listing_id').eq('user_id',user.id).order('created_at',{ascending:false}).limit(12);
+  const r=await sb.from('notifications').select('id,type,message,created_at,read_at,actor_id,conversation_id,listing_id').eq('user_id',owner).order('created_at',{ascending:false}).limit(12);
   if(r.error)throw r.error;
-  if(!panel.isConnected)return;
+  if(!current())return;
   const rows=r.data||[],actorIds=[...new Set(rows.map(n=>n.actor_id).filter(Boolean))],actorMap={};
   if(actorIds.length){const actors=await sb.from('profiles').select('id,username,full_name,avatar_url').in('id',actorIds);if(!actors.error)for(const actor of actors.data||[])actorMap[actor.id]=actor}
-  const followed=actorIds.length?(await sb.from('follows').select('following_id').eq('follower_id',user.id).in('following_id',actorIds)).data||[]:[];
+  if(!current())return;
+  const followed=actorIds.length?(await sb.from('follows').select('following_id').eq('follower_id',owner).in('following_id',actorIds)).data||[]:[];
+  if(!current())return;
   const followedIds=new Set(followed.map(x=>x.following_id));
   panel.querySelector('.swapstay-notice-body').innerHTML=rows.length?rows.map(n=>{
    const icon=notificationTypeIcon(n.type),actor=actorMap[n.actor_id],when=new Date(n.created_at).toLocaleString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -3368,12 +3465,14 @@ async function openSwapstayNoticePopover(trigger){
    const copy=actor?'<b>@'+esc(actor.username||actor.full_name||'viajante')+'</b><span>'+esc(({follow:'começou a te seguir.',message:'te enviou uma mensagem.',like:'curtiu sua publicação.',comment:'comentou na sua publicação.',new_post:'publicou uma nova postagem.'})[n.type]||n.message||notificationTypeLabel(n.type))+'</span>':'<b>'+esc(notificationTypeLabel(n.type))+'</b><span>'+esc(n.message||'Você tem uma nova atualização no SwapStay.')+'</span>';
    return '<div class="swapstay-notice-row '+(n.read_at?'':'is-unread')+'"><button type="button" class="swapstay-notice-avatar" style="display:flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;max-width:32px!important;max-height:32px!important;flex:0 0 32px!important;overflow:hidden!important;border-radius:50%!important;padding:0!important;line-height:1!important" '+(actor?'data-publicprofile="'+esc(actor.id)+'" aria-label="Abrir perfil de '+esc(actor.username||actor.full_name||'usuário')+'"':'aria-hidden="true"')+'>'+avatar+'</button><button type="button" class="swapstay-notice-copy" data-pop-notice="'+esc(n.id)+'" data-pop-conversation="'+esc(n.conversation_id||'')+'" data-pop-type="'+esc(n.type||'')+'" data-pop-listing="'+esc(n.listing_id||'')+'">'+copy+'<small>'+esc(when)+'</small></button>'+(n.type==='follow'&&actor&&actor.id!==user.id?'<button type="button" class="swapstay-notice-follow" data-pop-follow="'+esc(actor.id)+'" '+(followedIds.has(actor.id)?'disabled':'')+'>'+(followedIds.has(actor.id)?'Seguindo':'Seguir de volta')+'</button>':'')+(n.read_at?'':'<i aria-label="Não lida"></i>')+'</div>';
   }).join(''):'<div class="swapstay-notice-empty"><span>✦</span><b>Tudo em dia!</b><p>Quando algo acontecer, você verá por aqui.</p></div>';
-  panel.querySelectorAll('[data-pop-follow]').forEach(btn=>btn.addEventListener('click',async()=>{if(btn.disabled)return;btn.disabled=true;try{await followUser(btn.dataset.popFollow,false);btn.textContent='Seguindo'}catch(error){btn.disabled=false;err(error)}}));
-  panel.querySelectorAll('[data-publicprofile]').forEach(btn=>btn.addEventListener('click',async()=>{const id=btn.dataset.publicprofile;closeSwapstayNoticePopover();await publicProfileModal(id)}));
+  panel.querySelectorAll('[data-pop-follow]').forEach(btn=>btn.addEventListener('click',async()=>{if(btn.disabled)return;btn.disabled=true;try{if(!current()||!await followUser(btn.dataset.popFollow,false)){btn.disabled=false;return}btn.textContent='Seguindo'}catch(error){btn.disabled=false;err(error)}}));
+  panel.querySelectorAll('[data-publicprofile]').forEach(btn=>btn.addEventListener('click',async e=>{e.stopPropagation();if(!current())return;const id=btn.dataset.publicprofile;closeSwapstayNoticePopover();await publicProfileModal(id)}));
   panel.querySelectorAll('[data-pop-notice]').forEach(row=>row.addEventListener('click',async()=>{
    const id=row.dataset.popNotice,conversation=row.dataset.popConversation,type=row.dataset.popType,listing=row.dataset.popListing;
+   if(!current())return;
    row.disabled=true;
-   try{await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('user_id',user.id);const count=await sb.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('read_at',null);if(!count.error){unreadNotificationCount=count.count||0;drawNav()}}catch(error){console.warn('Notification read update',error)}
+   try{await sb.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('user_id',owner);if(!current())return;const count=await sb.from('notifications').select('id',{count:'exact',head:true}).eq('user_id',owner).is('read_at',null);if(current()&&!count.error){unreadNotificationCount=count.count||0;drawNav()}}catch(error){console.warn('Notification read update',error)}
+   if(!current())return;
    closeSwapstayNoticePopover();
    if(conversation){activeChat=conversation;await go('chatroom')}
    else if(listing){selectedListing=listing;await go('details')}
@@ -3382,6 +3481,7 @@ async function openSwapstayNoticePopover(trigger){
    else await go('notifications');
   }));
  }catch(error){
+  if(!current())return;
   console.error('Notification popover failed',error);
   if(panel.isConnected)panel.querySelector('.swapstay-notice-body').innerHTML='<div class="swapstay-notice-error">Não foi possível carregar agora. <button type="button" class="swapstay-notice-retry">Tentar novamente</button></div>';
   panel.querySelector('.swapstay-notice-retry')?.addEventListener('click',()=>{closeSwapstayNoticePopover();openSwapstayNoticePopover()});
