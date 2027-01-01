@@ -751,7 +751,7 @@ test('authenticated traveler can publish a photo and caption to the community fe
     window.user = { id: userId, email: 'smoke@example.com' };
     window.profile = { id: userId, full_name: 'Viajante de Teste', username: 'viajante_teste', avatar_url: null };
     window.sb.auth.getSession = async () => ({
-      data: { session: { access_token: 'swapstay-smoke-token' } }, error: null,
+      data: { session: { access_token: 'swapstay-smoke-token', user: { id: userId } } }, error: null,
     });
   }, { userId });
 
@@ -830,7 +830,7 @@ test('authenticated traveler can create a post directly from their own profile',
     window.user = { id: userId, email: 'smoke@example.com' };
     window.profile = { id: userId, full_name: 'Viajante de Teste', username: 'viajante_teste', avatar_url: null };
     window.sb.auth.getSession = async () => ({
-      data: { session: { access_token: 'swapstay-smoke-token' } }, error: null,
+      data: { session: { access_token: 'swapstay-smoke-token', user: { id: userId } } }, error: null,
     });
   }, { userId });
 
@@ -896,7 +896,7 @@ test('authenticated traveler can publish a story with media from the story compo
     window.user = { id: userId, email: 'smoke@example.com' };
     window.profile = { id: userId, full_name: 'Viajante de Teste', username: 'viajante_teste', avatar_url: null };
     window.sb.auth.getSession = async () => ({
-      data: { session: { access_token: 'swapstay-smoke-token' } }, error: null,
+      data: { session: { access_token: 'swapstay-smoke-token', user: { id: userId } } }, error: null,
     });
   }, { userId });
 
@@ -3988,3 +3988,97 @@ test('review handoff labels rating and text fields in all three languages on mob
   expect(await form.evaluate(f=>f.scrollWidth<=f.clientWidth+1)).toBe(true);
  }
 });
+
+async function prepareMedia(page,stage){
+ await prepareDecisions(page);
+ await page.evaluate(stage=>{
+  const m=mailbox;
+  m.writes=[];m.removals=[];m.paths=[];m.delay(stage);
+  const wait=async key=>{if(stage===key){m.blocked=true;await m.gate}};
+  sb.auth.getSession=async()=>{
+   await wait('session');
+   return {data:{session:{access_token:'local',user:{id:stage==='wrong'?'someone':user.id}}}};
+  };
+  const from=sb.from;
+  sb.from=table=>{
+   const q=from(table);
+   q.insert=rows=>{
+    m.writes.push([table,rows]);
+    q.single=async()=>{await wait(table);return {data:{...rows,id:'new-post'}}};
+    q.then=async done=>{await wait(table);return done({data:rows})};
+    return q;
+   };
+   return q;
+  };
+  sb.storage.from=()=>({getPublicUrl:path=>({data:{publicUrl:'https://example.invalid/'+path}}),remove:async paths=>{m.removals.push(paths);return {}}});
+  window.XMLHttpRequest=class{
+   upload={};
+   open(_,url){this.url=url}
+   setRequestHeader(){}
+   abort(){this.aborted=true;this.onabort?.();this.onloadend?.()}
+   async send(){m.paths.push(this.url);await wait('upload');if(this.aborted)return;this.status=200;this.responseText='{}';this.onload();this.onloadend?.()}
+  };
+  window.selectedPostFiles=[new File(['unit'],'test.png',{type:'image/png'})];
+  window.activeDailyChallenge={prompt:'private'};
+  m.start=kind=>{
+   if(kind==='stories'){
+    window.modal('Story','<form id="storyform"><input name="storyPlace"><input name="caption" value="Private"><input type="file" name="media"></form>');
+    const list=new DataTransfer();list.items.add(window.selectedPostFiles[0]);
+    document.querySelector('#storyform [name=media]').files=list.files;
+   }
+   m.job=(kind==='stories'?window.createStory():window.publishPost('Roteiro',window.selectedPostFiles)).catch(()=>{m.rejected=true});
+  };
+ },stage);
+}
+for(const [kind,stage] of [['posts','session'],['posts','upload'],['posts','posts'],['posts','post_media'],['stories','upload'],['stories','stories']]){
+ test('media handoff stops '+kind+' after switching accounts during '+stage,async({page})=>{
+  await prepareMedia(page,stage);
+  await page.evaluate(kind=>mailbox.start(kind),kind);
+  await page.waitForFunction(()=>mailbox.blocked,null,{timeout:4000});
+  const state=await page.evaluate(async()=>{
+   const m=mailbox;m.next();window.modal('Outra conta','<p id="nextAccount">Olá</p>');window.posts=[];
+   m.release();await m.job;
+   return [m.paths.length,m.writes.map(w=>w[0]),m.removals.length,!!document.getElementById('nextAccount'),window.selectedPostFiles.length,!!window.activeDailyChallenge,window.posts.length];
+  });
+  expect(state).toEqual([stage==='session'?0:1,stage==='posts'?['posts']:stage==='post_media'?['posts','post_media']:stage==='stories'?['stories']:[],0,true,0,false,0]);
+ });
+}
+for(const kind of ['stories','posts']){
+ test('media handoff checks token owner before uploading '+kind,async({page})=>{
+  await prepareMedia(page,'wrong');
+  const writes=await page.evaluate(async kind=>{mailbox.start(kind);await mailbox.job;return [mailbox.paths.length,mailbox.writes.length]},kind);
+  expect(writes).toEqual([0,0]);
+ });
+}
+for(const change of [true,false]){
+ test('media handoff '+(change?'cancels an active document upload on account change':'keeps a document under the submitting account'),async({page})=>{
+  test.skip(!offlineQA,'Synthetic files only');
+  await pushFixture(page);
+  await page.evaluate(async()=>{
+   await window.go('settings');
+   const state=window.attachment={writes:[],aborts:0};
+   const from=sb.from;
+   sb.from=t=>t==='documents'?{insert:async row=>{state.writes.push(row);return {}}}:from(t);
+   window.XMLHttpRequest=class{
+    upload={};
+    open(_,url){state.url=url}
+    setRequestHeader(){}
+    abort(){state.aborts++;this.onabort?.();this.onloadend?.()}
+    send(){state.finish=()=>{this.status=200;this.responseText='{}';this.onload();this.onloadend?.()}}
+   };
+  });
+  await page.locator('#documentform input[type=file]').setInputFiles({name:'ExamplePersonalName.pdf',mimeType:'application/pdf',buffer:Buffer.from('synthetic')});
+  await page.locator('#documentform').evaluate(f=>f.requestSubmit());
+  await page.waitForFunction(()=>!!window.attachment.finish,null,{timeout:5000});
+  await page.evaluate(change=>{
+   if(change){window.user={id:'guest-b'};window.dispatchEvent(new Event('ss-account-change'))}
+   if(!attachment.aborts)attachment.finish();
+  },change);
+  await page.waitForFunction(()=>attachment.aborts||attachment.writes.length,null,{timeout:4000});
+  const {writes,aborts,url}=await page.evaluate(()=>({writes:attachment.writes,aborts:attachment.aborts,url:attachment.url}));
+  expect(url).not.toContain('ExamplePersonalName');
+  expect(aborts).toBe(change?1:0);
+  expect(writes).toHaveLength(change?0:1);
+  if(!change)expect(writes[0]).toMatchObject({user_id:'guest-a',document_type:'identity',storage_path:expect.stringMatching(/^guest-a\/[0-9a-f-]+\.pdf$/)});
+ });
+}
