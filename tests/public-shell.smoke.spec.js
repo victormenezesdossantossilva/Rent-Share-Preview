@@ -4497,3 +4497,209 @@ test('archive credit and broken thumbnail leave together without affecting anoth
  await expect(page.locator('a[href="/creditos.html#ko-olina-2"]')).toHaveCount(0);
  await expect(page.locator('.resort-detail-card .ss-photo-credit')).toHaveAttribute('href','/creditos.html#ko-olina');
 });
+
+async function panelFixture(page){
+ await prepareDecisions(page);
+ await page.evaluate(()=>{
+  const m=mailbox;
+  window.profile={id:'viewer',full_name:'Membro fictício'};
+  window.isLumaAdmin=true;
+  m.calls=[];m.version='A';
+  m.switchPanel=()=>{window.isLumaAdmin=false;m.next()};
+  m.pause=async name=>{
+   if(name===m.stage&&!m.blocked){m.blocked=true;await m.gate}
+  };
+  const from=sb.from;
+  sb.from=table=>{
+   const q=from(table);
+   let titles=false;
+   q.in=()=>{titles=true;return q};
+   q.then=async resolve=>{
+    if(table==='rental_bookings'){
+     await m.pause('history');
+     return resolve({data:[{id:'demo',status:'confirmed',listing_id:'demoA',renter_id:'viewer',start_date:'2027-02-01',end_date:'2027-02-08'}],count:1});
+    }
+    if(table==='listings'&&titles){
+     await m.pause('titles');
+     return resolve({data:[{id:'demoA',owner_id:'host',title:'Reserva fictícia A'}]});
+    }
+    resolve({data:[],count:0});
+   };
+   return q;
+  };
+  Object.defineProperty(sb,'functions',{configurable:true,value:{invoke:async(name,{body})=>{
+   const id=m.version,key=body.action;
+   m.calls.push(key);
+   await m.pause(key);
+   if(m.fail===key)return {error:{message:'synthetic service failure'}};
+   if(key==='classification_records')return {data:{records:[{full_name:'Cliente fictício '+(body.search||id)}],total:60}};
+   if(key==='support_cases')return {data:{cases:[{subject:'Caso fictício '+id,id:'case-demo',priority:'normal',status:'open',created_at:'2027-01-01T11:00:00Z'}]}};
+   return {data:{metrics:{total_users:0}}};
+  }}});
+ });
+}
+
+for(const point of ['history','titles'])test('dashboard handoff ignores a late '+point+' response after a session change',async({page})=>{
+ await panelFixture(page);
+ await page.evaluate(point=>{mailbox.delay(point);mailbox.pending=window.go('dashboard')},point);
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{
+  mailbox.switchPanel();
+  document.querySelector('#main').textContent='Nova sessão';
+  mailbox.release();await mailbox.pending;
+ });
+ await expect(page.locator('#main')).toHaveText('Nova sessão');
+ expect(await page.evaluate(()=>localStorage.getItem('swapstay:bookings:v1:viewer'))).toBeNull();
+});
+
+test('dashboard handoff keeps the latest screen during a late customer dashboard response',async({page})=>{
+ await panelFixture(page);
+ await page.evaluate(()=>{mailbox.delay('titles');mailbox.pending=window.go('dashboard')});
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{await window.go('help');mailbox.release();await mailbox.pending});
+ await expect(page.locator('#helpSearch')).toBeVisible();
+});
+
+test('dashboard handoff clears the rendered history and only replays offline data of its owner',async({page})=>{
+ await panelFixture(page);
+ await page.evaluate(()=>window.go('dashboard'));
+ await expect(page.locator('.customer-reservation-history')).toContainText('Reserva fictícia A');
+ await page.evaluate(async()=>{
+  Object.defineProperty(navigator,'onLine',{value:false,configurable:true});
+  await window.go('dashboard');
+ });
+ await expect(page.locator('#main')).toContainText('Reserva fictícia A');
+ await page.evaluate(()=>mailbox.switchPanel());
+ await expect(page.locator('#main')).not.toContainText('Reserva fictícia A');
+ await page.evaluate(()=>window.go('dashboard'));
+ await expect(page.locator('#main')).not.toContainText('Reserva fictícia A');
+ await expect(page.locator('#main')).toContainText('Nenhuma reserva salva');
+});
+
+test('dashboard handoff keeps the newer executive refresh and discards the earlier one',async({page})=>{
+ await panelFixture(page);
+ await page.evaluate(()=>{mailbox.delay('dashboard');mailbox.pending=window.go('executive')});
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{mailbox.version='B';await window.executivePage();mailbox.release();await mailbox.pending});
+ await expect(page.locator('#crmRecordList')).toContainText('Cliente fictício B');
+ await expect(page.locator('.sac-case')).toContainText('Caso fictício B');
+});
+
+test('dashboard handoff cancels the CRM debounce and removes rendered rows after account switch',async({page})=>{
+ await panelFixture(page);
+ await page.evaluate(()=>window.go('executive'));
+ await expect(page.locator('#crmRecordList')).toContainText('Cliente fictício A');
+ await page.locator('#crmRecordSearch').fill('anterior');
+ await page.evaluate(()=>mailbox.switchPanel());
+ await page.waitForTimeout(420);
+ expect(await page.evaluate(()=>mailbox.calls.filter(x=>x==='classification_records').length)).toBe(1);
+ await expect(page.locator('#crmRecordList,.sac-case')).toHaveCount(0);
+});
+
+test('dashboard handoff ignores old CRM search results after leaving and reopening the panel',async({page})=>{
+ await panelFixture(page);
+ await page.evaluate(async()=>{await go('executive');mailbox.delay('classification_records')});
+ await page.locator('#crmRecordSearch').fill('anterior');
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{await go('help');mailbox.version='B';await go('executive');mailbox.release()});
+ await expect(page.locator('#crmRecordList')).toContainText('Cliente fictício B');
+ await expect(page.locator('#crmRecordSearch')).toHaveValue('');
+});
+
+test('dashboard handoff leaves help intact on a late support update and submits once',async({page})=>{
+ await panelFixture(page);
+ await page.evaluate(async()=>{await go('executive');mailbox.delay('update_support_case')});
+ await page.locator('.sac-case-form').evaluate(f=>{f.requestSubmit();f.requestSubmit()});
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{await go('help');mailbox.release()});
+ await expect(page.locator('#helpSearch')).toBeVisible();
+ expect(await page.evaluate(()=>mailbox.calls.filter(x=>x==='update_support_case').length)).toBe(1);
+});
+
+test('dashboard handoff distinguishes an unavailable metric from a real zero',async({page})=>{
+ await panelFixture(page);
+ await page.evaluate(async()=>{mailbox.fail='dashboard';await go('executive')});
+ const metric=page.locator('.executive-metric strong').first();
+ await expect(metric).toHaveText('—');
+ await expect(page.locator('#main')).not.toContainText('synthetic service failure');
+ await page.evaluate(async()=>{mailbox.fail=null;await window.executivePage()});
+ await expect(metric).toHaveText('0');
+});
+
+test('dashboard handoff ignores an old query before the next CRM debounce fires',async({page})=>{
+ await panelFixture(page);
+ await page.evaluate(async()=>{await go('executive');mailbox.delay('classification_records')});
+ const field=page.locator('#crmRecordSearch');
+ await field.fill('primeiro');
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{
+  const field=document.querySelector('#crmRecordSearch');
+  field.value='segundo';field.dispatchEvent(new Event('input'));
+  mailbox.release();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  mailbox.interim=document.querySelector('#crmRecordList').textContent;
+ });
+ expect(await page.evaluate(()=>mailbox.interim)).not.toContain('primeiro');
+ await expect(page.locator('#crmRecordList')).toContainText('Cliente fictício segundo');
+});
+
+test('dashboard handoff keeps unrelated metrics visible when the CRM list is unavailable',async({page})=>{
+ await panelFixture(page);
+ await page.evaluate(async()=>{mailbox.fail='classification_records';await go('executive')});
+ await expect(page.locator('#crmRecordList')).toContainText('Não foi possível carregar');
+ await expect(page.locator('#crmNextPage')).toBeDisabled();
+ await expect(page.locator('.executive-metric strong').first()).toHaveText('0');
+ await expect(page.locator('.sac-case')).toContainText('Caso fictício A');
+ await page.evaluate(()=>{mailbox.fail=null});
+ await page.locator('#crmRecordSearch').fill('nova');
+ await expect(page.locator('#crmRecordList')).toContainText('Cliente fictício nova');
+});
+
+test('dashboard handoff drops an executive response on account transition',async({page})=>{
+ await panelFixture(page);
+ await page.evaluate(()=>{mailbox.delay('support_cases');mailbox.pending=go('executive')});
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{mailbox.switchPanel();mailbox.release();await mailbox.pending});
+ await expect(page.locator('.executive-hero,#crmRecordList,.sac-case')).toHaveCount(0);
+});
+
+async function homePreferenceFixture(page){
+ await prepareDecisions(page);
+ await page.evaluate(()=>{
+  const from=sb.from,m=mailbox;
+  window.resorts=[{id:'private-match',name:'Casa QA',city:'Cidade Teste',country:'BR',is_catalog:true}];
+  m.owners=[];
+  sb.from=table=>{
+   const q=from(table);
+   if(table==='luma_personalization_consents'||table==='luma_travel_profiles'){
+    q.eq=(key,id)=>{if(key==='user_id')m.owners.push([table,id]);return q};
+    q.maybeSingle=async()=>{
+     if(table===m.stage){m.blocked=true;await m.gate}
+     return table==='luma_personalization_consents'?{data:{consented:true}}:{data:{travel_preferences:{dream_destination:'Cidade Teste'}}};
+    };
+   }
+   return q;
+  };
+ });
+}
+
+for(const stage of ['luma_personalization_consents','luma_travel_profiles'])test('home recommendations discard delayed '+stage+' after an account change',async({page})=>{
+ await homePreferenceFixture(page);
+ await page.evaluate(stage=>{mailbox.delay(stage);mailbox.pending=go('home')},stage);
+ await page.waitForFunction(()=>mailbox.blocked);
+ await page.evaluate(async()=>{
+  mailbox.next();document.querySelector('#main').textContent='Outra conta';
+  mailbox.release();await mailbox.pending;
+ });
+ expect(await page.evaluate(()=>mailbox.owners.every(([,owner])=>owner==='viewer'))).toBe(true);
+ await expect(page.locator('#main')).toHaveText('Outra conta');
+});
+
+test('home recommendations appear for the consenting owner and clear on account change',async({page})=>{
+ await homePreferenceFixture(page);
+ await page.evaluate(()=>window.go('home'));
+ const card=page.locator('[data-resort="private-match"]');
+ await expect(card).toBeVisible();
+ await page.evaluate(()=>mailbox.next());
+ await expect(card).toHaveCount(0);
+});
