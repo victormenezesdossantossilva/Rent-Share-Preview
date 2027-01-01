@@ -827,6 +827,7 @@ async function locationResults(term,offset=0){
 function storyActions(story,video){
  const host=document.querySelector('.story-viewer');
  if(!host||!user)return;
+ const context=decisionContext(),current=()=>context()&&host.isConnected;
  const own=user.id===story.author_id;
  const area=document.createElement('div');area.className='ss-replies';
  area.innerHTML=own?'<button type="button" data-read>Ver respostas</button><div hidden></div>':'<button type="button" data-heart aria-label="Curtir story" aria-pressed="false">♡</button><input maxlength="400" placeholder="Comentar em privado" aria-label="Comentário privado"><button type="button" data-send>Enviar</button>';
@@ -834,25 +835,31 @@ function storyActions(story,video){
  function pause(){storySession?.setPaused(true)}
  if(own){
   area.firstElementChild.onclick=async()=>{
+   if(!current())return;
    pause();const box=area.lastElementChild;box.hidden=!box.hidden;if(box.hidden){storySession?.setPaused(false);return}
    box.textContent='Carregando…';
    const r=await sb.from('story_interactions').select('kind,body,profiles!story_interactions_actor_id_fkey(username)').eq('story_id',story.id).order('created_at',{ascending:false});
+   if(!current()||box.hidden)return;
    box.innerHTML=r.error?'Tente novamente.':(r.data||[]).map(x=>'<p><b>@'+esc(x.profiles?.username||'viajante')+'</b> '+esc(x.kind==='like'?'♥':x.body)+'</p>').join('')||'Nenhuma resposta ainda.';
   };return;
  }
  const heart=area.querySelector('[data-heart]'),input=area.querySelector('input'),send=area.lastElementChild;
  input.onfocus=pause;input.onblur=()=>{if(!input.value.trim())storySession?.setPaused(false)};
  const liked=()=>{heart.textContent='♥';heart.disabled=true;heart.setAttribute('aria-pressed','true')};
- sb.from('story_interactions').select('id').eq('story_id',story.id).eq('kind','like').eq('actor_id',user.id).maybeSingle().then(r=>{if(r.data)liked()});
+ sb.from('story_interactions').select('id').eq('story_id',story.id).eq('kind','like').eq('actor_id',user.id).maybeSingle().then(r=>{if(current()&&r.data)liked()});
  async function save(kind,button){
   const body=kind==='comment'?input.value.trim():null;
-  if(button.disabled||body==='')return;
+  if(!current()||button.disabled||body==='')return;
   button.disabled=true;
   try{
    const r=await sb.from('story_interactions').insert({story_id:story.id,kind,body});
+   if(!current())return;
    if(r.error&&!(kind==='like'&&r.error.code==='23505'))throw r.error;
-   if(kind==='like')liked();else{input.value='';input.blur();if(host.isConnected)storySession?.setPaused(false);toast('Comentário enviado ao autor.')}
-  }catch{toast('Não foi possível enviar a resposta. Tente novamente.')}
+   if(kind==='like')liked();else{
+    if(input.value.trim()===body){input.value='';input.blur();storySession?.setPaused(false)}
+    toast('Comentário enviado ao autor.');
+   }
+  }catch{if(current())toast('Não foi possível enviar a resposta. Tente novamente.')}
   finally{if(button.getAttribute('aria-pressed')!=='true')button.disabled=false}
  }
  heart.onclick=()=>save('like',heart);send.onclick=()=>save('comment',send);
@@ -1132,7 +1139,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270101-global-v33');
+const staysModule=()=>import('./stays.js?v=20270101-global-v34');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -1711,6 +1718,9 @@ let publicProfileSequence=0,socialSession=0;
 window.addEventListener('ss-account-change',()=>{
  publicProfileSequence++;
  socialSession++;
+ storyRequest++;storySession?.dispose();storyTrigger=null;
+ storyQueue=[];storyIndex=0;
+ if(document.querySelector('#modalroot .story-viewer,#editpostform,#editstoryform,#confirmDeleteOwnPost,#confirmDeleteStory,#confirmDeleteOwnStory'))closeModal();
  document.querySelector('#main .traveler-center,#main .clubs-directory-page')?.remove();
  closeClubRoom(false);
  selectedPostFiles=[];activeDailyChallenge=null;
@@ -2626,7 +2636,24 @@ function storyAdvance(step){if(storyTimer)clearTimeout(storyTimer);storyTimer=nu
 
 function renderStoryViewer(){storySession?.dispose();const story=storyQueue[storyIndex];if(!story){closeStoryViewer();return}if(user&&story.author_id!==user.id)sb.from('story_views').insert({story_id:story.id,viewer_id:user.id}).then(r=>{if(r.error&&r.error.code!=='23505')console.warn('Visualização indisponível')});const isVideo=story.media_type==='video';const media=isVideo?'<video class="story-view-media" src="'+esc(story.media_url)+'" autoplay controls playsinline></video>':'<img class="story-view-media" src="'+esc(story.media_url)+'" alt="Story">';const bars=storyQueue.map((x,i)=>'<span class="story-progress-track"><i class="'+(i<storyIndex?'done':i===storyIndex?'current':'')+'"></i></span>').join('');$('modalroot').innerHTML='<div class="story-viewer-backdrop"><section class="story-viewer" role="dialog" aria-label="Stories" aria-modal="true"><div class="story-progress">'+bars+'</div><header class="story-viewer-head"><div class="story-viewer-user">'+(story.profiles?.avatar_url?'<img src="'+esc(story.profiles.avatar_url)+'" alt="'+esc(story.profiles.full_name||'Foto do viajante')+'">':'<span>'+esc((story.profiles?.full_name||'V')[0])+'</span>')+'<div><b>'+esc(story.profiles?.full_name||'Viajante')+'</b><small>'+new Date(story.created_at).toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>'+(user&&story.author_id===user.id?'<button data-storymenu="'+story.id+'" aria-label="Opções do story" title="Opções do story">⋯</button>':'')+'<button type="button" data-play-story aria-label="Pausar story">Ⅱ</button><button data-storyclose aria-label="Fechar story">×</button></header><div class="story-view-stage">'+media+'<button class="story-hit left" data-storyprev aria-label="Story anterior"></button><button class="story-hit right" data-storynext aria-label="Próximo story"></button></div>'+(story.caption?'<div class="story-view-caption">'+esc(story.caption)+'</div>':'')+'</section></div>';const storyVideo=document.querySelector('.story-view-media');storyActions(story,isVideo?storyVideo:null);attachStoryControls(isVideo)}
 
-async function openStory(id){const request=++storyRequest,origin=page,trigger=document.activeElement;if(!id||id==='undefined'||id==='null'){toast('Este story não está disponível. Atualize a comunidade e tente novamente.');return}const first=await sb.from('stories').select('id,author_id,media_url,media_type,caption,created_at,expires_at,profiles!stories_author_id_fkey(full_name,username,avatar_url)').eq('id',id).gt('expires_at',new Date().toISOString()).single();if(first.error)throw new Error('Este story não está mais disponível: '+first.error.message);const all=await sb.from('stories').select('id,author_id,media_url,media_type,caption,created_at,expires_at,profiles!stories_author_id_fkey(full_name,username,avatar_url)').eq('author_id',first.data.author_id).gt('expires_at',new Date().toISOString()).order('created_at');if(request!==storyRequest||origin!==page)return;if(all.error)throw all.error;storyTrigger=trigger;storyQueue=all.data?.length?all.data:[first.data];storyIndex=Math.max(0,storyQueue.findIndex(item=>item.id===id));renderStoryViewer()}
+async function openStory(id){
+ if(!id||id==='undefined'||id==='null'){toast('Este story não está disponível. Atualize a comunidade e tente novamente.');return}
+ const request=++storyRequest,trigger=document.activeElement,previous=$('modalroot').firstElementChild;
+ const viewer=user?.id,route=navigationVersion,session=socialSession;
+ const current=()=>request===storyRequest&&session===socialSession&&viewer===user?.id&&route===navigationVersion&&
+  previous===$('modalroot').firstElementChild&&!window.__ssSignedOut;
+ const columns='id,author_id,media_url,media_type,caption,created_at,expires_at,profiles!stories_author_id_fkey(full_name,username,avatar_url)';
+ try{
+  const first=await sb.from('stories').select(columns).eq('id',id).gt('expires_at',new Date().toISOString()).single();
+  if(!current())return;
+  if(first.error||!first.data)throw new Error('Este story não está mais disponível.');
+  const all=await sb.from('stories').select(columns).eq('author_id',first.data.author_id).gt('expires_at',new Date().toISOString()).order('created_at');
+  if(!current())return;
+  if(all.error)throw all.error;
+  storyTrigger=trigger;storyQueue=all.data?.length?all.data:[first.data];
+  storyIndex=Math.max(0,storyQueue.findIndex(item=>item.id===id));renderStoryViewer();
+ }catch(error){if(current())throw error}
+}
 
 function openPostComposerModal(){
  if(!user){openAuth('Entre na sua conta para criar uma publicação.');return}
@@ -2923,19 +2950,202 @@ function commentModal(id){if(!user){openAuth('Entre ou crie uma conta para comen
 
 async function postOptionsModal(id){if(!user){openAuth('Entre para acessar as opções da publicação.');return}const current=decisionContext(),previous=$('modalroot').firstElementChild;const q=await sb.from('posts').select('id,author_id').eq('id',id).maybeSingle();if(!current()||$('modalroot').firstElementChild!==previous)return;if(q.error)throw q.error;if(!q.data){toast('Esta publicação não está disponível.');return}const own=q.data.author_id===user.id,p=posts.find(x=>x.id===id),saved=!!p?.saved;modal('Opções da publicação','<div class="social-option-list"><button class="btn light block" data-postsave="'+id+'" data-saved="'+saved+'">'+(saved?'★ Remover dos salvos':'☆ Salvar publicação')+'</button><button class="btn light block" data-sharepost="'+id+'">↗ Compartilhar publicação</button>'+(own?'<button class="btn light block" data-postedit="'+id+'">✎ Editar publicação</button><button class="btn red block" data-postdelete="'+id+'">Excluir publicação</button>':'<button class="btn light block" data-postreport="'+id+'">⚑ Denunciar publicação</button>')+'</div>')}
 
-async function editPostModal(id){if(!user)return;const q=await sb.from('posts').select('id,author_id,content,location').eq('id',id).eq('author_id',user.id).single();if(q.error)throw q.error;const p=q.data;modal('Editar publicação','<form id="editpostform"><label class="label">Legenda</label><textarea class="input" name="content" rows="5" maxlength="1500">'+esc(p.content||'')+'</textarea><label class="label">Localização</label><input class="input" name="location" maxlength="120" value="'+esc(p.location||'')+'" placeholder="Cidade, resort ou lugar"><button class="btn blue block">Salvar alterações</button></form>');attachEmojiPicker($('editpostform').elements.content);$('editpostform').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),content=(f.get('content')||'').trim(),location=(f.get('location')||'').trim();try{const hashtags=[...new Set((content.match(/#([\wÀ-ÿ]+)/g)||[]).map(x=>x.slice(1).toLowerCase()))].slice(0,20);const r=await sb.from('posts').update({content,location:location||null,hashtags,edited_at:new Date().toISOString()}).eq('id',id).eq('author_id',user.id).select('id').single();if(r.error)throw r.error;closeModal();toast('Publicação atualizada.');await go('community')}catch(ex){err(ex)}}}
-
+// Keep delayed reads and edits attached to the dialog and login that started them.
+function ownerDialog(){
+ const current=decisionContext(),owner=mediaOwner(),previous=$('modalroot').firstElementChild;
+ const before=()=>current()&&previous===$('modalroot').firstElementChild;
+ return {owner,before,active:node=>current()&&node.isConnected};
+}
+function ownedPostPath(value,owner,folder){
+ const prefix=SUPA_URL+'/storage/v1/object/public/post-media/'+owner+'/'+folder+'/';
+ if(typeof value!=='string'||!value.startsWith(prefix))return null;
+ try{
+  const file=decodeURIComponent(value.slice(prefix.length).split(/[?#]/)[0]);
+  if(!file||file==='.'||file==='..'||/[\\/\x00-\x1f\x7f%]/.test(file))return null;
+  return owner+'/'+folder+'/'+file;
+ }catch{return null}
+}
+async function cleanupOwnMedia(owner,paths){
+ if(!owner.active())return;
+ const unique=[...new Set(paths.filter(Boolean))];
+ if(!unique.length)return;
+ try{
+  const result=await sb.storage.from('post-media').remove(unique);
+  if(result.error)throw result.error;
+ }catch{
+  // The database already accepted the change. Never roll it back on a cleanup failure.
+  console.warn('Limpeza de mídia pendente.');
+  return false;
+ }
+ return true;
+}
+function ownerDialogLanguage(node,story,remove=false){
+ const panel=node.closest('.modal');
+ panel.dataset.ownerDialog='';panel.setAttribute('data-no-translate','');
+ function translate(){
+  panel.querySelector('[data-close]').setAttribute('aria-label',resetText('Fechar','Close','Cerrar'));
+  const heading=panel.querySelector('h2');
+  if(remove){
+   const title=story?resetText('Excluir story','Delete story','Eliminar historia'):resetText('Excluir publicação','Delete post','Eliminar publicación');
+   heading.textContent=title;node.textContent=title;
+   panel.querySelector('.row [data-close]').textContent=resetText('Cancelar','Cancel','Cancelar');
+   panel.querySelector('p').textContent=story?
+    resetText('Deseja excluir este story? Ele deixará de aparecer para todos.','Delete this story? It will no longer be visible to anyone.','¿Quieres eliminar esta historia? Ya no estará visible para nadie.'):
+    resetText('Tem certeza que deseja excluir esta publicação? Essa ação não pode ser desfeita.','Delete this post? This action cannot be undone.','¿Quieres eliminar esta publicación? Esta acción no se puede deshacer.');
+   return;
+  }
+  heading.textContent=story?resetText('Editar story','Edit story','Editar historia'):resetText('Editar publicação','Edit post','Editar publicación');
+  const [caption,detail]=node.querySelectorAll('label');
+  caption.textContent=resetText('Legenda','Caption','Descripción');
+  detail.textContent=story?resetText('Trocar foto ou vídeo (opcional)','Replace photo or video (optional)','Cambiar foto o video (opcional)'):resetText('Localização','Location','Ubicación');
+  if(story)node.querySelector('small').textContent=resetText('Sem novo arquivo, a mídia atual será mantida.','Leave this empty to keep your current photo or video.','Si no subes un archivo, se conservará la foto o el video actual.');
+  else node.elements.location.placeholder=resetText('Cidade, resort ou lugar','City, resort or place','Ciudad, resort o lugar');
+  node.querySelector('button[type=submit]').textContent=resetText('Salvar alterações','Save changes','Guardar cambios');
+ }
+ panel.addEventListener('ss-panel-language',translate);translate();
+}
+function bindOwnerEdit(dialog,form,field,read,save,next,message){
+ const button=form.querySelector('button[type="submit"]');
+ ownerDialogLanguage(form,field==='caption');
+ attachEmojiPicker(form.elements[field]);
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(!dialog.active(form)||button.disabled)return;
+  const draft=read();
+  const unchanged=()=>{
+   if(!dialog.active(form))return false;
+   const now=read();return Object.keys(draft).every(key=>draft[key]===now[key]);
+  };
+  button.disabled=true;
+  try{
+   const saved=await save(draft,unchanged);
+   if(!saved||!unchanged())return;
+   closeModal();toast(message());await go(next);
+  }catch(error){if(dialog.active(form))err(error)}
+  finally{button.disabled=false}
+ };
+}
+async function editPostModal(id){
+ const dialog=ownerDialog(),owner=dialog.owner;
+ if(!id||!dialog.before())return;
+ const q=await sb.from('posts').select('id,author_id,content,location').eq('id',id).eq('author_id',owner.id).single();
+ if(!dialog.before())return;
+ if(q.error)throw q.error;
+ const p=q.data;
+ if(p?.author_id!==owner.id||p.id!==id)return;
+ modal('Editar publicação','<form id="editpostform"><label class="label" for="editPostCaption">Legenda</label><textarea class="input" id="editPostCaption" name="content" rows="5" maxlength="1500">'+esc(p.content||'')+'</textarea><label class="label" for="editPostLocation">Localização</label><input class="input" id="editPostLocation" name="location" maxlength="120" value="'+esc(p.location||'')+'" placeholder="Cidade, resort ou lugar"><button type="submit" class="btn blue block">Salvar alterações</button></form>');
+ const form=$('editpostform');
+ bindOwnerEdit(dialog,form,'content',()=>({content:form.elements.content.value.trim(),location:form.elements.location.value.trim()}),
+  async({content,location})=>{
+   const hashtags=[...new Set((content.match(/#([\wÀ-ÿ]+)/g)||[]).map(x=>x.slice(1).toLowerCase()))].slice(0,20);
+   const r=await sb.from('posts').update({content,location:location||null,hashtags,edited_at:new Date().toISOString()})
+    .eq('id',id).eq('author_id',owner.id).select('id').single();
+   if(r.error)throw r.error;
+   return r.data?.id===id;
+  },'community',()=>resetText('Publicação atualizada.','Post updated.','Publicación actualizada.'));
+}
 function deletePostModal(id){return deleteOwnPostModal(id)}
-
-function storyOptionsModal(id){const story=storyQueue.find(x=>x.id===id)||storyQueue[storyIndex];if(!story||story.author_id!==user?.id)return;modal('Opções do story','<div class="social-option-list"><button class="btn light block" data-storyedit="'+story.id+'">✎ Editar story</button><button class="btn red block" data-storydeleteconfirm="'+story.id+'">Excluir story</button></div>')}
-
-async function editStoryModal(id){if(!user)return;const r=await sb.from('stories').select('id,author_id,media_url,media_type,caption').eq('id',id).eq('author_id',user.id).single();if(r.error)throw r.error;const st=r.data;modal('Editar story','<form id="editstoryform"><label class="label">Legenda</label><textarea class="input" name="caption" maxlength="240" rows="3">'+esc(st.caption||'')+'</textarea><label class="label">Trocar foto ou vídeo (opcional)</label><input class="input" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"><small class="muted small">Sem novo arquivo, a mídia atual será mantida.</small><button class="btn blue block">Salvar alterações</button></form>');attachEmojiPicker($('editstoryform').elements.caption);$('editstoryform').onsubmit=async e=>{e.preventDefault();const form=e.target,file=form.elements.media.files[0],caption=form.elements.caption.value.trim();let media_url=st.media_url,media_type=st.media_type,newPath=null;try{if(file){const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];if(!allowed.includes(file.type))throw new Error('Formato de mídia não permitido.');const limit=file.type.startsWith('video/')?25*1024*1024:12*1024*1024;if(file.size>limit)throw new Error('O arquivo excede o limite permitido.');newPath=user.id+'/stories/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]+/g,'_');const up=await uploadFileWithProgress('post-media',newPath,file);if(up.error)throw up.error;media_url=sb.storage.from('post-media').getPublicUrl(newPath).data.publicUrl;media_type=file.type.startsWith('video/')?'video':'image'}const upd=await sb.from('stories').update({caption,media_url,media_type}).eq('id',id).eq('author_id',user.id).select('id').single();if(upd.error)throw upd.error;if(file){const marker='/storage/v1/object/public/post-media/',raw=st.media_url.split(marker)[1]?.split('?')[0];if(raw)await sb.storage.from('post-media').remove([raw.split('/').map(decodeURIComponent).join('/')])}closeModal();toast('Story atualizado.');await go('profile')}catch(ex){if(newPath)await sb.storage.from('post-media').remove([newPath]);err(ex)}}}
-
-function confirmDeleteStory(){if(storyTimer)clearTimeout(storyTimer);storyTimer=null;const story=storyQueue[storyIndex];if(!story||story.author_id!==user?.id)return;modal('Excluir story','<p>Deseja excluir este story? Ele deixará de aparecer para todos.</p><div class="row"><button class="btn light" data-close>Cancelar</button><button class="btn red" id="confirmDeleteStory">Excluir story</button></div>');$('confirmDeleteStory').onclick=async()=>{const btn=$('confirmDeleteStory');btn.disabled=true;try{const r=await sb.from('stories').delete().eq('id',story.id).eq('author_id',user.id);if(r.error)throw r.error;const marker='/storage/v1/object/public/post-media/',raw=story.media_url.split(marker)[1]?.split('?')[0];if(raw)await sb.storage.from('post-media').remove([raw.split('/').map(decodeURIComponent).join('/')]);storyQueue.splice(storyIndex,1);toast('Story excluído.');if(!storyQueue.length)closeStoryViewer();else{storyIndex=Math.min(storyIndex,storyQueue.length-1);renderStoryViewer()}}catch(ex){err(ex);btn.disabled=false}}}
-
-async function deleteOwnPostModal(id){if(!user)return;const [postRes,mediaRes]=await Promise.all([sb.from('posts').select('id,author_id,media_url').eq('id',id).eq('author_id',user.id).single(),sb.from('post_media').select('media_url').eq('post_id',id).eq('author_id',user.id)]);if(postRes.error)throw postRes.error;if(mediaRes.error)throw mediaRes.error;const urls=[postRes.data.media_url,...(mediaRes.data||[]).map(m=>m.media_url)].filter(Boolean);modal('Excluir publicação','<p>Tem certeza que deseja excluir esta publicação? Essa ação não pode ser desfeita.</p><div class="row"><button class="btn light" data-close>Cancelar</button><button class="btn red" id="confirmDeleteOwnPost">Excluir publicação</button></div>');$('confirmDeleteOwnPost').onclick=async()=>{const btn=$('confirmDeleteOwnPost');btn.disabled=true;try{const r=await sb.from('posts').delete().eq('id',id).eq('author_id',user.id);if(r.error)throw r.error;const marker='/storage/v1/object/public/post-media/';const paths=urls.map(url=>{const raw=url.split(marker)[1]?.split('?')[0];return raw?raw.split('/').map(decodeURIComponent).join('/'):null}).filter(Boolean);if(paths.length){const rm=await sb.storage.from('post-media').remove([...new Set(paths)]);if(rm.error)console.warn('Mídia não removida:',rm.error.message)}closeModal();toast('Publicação excluída.');await go('profile')}catch(ex){err(ex);btn.disabled=false}}}
-
-async function deleteOwnStory(id){if(!user)return;const r=await sb.from('stories').select('id,author_id,media_url').eq('id',id).eq('author_id',user.id).single();if(r.error)throw r.error;modal('Excluir story','<p>Deseja excluir este story? Ele deixará de aparecer para todos.</p><div class="row"><button class="btn light" data-close>Cancelar</button><button class="btn red" id="confirmDeleteOwnStory">Excluir story</button></div>');$('confirmDeleteOwnStory').onclick=async()=>{const btn=$('confirmDeleteOwnStory');btn.disabled=true;try{const del=await sb.from('stories').delete().eq('id',id).eq('author_id',user.id);if(del.error)throw del.error;const marker='/storage/v1/object/public/post-media/',raw=(r.data.media_url||'').split(marker)[1]?.split('?')[0];if(raw){const rm=await sb.storage.from('post-media').remove([raw.split('/').map(decodeURIComponent).join('/')]);if(rm.error)console.warn('Mídia do story não removida:',rm.error.message)}closeModal();toast('Story excluído.');await go('profile')}catch(ex){err(ex);btn.disabled=false}}}
+function storyOptionsModal(id){
+ const story=storyQueue.find(x=>x.id===id);
+ if(!story||!user||story.author_id!==user.id)return;
+ modal('Opções do story','<div class="social-option-list"><button class="btn light block" data-storyedit="'+story.id+'">✎ Editar story</button><button class="btn red block" data-storydeleteconfirm="'+story.id+'">Excluir story</button></div>');
+}
+async function editStoryModal(id){
+ const dialog=ownerDialog(),owner=dialog.owner;
+ if(!id||!dialog.before())return;
+ const r=await sb.from('stories').select('id,author_id,media_url,media_type,caption').eq('id',id).eq('author_id',owner.id).single();
+ if(!dialog.before())return;
+ if(r.error)throw r.error;
+ const st=r.data;
+ if(st?.author_id!==owner.id||st.id!==id)return;
+ modal('Editar story','<form id="editstoryform"><label class="label" for="editStoryCaption">Legenda</label><textarea class="input" name="caption" id="editStoryCaption" maxlength="240" rows="3">'+esc(st.caption||'')+'</textarea><label class="label" for="editStoryMedia">Trocar foto ou vídeo (opcional)</label><input class="input" id="editStoryMedia" name="media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"><small class="muted small">Sem novo arquivo, a mídia atual será mantida.</small><button type="submit" class="btn blue block">Salvar alterações</button></form>');
+ const form=$('editstoryform');
+ bindOwnerEdit(dialog,form,'caption',()=>({caption:form.elements.caption.value.trim(),file:form.elements.media.files[0]}),
+  async({caption,file},unchanged)=>{
+   let media_url=st.media_url,media_type=st.media_type,newPath=null;
+   if(file){
+    const extension={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'}[file.type];
+    if(!extension)throw new Error(resetText('Formato de mídia não permitido.','Unsupported media format.','Formato de archivo no permitido.'));
+    media_type=file.type.startsWith('video/')?'video':'image';
+    if(file.size>(media_type==='video'?25:12)*1024*1024)throw new Error(resetText('O arquivo excede o limite permitido.','The file is too large.','El archivo es demasiado grande.'));
+    newPath=owner.id+'/stories/'+crypto.randomUUID()+'.'+extension;
+    const up=await uploadFileWithProgress('post-media',newPath,file,owner.id);
+    if(!owner.active())return;
+    if(up.error)throw up.error;
+    if(!unchanged()){await cleanupOwnMedia(owner,[newPath]);return}
+    media_url=sb.storage.from('post-media').getPublicUrl(newPath).data.publicUrl;
+   }
+   const upd=await sb.from('stories').update({caption,media_url,media_type})
+    .eq('id',id).eq('author_id',owner.id).select('id').single();
+   if(!owner.active())return;
+   if(upd.error){
+    // A transport failure can leave the outcome unknown. Keep the new file in that case.
+    if(newPath&&upd.status>=400&&upd.status<500)await cleanupOwnMedia(owner,[newPath]);
+    throw upd.error;
+   }
+   if(upd.data?.id!==id)return;
+   if(file)await cleanupOwnMedia(owner,[ownedPostPath(st.media_url,owner.id,'stories')]);
+   return true;
+  },'profile',()=>resetText('Story atualizado.','Story updated.','Historia actualizada.'));
+}
+function confirmOwnerRemoval(dialog,table,id,urls,viewer=false){
+ const story=table==='stories',owner=dialog.owner;
+ if(!dialog.before())return;
+ const buttonId=viewer?'confirmDeleteStory':story?'confirmDeleteOwnStory':'confirmDeleteOwnPost';
+ const title=story?'Excluir story':'Excluir publicação';
+ modal(title,'<p></p><div class="row"><button class="btn light" data-close>Cancelar</button><button class="btn red" id="'+buttonId+'">'+title+'</button></div>');
+ const button=$(buttonId);
+ ownerDialogLanguage(button,story,true);
+ button.onclick=async()=>{
+  if(!dialog.active(button)||button.disabled)return;
+  button.disabled=true;
+  try{
+   const result=await sb.from(table).delete().eq('id',id).eq('author_id',owner.id).select('id').maybeSingle();
+   if(!owner.active())return;
+   if(result.error)throw result.error;
+   if(result.data?.id!==id)throw new Error(resetText('Não foi possível confirmar a exclusão. Atualize a página.','Deletion could not be confirmed. Refresh the page.','No se pudo confirmar la eliminación. Actualiza la página.'));
+   const cleaned=await cleanupOwnMedia(owner,urls.map(url=>ownedPostPath(url,owner.id,table)));
+   if(!dialog.active(button))return;
+   toast(cleaned===false?resetText('Conteúdo excluído. A limpeza da mídia está pendente.','Deleted. Media cleanup is pending.','El contenido se eliminó. Falta limpiar los archivos.'):
+    story?resetText('Story excluído.','Story deleted.','Historia eliminada.'):resetText('Publicação excluída.','Post deleted.','Publicación eliminada.'));
+   if(viewer){
+    const index=storyQueue.findIndex(item=>item.id===id&&item.author_id===owner.id);
+    if(index>=0)storyQueue.splice(index,1);
+    if(!storyQueue.length)closeStoryViewer();
+    else{storyIndex=Math.min(storyIndex,storyQueue.length-1);renderStoryViewer()}
+   }else{closeModal();await go('profile')}
+  }catch(error){if(dialog.active(button))err(error)}
+  finally{button.disabled=false}
+ };
+}
+function confirmDeleteStory(){
+ const story=storyQueue[storyIndex],dialog=ownerDialog();
+ if(!story||story.author_id!==dialog.owner.id)return;
+ if(storyTimer)clearTimeout(storyTimer);storyTimer=null;
+ confirmOwnerRemoval(dialog,'stories',story.id,[story.media_url],true);
+}
+async function deleteOwnPostModal(id){
+ const dialog=ownerDialog(),owner=dialog.owner;
+ if(!id||!dialog.before())return;
+ const [postRes,mediaRes]=await Promise.all([
+  sb.from('posts').select('id,author_id,media_url').eq('id',id).eq('author_id',owner.id).single(),
+  sb.from('post_media').select('media_url').eq('post_id',id).eq('author_id',owner.id)
+ ]);
+ if(!dialog.before())return;
+ if(postRes.error)throw postRes.error;
+ if(mediaRes.error)throw mediaRes.error;
+ if(postRes.data?.author_id!==owner.id||postRes.data.id!==id)return;
+ confirmOwnerRemoval(dialog,'posts',id,[postRes.data.media_url,...(mediaRes.data||[]).map(m=>m.media_url)]);
+}
+async function deleteOwnStory(id){
+ const dialog=ownerDialog(),owner=dialog.owner;
+ if(!id||!dialog.before())return;
+ const r=await sb.from('stories').select('id,author_id,media_url').eq('id',id).eq('author_id',owner.id).single();
+ if(!dialog.before())return;
+ if(r.error)throw r.error;
+ if(r.data?.author_id!==owner.id||r.data.id!==id)return;
+ confirmOwnerRemoval(dialog,'stories',id,[r.data.media_url]);
+}
 
 async function sharePost(id){const post=posts.find(p=>p.id===id);const url='https://swapstay.com.br/?post='+encodeURIComponent(id)+'#post-'+encodeURIComponent(id);try{if(navigator.share){await navigator.share({title:'SwapStay — publicação',url});await track('post_share',post?.location,post?.resort_id,{post_id:id,author_id:post?.author_id})}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);await track('post_share',post?.location,post?.resort_id,{post_id:id,author_id:post?.author_id});toast('Link da publicação copiado.')}else toast('Copie o endereço da página para compartilhar.')}catch(ex){if(ex.name!=='AbortError')err(ex)}}
 
