@@ -18,8 +18,8 @@ for(const authMode of ['login','signup'])for(const fail of [true,false]){
 for(const fail of [false,true]){
  let send,error=false;
  const input={value:'olá'},button={};
- const code=src.slice(src.indexOf(" $('sendform').addEventListener"),src.indexOf('function pushKeyBytes')).trim().slice(0,-1);
- vm.runInNewContext(code,{$:id=>({sendform:{addEventListener:(_,f)=>send=f},messageinput:input})[id],err:()=>error=true,activeChat:'room',sb:{rpc:async name=>{assert.equal(name,'send_message');return {error:fail}}}});
+ const code=src.slice(src.indexOf(' let sending=false;',src.indexOf('async function chatroom()')),src.indexOf(' if(chatChannel){',src.indexOf(' let sending=false;',src.indexOf('async function chatroom()')))).trim();
+ vm.runInNewContext(code,{$:id=>({sendform:{addEventListener:(_,f)=>send=f},messageinput:input})[id],err:()=>error=true,current:()=>true,form:{isConnected:true},roomId:'room',sb:{rpc:async(name,args)=>{assert.equal(name,'send_message');assert.equal(args.p_conversation_id,'room');return {error:fail}}}});
  await send({preventDefault:noop,submitter:button});assert.equal(button.disabled,false);assert.equal(input.value,fail?'olá':'');assert.equal(error,fail);
  const events=[],btn={dataset:{follow:'second'},setAttribute:noop,classList:{contains:()=>true,toggle:noop}};
  const follow=vm.runInNewContext(src.slice(src.indexOf('async function followUser'),src.indexOf('async function confirmExchangeCompletion'))+';followUser',{
