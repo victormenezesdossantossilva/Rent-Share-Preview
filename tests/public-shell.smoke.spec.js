@@ -1143,6 +1143,7 @@ async function prepareSingleNight(page){
  test.skip(!offlineQA,'Local listing services');
  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
  await expect(page.locator('#homeSearchInput')).toBeVisible();
+ await page.waitForFunction(()=>typeof window.__swapstayEnsureSecondaryScreens==='function',null,{timeout:10000});
  // Exercise the staged API only against the service doubles below.
  await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='stay_categories'});
  await page.waitForFunction(()=>!!window.go);
@@ -1235,6 +1236,7 @@ test('catalog defers later cards, labels illustrations and handles unavailable p
 
 test('account erasure requires typed confirmation and matching fresh credentials',async({page})=>{
  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.waitForFunction(()=>typeof window.__swapstayEnsureSecondaryScreens==='function',null,{timeout:10000});
  // Exercise the staged API only against the service doubles below.
  await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='erase-account'});
  await page.evaluate(async()=>{
@@ -1615,6 +1617,7 @@ test('avatar preview requires a decoded photo and never uploads on selection',as
 test('week rental confirms cents and year, refreshes a changed offer and requires a new decision',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.waitForFunction(()=>typeof window.__swapstayEnsureSecondaryScreens==='function',null,{timeout:10000});
  // Exercise the staged API only against the service doubles below.
  await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='rent_listing_quoted'});
  const listing={listing_id:'33333333-3333-4333-8333-333333333333',owner_id:'host',title:'Férias no sul',listing_type:'rental',
@@ -1657,6 +1660,7 @@ test('week rental confirms cents and year, refreshes a changed offer and require
 
 test('rental cannot silently switch to an unquoted operation or claim an uncertain result',async({page})=>{
  await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await page.waitForFunction(()=>typeof window.__swapstayEnsureSecondaryScreens==='function',null,{timeout:10000});
  // Exercise the staged API only against the service doubles below.
  await page.evaluate(()=>{document.head.querySelector('meta[name="swapstay-services"]').content='rent_listing_quoted'});
  const id='33333333-3333-4333-8333-333333333333';
@@ -4082,3 +4086,74 @@ for(const change of [true,false]){
   if(!change)expect(writes[0]).toMatchObject({user_id:'guest-a',document_type:'identity',storage_path:expect.stringMatching(/^guest-a\/[0-9a-f-]+\.pdf$/)});
  });
 }
+
+for(const view of ['card','details']){
+ test('offer photos recover from broken covers and repeated links on the '+view,async({page})=>{
+  const url='https://example.invalid/offer/';
+  const seen=[];
+  await page.route(url+'**',route=>{
+   seen.push(route.request().url());
+   return seen.at(-1)===url+'good.png'?route.fulfill({path:'apple-touch-icon.png',contentType:'image/png'}):route.fulfill({status:404,body:''});
+  });
+  await prepareDecisions(page);
+  await page.evaluate(async({url,view})=>{
+   const listing={listing_id:'one',owner_id:'owner',title:'Oferta A',listing_type:'rental',cover_url:url+'missing.png',
+    image_urls:[null,url+'missing.png','http://example.invalid/insecure.png',url+'again.png',url+'again.png',url+'good.png']};
+   window.market=[listing];window.selectedListing=listing.listing_id;
+   if(view==='details')await window.details();
+   else document.getElementById('main').innerHTML=window.listingCard(listing);
+  },{url,view});
+  const image=page.locator(view==='card'?'.market-card-photo img':'.offer-detail-image img');
+  await expect(image).toHaveAttribute('src',url+'good.png');
+  await expect(image).toHaveAttribute('alt','Oferta A');
+  await expect.poll(()=>image.evaluate(el=>el.naturalWidth)).toBeGreaterThan(0);
+  expect(seen).toEqual(['missing.png','again.png','good.png'].map(name=>url+name));
+ });
+}
+test('offer photos never borrow a nearby listing or catalog photo and skip malformed galleries',async({page})=>{
+ await prepareDecisions(page);
+ await page.evaluate(()=>{
+  const cards=[{listing_id:'one',image_urls:'invalid'},{listing_id:'two',cover_url:'https://example.invalid/none.jpg'},
+   {listing_id:'three',image_urls:['https://example.invalid/good.jpg']}];
+  window.market=cards;
+  window.resorts=[{id:'two',cover_url:'https://example.invalid/good.jpg'}];
+  document.getElementById('main').innerHTML=cards.slice(0,2).map(item=>window.listingCard({...item,title:'Viagem'})).join('');
+ });
+ await expect(page.locator('.market-card-photo .ss-landscape')).toHaveCount(2);
+ await expect(page.locator('.market-card-photo img')).toHaveCount(0);
+});
+test('offer photos keep Club preview labels readable when all images fail',async({page})=>{
+ await prepareDecisions(page);
+ await page.evaluate(()=>{
+  const item={cover_url:'https://example.invalid/404.png',title:'Hospedagem para toda a família'};
+  document.getElementById('main').innerHTML=['ss-club-room-offer','swap-club-offer'].map(name=>
+   '<button style="width:280px" class="'+name+'">'+window.offerPhoto(item,true)+'<span><b>'+item.title+'</b><small>Fortaleza</small></span></button>').join('');
+ });
+ await expect(page.locator('#main .swap-club-offer-placeholder')).toHaveCount(2);
+ for(const label of await page.locator('#main button>span:last-child').all()){
+  expect(await label.evaluate(el=>el.offsetWidth>130&&el.scrollHeight<=el.clientHeight+1)).toBe(true);
+ }
+});
+test('compact navigation fits 320px in each language without losing the destination label',async({page})=>{
+ test.skip(!offlineQA,'Local mobile dictionaries');
+ await page.setViewportSize({width:320,height:768});
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});await enterPublicApp(page);
+ await expect(page.locator('#homeSearchInput')).toBeVisible();
+ for(const [lang,labels,explore,hint] of [
+  ['pt',['Início','Feed','Explorar','Perfil','Menu'],'Explorar destinos','Destino ou tipo de viagem'],
+  ['en',['Home','Feed','Explore','Profile','Menu'],'Explore destinations','Destination or trip style'],
+  ['es',['Inicio','Social','Explorar','Perfil','Menú'],'Explorar destinos','Destino o tipo de viaje'],
+  ['pt',['Início','Feed','Explorar','Perfil','Menu'],'Explorar destinos','Destino ou tipo de viagem']
+ ]){
+  await page.evaluate(lang=>window.translateSwapStay(lang),lang);
+  await expect(page.locator('#bottom button>span')).toHaveText(labels);
+  await expect(page.locator('#bottom [data-page=explore]')).toHaveAccessibleName(explore);
+  await expect(page.locator('#homeSearchInput')).toHaveAttribute('placeholder',hint);
+  expect(await page.evaluate(()=>{
+   const el=document.getElementById('homeSearchInput'),css=getComputedStyle(el),ctx=document.createElement('canvas').getContext('2d');
+   ctx.font=css.fontSize+' '+css.fontFamily;
+   return Array.from(document.querySelectorAll('#bottom button>span')).every(s=>s.scrollWidth<=s.clientWidth+1)&&
+     ctx.measureText(el.placeholder).width<el.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
+  })).toBe(true);
+ }
+});
