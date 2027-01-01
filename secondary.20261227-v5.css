@@ -915,3 +915,6 @@ body:has(#modalroot .story-viewer){overflow:hidden}
  .ss-search-actions button{flex:1 1 80px;padding:8px}
  .ss-search-actions [data-search-action="open"]{flex-basis:100%}
 }
+
+.ss-club-room-offer>span:last-child{display:grid;flex:1;min-width:0;width:auto;height:auto;gap:3px;background:none;place-items:start;overflow-wrap:anywhere}
+.ss-club-room-offer>img,.ss-club-room-offer>.swap-club-offer-placeholder{flex:none;width:58px;height:54px}

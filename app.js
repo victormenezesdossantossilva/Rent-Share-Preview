@@ -52,8 +52,9 @@ async function translateSwapStay(lang,save=true,root=document.body){
  appLanguage=['pt','en','es'].includes(lang)?lang:'pt';
  if(save)try{localStorage.setItem('swapstay-language',appLanguage)}catch(e){}
  document.documentElement.lang=appLanguage==='pt'?'pt-BR':appLanguage==='en'?'en':'es';
+ compactLabels();
  const dictionary=await loadTranslations();
- if(!dictionary){appLanguage='pt';document.documentElement.lang='pt-BR';return}
+ if(!dictionary){appLanguage='pt';document.documentElement.lang='pt-BR';compactLabels();return}
  const escapeRegExp=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  const translated=new Map();
  const reverse=Object.create(null);
@@ -112,6 +113,7 @@ async function translateSwapStay(lang,save=true,root=document.body){
   }
   if(el.tagName==='OPTION'){const next=translateValue(el.textContent);if(next!==el.textContent)el.textContent=next}
  });
+ if(root===document.body||root.id==='main')compactLabels();
  if(root===document.body){const pageTitle=translateValue(document.title);if(pageTitle!==document.title)document.title=pageTitle;
  const description=document.querySelector('meta[name="description"]');
  if(description){const next=translateValue(description.content);if(next!==description.content)description.content=next}}
@@ -245,7 +247,31 @@ EventTarget.prototype.addEventListener=function(type,listener,options){if(type==
 function head(t,s,extra){return '<div class="head"><div><h1>'+t+'</h1><div class="muted small">'+(s||'')+'</div></div>'+(extra||'')+'</div>'}
 function navIcon(name){const p={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',plane:'<path d="m22 2-7 20-4-9-9-4 20-7Z"/><path d="M22 2 11 13"/>', 'layout-dashboard':'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>', 'user-round':'<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/>', 'users-round':'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', 'message-circle':'<path d="M21 11.5a8.5 8.5 0 0 1-12.7 7.4L3 21l2.1-5.3A8.5 8.5 0 1 1 21 11.5Z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',compass:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>', 'briefcase-business':'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/>',heart:'<path d="M20.8 8.7c0 5.5-8.8 11.3-8.8 11.3S3.2 14.2 3.2 8.7A4.7 4.7 0 0 1 12 6.2a4.7 4.7 0 0 1 8.8 2.5Z"/>','calendar-days':'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',luggage:'<rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2M8 21v-3M16 21v-3M8 11v6M16 11v6"/>','messages-square':'<path d="M21 15a3 3 0 0 1-3 3H8l-5 3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/><path d="M8 9h8M8 13h5"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',star:'<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>','circle-help':'<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.7c-1.2 1.2-1.9 1.4-1.9 3M12 17h.01"/>','chart-no-axes-combined':'<path d="M3 3v18h18M7 14l4-4 4 3 6-7"/><path d="M17 6h4v4"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};return '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(p[name]||p['circle-help'])+'</svg>'}
 function navMarkup(){return navs.filter(n=>n[0]!=='executive'||isLumaAdmin).map(n=>'<button class="navbtn '+(page===n[0]?'active':'')+'" data-page="'+n[0]+'" '+(page===n[0]?'aria-current="page"':'')+'><span>'+navIcon(n[1])+'</span>'+n[2]+(n[0]==='notifications'&&unreadNotificationCount?'<i class="nav-unread-count">'+(unreadNotificationCount>99?'99+':unreadNotificationCount)+'</i>':'')+(n[0]==='chat'&&unreadMessageCount?'<i class="nav-unread-count">'+(unreadMessageCount>99?'99+':unreadMessageCount)+'</i>':'')+'</button>').join('')}
-function drawNav(){ $('side').innerHTML=navMarkup()+'<div class="notice">Conta conectada à plataforma SwapStay. Dados reais aparecem conforme permissões e conteúdo cadastrado.</div>'; const primaryNav=['home','community','explore','profile'].map(id=>navs.find(n=>n[0]===id)); $('bottom').innerHTML=primaryNav.map(n=>'<button type="button" class="'+(page===n[0]?'active':'')+'" data-page="'+n[0]+'" aria-label="'+n[2]+'" '+(page===n[0]?'aria-current="page"':'')+'><b>'+navIcon(n[1])+'</b><span>'+(n[0]==='profile'?'Perfil':n[2])+'</span></button>').join('')+'<button type="button" class="'+(!primaryNav.some(n=>n[0]===page)?'active':'')+'" data-mobile-more aria-label="Abrir todas as abas do SwapStay" aria-haspopup="dialog" aria-expanded="false"><b>'+navIcon('menu')+'</b><span>Menu</span></button>';const bell=$("headerNoticeCount");if(bell){bell.textContent=unreadNotificationCount>99?'99+':String(unreadNotificationCount);bell.classList.toggle('hidden',!unreadNotificationCount);bell.setAttribute('aria-label',unreadNotificationCount+' notificações não lidas')}const chatBadge=$("headerChatCount");if(chatBadge){chatBadge.textContent=unreadMessageCount>99?'99+':String(unreadMessageCount);chatBadge.classList.toggle('hidden',!unreadMessageCount);chatBadge.setAttribute('aria-label',unreadMessageCount+' mensagens não lidas')} }
+function compactLabels(){
+ const labels={
+  home:['Início','Home','Inicio'],
+  community:['Feed','Feed','Social'],
+  explore:['Explorar','Explore','Explorar'],
+  profile:['Perfil','Profile','Perfil'],
+  more:['Menu','Menu','Menú']
+ };
+ const descriptions={
+  community:['Feed da comunidade','Community feed','Social de la comunidad'],
+  explore:['Explorar destinos','Explore destinations','Explorar destinos'],
+  profile:['Meu perfil','My profile','Mi perfil'],
+  more:['Abrir todas as abas do SwapStay','Open all SwapStay tabs','Abrir todas las pestañas de SwapStay']
+ };
+ for(const button of document.querySelectorAll('#bottom button')){
+  const id=button.dataset.page||'more',span=button.querySelector('span');
+  if(!span||!labels[id])continue;
+  const label=resetText(...labels[id]);
+  if(span.textContent!==label)span.textContent=label;
+  button.setAttribute('aria-label',resetText(...(descriptions[id]||labels[id])));
+ }
+ const search=document.getElementById('homeSearchInput');
+ if(search)search.placeholder=resetText('Destino ou tipo de viagem','Destination or trip style','Destino o tipo de viaje');
+}
+function drawNav(){ $('bottom').setAttribute('data-no-translate','');$('side').innerHTML=navMarkup()+'<div class="notice">Conta conectada à plataforma SwapStay. Dados reais aparecem conforme permissões e conteúdo cadastrado.</div>'; const primaryNav=['home','community','explore','profile'].map(id=>navs.find(n=>n[0]===id)); $('bottom').innerHTML=primaryNav.map(n=>'<button type="button" class="'+(page===n[0]?'active':'')+'" data-page="'+n[0]+'" aria-label="'+n[2]+'" '+(page===n[0]?'aria-current="page"':'')+'><b>'+navIcon(n[1])+'</b><span>'+(n[0]==='profile'?'Perfil':n[2])+'</span></button>').join('')+'<button type="button" class="'+(!primaryNav.some(n=>n[0]===page)?'active':'')+'" data-mobile-more aria-label="Abrir todas as abas do SwapStay" aria-haspopup="dialog" aria-expanded="false"><b>'+navIcon('menu')+'</b><span>Menu</span></button>';compactLabels();const bell=$("headerNoticeCount");if(bell){bell.textContent=unreadNotificationCount>99?'99+':String(unreadNotificationCount);bell.classList.toggle('hidden',!unreadNotificationCount);bell.setAttribute('aria-label',unreadNotificationCount+' notificações não lidas')}const chatBadge=$("headerChatCount");if(chatBadge){chatBadge.textContent=unreadMessageCount>99?'99+':String(unreadMessageCount);chatBadge.classList.toggle('hidden',!unreadMessageCount);chatBadge.setAttribute('aria-label',unreadMessageCount+' mensagens não lidas')} }
 const install=window.swapstayInstall;
 const installText=(pt,en,es)=>({pt,en,es})[appLanguage]||pt;
 window.addEventListener('appinstalled',()=>{
@@ -350,7 +376,7 @@ async function callApi(op,body,expectedOwner){
 function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20270101-global-v26').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20270101-global-v27').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 function resetText(pt,en,es){return ({pt,en,es})[appLanguage]||pt}
 function showPasswordForm(){
@@ -972,11 +998,36 @@ function stayPhoto(url,label,extra=''){
  const src=safeStayUrl(url);if(!src)return stayVisual();
  return '<img data-stay-image loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(src)+'" alt="'+esc(label)+'" '+extra+'>';
 }
+// Keep alternatives on the rendered offer. A refresh may replace the market while an image loads.
+function emptyOfferPhoto(compact){
+ return compact?'<span class="swap-club-offer-placeholder" aria-hidden="true">✦</span>':stayVisual();
+}
+function offerPhoto(offer,compact=false){
+ const gallery=Array.isArray(offer.image_urls)?offer.image_urls:[];
+ const [first,...rest]=new Set([offer.cover_url,...gallery].map(safeStayUrl).filter(Boolean));
+ if(!first)return emptyOfferPhoto(compact);
+ return stayPhoto(first,offer.resort_name||offer.title||'Hospedagem',
+  'data-offer-gallery="'+esc(JSON.stringify(rest))+'"');
+}
 // Preserve the thumbnail retry before falling back to an explicitly labeled illustration.
 document.addEventListener('error',event=>{
  const img=event.target;
  if(!(img instanceof HTMLImageElement)||!img.matches('[data-stay-image],.resort-gallery img,.ss-place img,.home-destination img,.host-property-gallery img,.clubs-flash-photo img,.social-result-place img'))return;
  if(img.dataset.fallbackSrc&&img.onerror&&!img.dataset.retried){img.dataset.retried='1';return}
+ if(img.hasAttribute('data-offer-gallery')){
+  let urls=[];
+  try{urls=JSON.parse(img.dataset.offerGallery)}catch{}
+  if(Array.isArray(urls)){
+   const index=Number(img.dataset.photoIndex||0),next=safeStayUrl(urls[index]);
+   if(next&&next!==img.src){
+    img.dataset.photoIndex=String(index+1);
+    img.src=next;
+    return;
+   }
+  }
+  img.outerHTML=emptyOfferPhoto(img.closest('.swap-club-offer,.ss-club-room-offer'));
+  return;
+ }
  const tile=img.closest('.resort-gallery a');
  if(tile){
   const gallery=tile.closest('.resort-gallery');
@@ -1001,10 +1052,9 @@ document.addEventListener('error',event=>{
  img.outerHTML=stayVisual();
 },true);
 function listingCard(l){
- const img=l.cover_url||l.image_urls?.[0];
  const saved=savedListingIds.includes(l.listing_id);
  const kind=l.listing_type==='exchange'?'Troca':'Aluguel';
- return '<article class="card listing market-card"><button class="market-card-photo" data-listing="'+l.listing_id+'" aria-label="Ver oferta de '+esc(l.title||l.resort_name)+'">'+stayPhoto(img,l.resort_name||l.title)+'<span class="market-kind '+(l.listing_type==='exchange'?'exchange':'')+'">'+kind+'</span></button><div class="content"><h3>'+esc(l.title||l.resort_name)+'</h3>'+(l.resort_id?'<button class="market-resort-link" data-resort="'+l.resort_id+'">⌖ '+esc(l.resort_name||'Conhecer resort')+' · Ver informações →</button>':'<div class="market-location">⌖ '+esc([l.city,l.state].filter(Boolean).join(', ')||'Localização a confirmar')+'</div>')+'<div class="market-date">▦ '+date(l.start_date)+' – '+date(l.end_date)+'</div><p class="muted small">'+esc(l.description||'Consulte os detalhes desta oportunidade.')+'</p><div class="market-card-bottom"><div><small>'+(l.listing_type==='rental'?'Valor anunciado':'Modalidade')+'</small><strong>'+(l.listing_type==='rental'?money(l.price):'Proposta de troca')+'</strong></div><button class="btn light sm" data-save-listing="'+l.listing_id+'" aria-label="'+(saved?'Remover dos salvos':'Salvar oferta')+'">'+(saved?'♥ Salvo':'♡ Salvar')+'</button></div>'+(l.listing_type==='exchange'?'<p class="muted small">Confirme as regras e a elegibilidade de troca do empreendimento antes de enviar sua proposta.</p><button class="btn blue block market-exchange-cta" data-interest-exchange="'+l.listing_id+'">⇄ Quero trocar</button>':'<button class="btn green block" data-rent="'+l.listing_id+'">⌂ Quero locar</button><button class="btn light block" data-listing="'+l.listing_id+'">Ver oportunidade <span>→</span></button>')+'</div></article>'
+ return '<article class="card listing market-card"><button class="market-card-photo" data-listing="'+l.listing_id+'" aria-label="Ver oferta de '+esc(l.title||l.resort_name)+'">'+offerPhoto(l)+'<span class="market-kind '+(l.listing_type==='exchange'?'exchange':'')+'">'+kind+'</span></button><div class="content"><h3>'+esc(l.title||l.resort_name)+'</h3>'+(l.resort_id?'<button class="market-resort-link" data-resort="'+l.resort_id+'">⌖ '+esc(l.resort_name||'Conhecer resort')+' · Ver informações →</button>':'<div class="market-location">⌖ '+esc([l.city,l.state].filter(Boolean).join(', ')||'Localização a confirmar')+'</div>')+'<div class="market-date">▦ '+date(l.start_date)+' – '+date(l.end_date)+'</div><p class="muted small">'+esc(l.description||'Consulte os detalhes desta oportunidade.')+'</p><div class="market-card-bottom"><div><small>'+(l.listing_type==='rental'?'Valor anunciado':'Modalidade')+'</small><strong>'+(l.listing_type==='rental'?money(l.price):'Proposta de troca')+'</strong></div><button class="btn light sm" data-save-listing="'+l.listing_id+'" aria-label="'+(saved?'Remover dos salvos':'Salvar oferta')+'">'+(saved?'♥ Salvo':'♡ Salvar')+'</button></div>'+(l.listing_type==='exchange'?'<p class="muted small">Confirme as regras e a elegibilidade de troca do empreendimento antes de enviar sua proposta.</p><button class="btn blue block market-exchange-cta" data-interest-exchange="'+l.listing_id+'">⇄ Quero trocar</button>':'<button class="btn green block" data-rent="'+l.listing_id+'">⌂ Quero locar</button><button class="btn light block" data-listing="'+l.listing_id+'">Ver oportunidade <span>→</span></button>')+'</div></article>'
 }
 
 function resortImageProxyUrl(raw,width,height,quality=70){
@@ -1113,7 +1163,7 @@ async function home(){
  }
  const main=$('main');
  const homeParts=[
-  ()=>'<section class="home-hero"><div class="home-hero-content"><span class="home-overline">COMPARTILHE A LIBERDADE · SINTA-SE EM CASA</span><h1>Viajar melhor.<br><em>Compartilhar possibilidades.</em></h1><p>Descubra resorts, encontre semanas para alugar ou trocar e conecte-se com uma comunidade que também ama viajar.</p><form id="homeSearchForm" class="home-search"><span>⌕</span><input id="homeSearchInput" aria-label="Buscar destino, cidade ou resort" placeholder="Descreva a viagem que você sonha: praia, serra, família, julho..."><button type="submit">Buscar destinos <b>→</b></button></form><div class="home-hero-links"><button data-page="explore">Explorar resorts e ofertas</button><button data-page="community">Conhecer a comunidade</button></div></div></section>',
+  ()=>'<section class="home-hero"><div class="home-hero-content"><span class="home-overline">COMPARTILHE A LIBERDADE · SINTA-SE EM CASA</span><h1>Viajar melhor.<br><em>Compartilhar possibilidades.</em></h1><p>Descubra resorts, encontre semanas para alugar ou trocar e conecte-se com uma comunidade que também ama viajar.</p><form id="homeSearchForm" class="home-search"><span>⌕</span><input id="homeSearchInput" aria-label="Buscar destino, cidade ou resort" placeholder="Destino ou tipo de viagem"><button type="submit">Buscar destinos <b>→</b></button></form><div class="home-hero-links"><button data-page="explore">Explorar resorts e ofertas</button><button data-page="community">Conhecer a comunidade</button></div></div></section>',
   ()=>needsPushOptIn==='install'?'<section class="home-clubs-welcome"><div class="home-clubs-welcome-copy"><span class="home-overline">SWAPSTAY</span><h2>'+
    installText('Receba avisos no seu iPhone ou iPad','Get alerts on your iPhone or iPad','Recibe avisos en tu iPhone o iPad')+'</h2><p>'+
    installText('Adicione o SwapStay à Tela de Início e abra pelo ícone antes de ativar as notificações.','Add SwapStay to your Home Screen and open the icon before turning on notifications.','Añade SwapStay a tu pantalla de inicio y ábrelo desde el icono antes de activar las notificaciones.')+
@@ -1129,7 +1179,7 @@ async function home(){
  ];
  if(page!=='home')return;
  const homeRenderToken={};main.__homeRenderToken=homeRenderToken;
- main.innerHTML=homeParts.shift()(); const form=main.querySelector('#homeSearchForm'),input=main.querySelector('#homeSearchInput');
+ main.innerHTML=homeParts.shift()();compactLabels(); const form=main.querySelector('#homeSearchForm'),input=main.querySelector('#homeSearchInput');
  if(form)form.addEventListener('submit',e=>{e.preventDefault();searchText=(input?.value||'').trim();go('explore')});
  main.setAttribute('aria-busy','true');
  let homePartIndex=0;
@@ -1511,6 +1561,7 @@ const lazyScreenBridge = {
   get refreshExploreCatalog(){return refreshExploreCatalog},
   get stayVisual(){return stayVisual},
   get stayPhoto(){return stayPhoto},
+  get offerPhoto(){return offerPhoto},
   get safeStayUrl(){return safeStayUrl},
   get resortResponsiveImageAttrs(){return resortResponsiveImageAttrs},
   get revealApp(){return revealApp},
@@ -1552,13 +1603,13 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20270101-global-v26';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20270101-global-v27';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20270101-global-v26&retry='+secondaryRetries):import('/secondary-screens.js?v=20270101-global-v26')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20270101-global-v27&retry='+secondaryRetries):import('/secondary-screens.js?v=20270101-global-v27')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>{
@@ -2015,7 +2066,7 @@ function ensureLumaStyles(){
 async function ensureLuma(){
  if(!lumaModulePromise)lumaModulePromise=(async()=>{
   await ensureLumaStyles();
-  const module=await import('/luma.js?v=20270101-global-v26');
+  const module=await import('/luma.js?v=20270101-global-v27');
   return module.initLuma({sb,toast,getUser:()=>user,getLanguage:()=>appLanguage});
  })().catch(error=>{lumaModulePromise=null;throw error});
  return lumaModulePromise;
