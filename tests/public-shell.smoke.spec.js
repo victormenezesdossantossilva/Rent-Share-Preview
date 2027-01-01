@@ -4157,3 +4157,46 @@ test('compact navigation fits 320px in each language without losing the destinat
   })).toBe(true);
  }
 });
+
+test('composer resilience keeps the next caption and location while the previous upload finishes',async({page})=>{
+ await prepareMedia(page,'upload');
+ await page.evaluate(()=>{
+  document.getElementById('main').innerHTML='<textarea id="quickpost">Roteiro</textarea><input id="quickpostlocation" value="Gramado">';
+  mailbox.start('posts');
+ });
+ await page.waitForFunction(()=>mailbox.blocked);
+ const result=await page.evaluate(async()=>{
+  const caption=document.getElementById('quickpost'),location=document.getElementById('quickpostlocation');
+  caption.value='Minha segunda viagem';location.value='Fortaleza';
+  caption.dispatchEvent(new Event('input',{bubbles:true}));location.dispatchEvent(new Event('input',{bubbles:true}));
+  mailbox.release();await mailbox.job;
+  const row=mailbox.writes.find(([key])=>key==='posts')[1];
+  return [row.content,row.location,document.getElementById('quickpost')?.value,document.getElementById('quickpostlocation')?.value];
+ });
+ expect(result).toEqual(['Roteiro','Gramado','Minha segunda viagem','Fortaleza']);
+});
+test('composer resilience keeps the original draft and file available after an interrupted upload',async({page})=>{
+ await prepareMedia(page,'upload');
+ const result=await page.evaluate(async()=>{
+  document.getElementById('main').innerHTML='<textarea id="quickpost">Roteiro</textarea>';
+  window.XMLHttpRequest=class{upload={};open(){}setRequestHeader(){}send(){this.onerror();this.onloadend?.()}};
+  mailbox.start('posts');await mailbox.job;
+  return [mailbox.writes.length,mailbox.removals.length,document.getElementById('quickpost')?.value,selectedPostFiles.length,mailbox.rejected];
+ });
+ expect(result).toEqual([0,0,'Roteiro',1,true]);
+});
+test('composer resilience preserves a newly selected file without reposting the uploaded one',async({page})=>{
+ await prepareMedia(page,'upload');
+ await page.evaluate(()=>{
+  document.getElementById('main').innerHTML='<textarea id="quickpost">Roteiro</textarea><div id="postPreview"></div>';
+  mailbox.start('posts');
+ });
+ await page.waitForFunction(()=>mailbox.blocked);
+ const result=await page.evaluate(async()=>{
+  const newFile=new File(['second'],'next.png',{type:'image/png'});
+  selectedPostFiles.push(newFile);
+  mailbox.release();await mailbox.job;
+  return [mailbox.paths.length,mailbox.writes.map(([key])=>key),document.getElementById('quickpost')?.value,selectedPostFiles.map(f=>f.name)];
+ });
+ expect(result).toEqual([1,['posts','post_media'],'',['next.png']]);
+});

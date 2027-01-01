@@ -700,7 +700,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270101-global-v27');
+const staysModule=()=>import('./stays.js?v=20270101-global-v28');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -2167,6 +2167,9 @@ async function publishPost(text,fileList){
  const clubId=$('quickpostclub')?.value||null;
  const locationText=String($('quickpostlocation')?.value||'').trim().slice(0,120);
  const mentionsText=String($('quickpostmentions')?.value||'');
+ const fields=['quickpost','quickpostlocation','quickpostmentions','quickpostclub'].map(id=>$(id)).filter(Boolean);
+ const draft=fields.map(field=>[field,field.value]);
+ const files=Array.from(fileList||[]);
  const challenge=activeDailyChallenge;
  startLoading('Publicando na comunidade…','Validando conteúdo');
  const uploaded=[];
@@ -2191,7 +2194,6 @@ async function publishPost(text,fileList){
   if(!sessionResult.data?.session?.access_token||sessionResult.data.session.user?.id!==owner.id)throw new Error('Sua sessão expirou. Entre novamente para publicar.');
 
   text=String(text||'').trim();
-  const files=Array.from(fileList||[]);
   if(!text&&!files.length)throw new Error('Escreva uma legenda ou escolha fotos e vídeos.');
   if(text.length>1500)throw new Error('A legenda pode ter no máximo 1.500 caracteres.');
   if(files.length>10)throw new Error('Escolha no máximo 10 fotos ou vídeos por publicação.');
@@ -2279,13 +2281,13 @@ async function publishPost(text,fileList){
    if(challenge===activeDailyChallenge)activeDailyChallenge=null;
   }
 
-  const caption=$('quickpost');if(caption)caption.value='';
-  const location=$('quickpostlocation');if(location)location.value='';
-  const mentions=$('quickpostmentions');if(mentions)mentions.value='';
-  const club=$('quickpostclub');if(club)club.value='';
-  selectedPostFiles=[];
+  // A successful request only owns its original text and File instances.
+  const edited=draft.some(([field,value])=>field.value!==value);
+  for(const [field,value] of draft)if(field.value===value)field.value='';
+  selectedPostFiles=selectedPostFiles.filter(file=>!files.includes(file));
   renderPostPreview();
-  toast('Publicação enviada com sucesso!');
+  toast(resetText('Publicação enviada com sucesso!','Post published!','¡Publicación enviada!'));
+  if(edited||selectedPostFiles.length)return createdPost;
   if(document.querySelector('#modalroot .modal'))closeModal();
   await go(returnPage);
   return createdPost;
