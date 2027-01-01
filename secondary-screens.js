@@ -700,7 +700,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20261231-global-v24');
+const staysModule=()=>import('./stays.js?v=20270101-global-v25');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -1261,7 +1261,7 @@ let publicProfileSequence=0,socialSession=0;
 window.addEventListener('ss-account-change',()=>{
  publicProfileSequence++;
  socialSession++;
- if($('ssPeople')||document.querySelector('#modalroot .ss-group-room'))closeModal();
+ if($('userReviewForm')||$('ssPeople')||document.querySelector('#modalroot .ss-group-room'))closeModal();
  if($('swapstayNoticePopover'))closeSwapstayNoticePopover();
 });
 async function publicProfileModal(id){
@@ -1365,7 +1365,7 @@ async function details(){
  const mine=l.owner_id===user?.id;
  const isRent=l.listing_type==='rental';let exchangePending=false;
  if(user&&!mine&&!isRent){const pending=await sb.from('exchange_requests').select('id').eq('listing_id',l.listing_id).eq('requester_id',user.id).eq('status','pending').limit(1);if(pending.error)throw pending.error;exchangePending=!!(pending.data||[]).length;}
- const reviewQuery=await sb.from('user_reviews').select('id,reviewer_id,rating,title,review,created_at').eq('reviewed_user_id',l.owner_id).eq('visibility','published').order('created_at',{ascending:false}).limit(12);if(reviewQuery.error)throw new Error('Não foi possível carregar avaliações do anfitrião: '+reviewQuery.error.message);
+ const reviewQuery=await sb.from('user_reviews').select('id,reviewer_id,rating,title,review,created_at').eq('reviewed_user_id',l.owner_id).eq('review_type','host').eq('visibility','published').order('created_at',{ascending:false}).limit(12);if(reviewQuery.error)throw new Error('Não foi possível carregar avaliações do anfitrião: '+reviewQuery.error.message);
  const reviewRows=reviewQuery.data||[],reviewerIds=[...new Set(reviewRows.map(x=>x.reviewer_id))];let reviewerMap={};if(reviewerIds.length){const rp=await sb.from('profiles').select('id,full_name,username,avatar_url,is_verified').in('id',reviewerIds);if(rp.error)throw rp.error;reviewerMap=Object.fromEntries((rp.data||[]).map(x=>[x.id,x]))}
  if(route!==navigationVersion||owner!==viewer())return;
  const hostAverage=reviewRows.length?(reviewRows.reduce((sum,x)=>sum+Number(x.rating||0),0)/reviewRows.length).toFixed(1):null;
@@ -2529,16 +2529,49 @@ async function confirmRentalCompletion(id){return runCriticalActionOnce('rental-
 })}
 
 function reviewModal(listingId,reviewedUserId,reviewType){
- if(!listingId||!reviewedUserId||!['host','traveler'].includes(reviewType))return;
- modal(reviewType==='host'?'Avaliar como anfitrião':'Avaliar como viajante','<form id="userReviewForm"><p class="muted">Sua avaliação só poderá ser publicada se a hospedagem ou troca estiver concluída.</p><label class="label">Nota de 1 a 5 estrelas</label><select class="input" id="reviewRating" required><option value="">Escolha sua nota</option><option value="5">★★★★★ · Excelente</option><option value="4">★★★★☆ · Muito bom</option><option value="3">★★★☆☆ · Bom</option><option value="2">★★☆☆☆ · Regular</option><option value="1">★☆☆☆☆ · Ruim</option></select><label class="label">Título</label><input class="input" id="reviewTitle" minlength="3" maxlength="90" required placeholder="Resuma sua experiência"><label class="label">Comentário</label><textarea class="input" id="reviewText" minlength="20" maxlength="2000" rows="4" required placeholder="Conte como foi a experiência (mínimo 20 caracteres)"></textarea><button class="btn blue block" id="reviewSubmit" type="submit">Publicar avaliação</button></form>');
- $('userReviewForm').addEventListener('submit',async e=>{
-  e.preventDefault();const button=$('reviewSubmit');if(button.disabled)return;button.disabled=true;button.textContent='Publicando…';
+ const owner=user?.id,current=decisionContext();
+ if(!current()||!listingId||!reviewedUserId||owner===reviewedUserId||!['host','traveler'].includes(reviewType))return;
+ const title=reviewType==='host'?resetText('Avaliar como anfitrião','Review the host','Valorar al anfitrión'):resetText('Avaliar como viajante','Review the traveler','Valorar al viajero');
+ const submit=resetText('Publicar avaliação','Post review','Publicar valoración');
+ const grades=[
+  resetText('Ruim','Poor','Mala'),resetText('Regular','Fair','Regular'),resetText('Bom','Good','Buena'),
+  resetText('Muito bom','Very good','Muy buena'),resetText('Excelente','Excellent','Excelente')
+ ];
+ modal(title,`<form id="userReviewForm" data-no-translate>
+  <p class="muted">${resetText('Avalie uma hospedagem ou troca concluída.','Review a completed stay or exchange.','Valora una estancia o un intercambio que haya finalizado.')}</p>
+  <label class="label" for="reviewRating">${resetText('Nota de 1 a 5 estrelas','Rating from 1 to 5 stars','Puntuación de 1 a 5 estrellas')}</label>
+  <select class="input" id="reviewRating" required><option value="">${resetText('Escolha sua nota','Choose a rating','Elige una puntuación')}</option>
+   ${[5,4,3,2,1].map(n=>'<option value="'+n+'">'+'★'.repeat(n)+' · '+grades[n-1]+'</option>').join('')}
+  </select>
+  <label class="label" for="reviewTitle">${resetText('Título','Title','Título')}</label>
+  <input class="input" id="reviewTitle" minlength="3" maxlength="90" required placeholder="${resetText('Resuma sua experiência','Summarize your experience','Resume tu experiencia')}">
+  <label class="label" for="reviewText">${resetText('Comentário','Comment','Comentario')}</label>
+  <textarea class="input" id="reviewText" minlength="20" maxlength="2000" rows="4" required placeholder="${resetText('Conte como foi a experiência (mínimo 20 caracteres)','Describe your experience (at least 20 characters)','Cuéntanos tu experiencia (mínimo 20 caracteres)')}"></textarea>
+  <button class="btn blue block" id="reviewSubmit" type="submit">${submit}</button>
+ </form>`);
+ const form=$('userReviewForm'),button=$('reviewSubmit');
+ const active=()=>current()&&form.isConnected&&form===$('userReviewForm');
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!active()||button.disabled)return;
+  const rating=Number($('reviewRating').value),title=$('reviewTitle').value.trim(),review=$('reviewText').value.trim();
+  if(!Number.isInteger(rating)||rating<1||rating>5||title.length<3||title.length>90||review.length<20||review.length>2000){
+   toast(resetText('Escolha a nota e escreva ao menos 3 caracteres no título e 20 no comentário.','Choose a rating and enter at least 3 characters for the title and 20 for the comment.','Elige una puntuación y escribe al menos 3 caracteres en el título y 20 en el comentario.'));
+   return;
+  }
+  button.disabled=true;button.textContent=resetText('Publicando…','Posting…','Publicando…');
   try{
-   const result=await sb.from('user_reviews').insert({listing_id:listingId,reviewer_id:user.id,reviewed_user_id:reviewedUserId,review_type:reviewType,rating:Number($('reviewRating').value),title:$('reviewTitle').value.trim(),review:$('reviewText').value.trim()});
+   const result=await sb.from('user_reviews').insert({listing_id:listingId,reviewer_id:owner,reviewed_user_id:reviewedUserId,review_type:reviewType,rating,title,review});
+   if(!active())return;
    if(result.error)throw result.error;
-   closeModal();toast('Avaliação publicada. Obrigado por compartilhar sua experiência!');await publicProfileModal(reviewedUserId);
-  }catch(error){console.error('User review',error);toast(error?.message?.includes('duplicate')?'Você já avaliou esta pessoa nesta experiência.':error.message||'Não foi possível publicar a avaliação.');}
-  finally{button.disabled=false;button.textContent='Publicar avaliação';}
+   closeModal();toast(resetText('Avaliação publicada. Obrigado por compartilhar sua experiência!','Review posted. Thank you for sharing your experience!','Valoración publicada. ¡Gracias por compartir tu experiencia!'));
+   await publicProfileModal(reviewedUserId);
+  }catch(error){
+   if(!active())return;
+   toast(error?.code==='23505'||error?.message?.includes('duplicate')?
+    resetText('Você já avaliou esta pessoa nesta experiência.','You already reviewed this person for this experience.','Ya valoraste a esta persona en esta experiencia.'):
+    resetText('Não foi possível publicar a avaliação. Confira se a viagem foi concluída.','Could not post the review. Check that the trip is complete.','No se pudo publicar la valoración. Comprueba que el viaje haya finalizado.'));
+  }finally{if(active()){button.disabled=false;button.textContent=submit}}
  });
 }
 

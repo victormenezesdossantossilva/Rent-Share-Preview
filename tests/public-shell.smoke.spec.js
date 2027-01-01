@@ -3186,12 +3186,19 @@ test('session resume snapshots omit contact fields, payment details and private 
 test('session resume ignores a delayed read from an earlier foreground cycle',async({page})=>{
  await openSessionTab(page);
  await page.evaluate(()=>{
+  // Only delay the two foreground checks. Background tasks use the same Auth client.
   window.readers=[];
-  window.sb.auth.getSession=()=>new Promise(resolve=>window.readers.push(resolve));
+  const auth=window.sb.auth,original=auth.getSession;
+  try{
+   for(const hidden of [true,false,true,false]){
+    Object.defineProperty(document,'hidden',{configurable:true,value:hidden});
+    Object.defineProperty(document,'visibilityState',{configurable:true,value:hidden?'hidden':'visible'});
+    auth.getSession=hidden?original:()=>new Promise(resolve=>window.readers.push(resolve));
+    document.dispatchEvent(new Event('visibilitychange'));
+   }
+  }finally{auth.getSession=original}
  });
- await tabVisibility(page,true);await tabVisibility(page,false);
- await tabVisibility(page,true);await tabVisibility(page,false);
- await page.waitForFunction(()=>window.readers.length===2,null,{timeout:3000});
+ expect(await page.evaluate(()=>window.readers.length)).toBe(2);
  await page.evaluate(()=>window.readers[0]({data:{session:{user:{id:'reader-a'}}}}));
  await expect(page.locator('#private-draft')).toBeHidden();
  await page.evaluate(()=>window.readers[1]({data:{session:{user:{id:'reader-a'}}}}));
@@ -3558,7 +3565,7 @@ async function clubIdentity(page,stage,policy='open'){
     },
     then:async done=>{
      if(table==='swapstay_custom_group_posts')await wait('wall');
-     done({data:table==='swapstay_custom_groups'?[data('A')]:[]});
+     done({data:table==='swapstay_custom_groups'?[data('A')]:table==='swapstay_custom_group_posts'?(club.posts||[]):[]});
     }
    };
    return q;
@@ -3865,4 +3872,119 @@ test('travel decision does not retry a rental response after token ownership cha
   await window.respondRental('demo','confirmed');
  });
  expect(calls).toEqual(['Bearer test-viewer']);
+});
+
+async function prepareReview(page,type='host'){
+ await prepareDecisions(page);
+ await page.evaluate(async type=>{
+  const m=mailbox,from=sb.from;
+  m.reviews=[];m.profiles=0;m.delay('review');
+  sb.from=table=>{
+   if(table==='profiles')m.profiles++;
+   const q=from(table);
+   if(table==='user_reviews')q.insert=async row=>{
+    m.reviews.push(row);await m.gate;
+    return m.failure?{error:{code:'23505',message:'internal review key'}}:{};
+   };
+   return q;
+  };
+  await window.reviewModal('trip','guest',type);
+  m.form=document.getElementById('userReviewForm');
+  m.form.querySelector('select').value='4';
+  m.form.querySelector('input').value='Boa experiência';
+  m.form.querySelector('textarea').value='Excelente localização e recepção.';
+  m.send=()=>m.form.dispatchEvent(new Event('submit',{cancelable:true}));
+ },type);
+}
+test('review handoff clears the private draft and blocks submission on account change',async({page})=>{
+ await prepareReview(page);
+ const result=await page.evaluate(()=>{mailbox.next();if(mailbox.form.isConnected)mailbox.send();return [mailbox.form.isConnected,mailbox.reviews.length]});
+ expect(result).toEqual([false,0]);
+});
+for(const change of ['member','route','dialog','error']){
+ test('review handoff ignores a delayed review result after '+change,async({page})=>{
+  await prepareReview(page);
+  const outcome=await page.evaluate(async change=>{
+   const m=mailbox;m.failure=change==='error';m.send();
+   if(change==='member'||change==='error')m.next();
+   if(change==='route')window.navigationVersion++;
+   window.modal('Outra tela','<p id="keepDialog">Nova mensagem</p>');
+   document.getElementById('toast').textContent='';
+   m.release();await new Promise(resolve=>setTimeout(resolve,0));
+   return [m.reviews.length,m.profiles,!!document.getElementById('keepDialog'),document.getElementById('toast').textContent];
+  },change);
+  expect(outcome).toEqual([1,0,true,'']);
+ });
+}
+for(const type of ['host','traveler']){
+ test('review handoff binds a single '+type+' review to the original trip and author',async({page})=>{
+  await prepareReview(page,type);
+  await page.evaluate(()=>{mailbox.send();mailbox.send();mailbox.release()});
+  await expect(page.locator('#userReviewForm')).toHaveCount(0);
+  expect(await page.evaluate(()=>mailbox.reviews)).toEqual([{listing_id:'trip',reviewer_id:'viewer',reviewed_user_id:'guest',review_type:type,rating:4,title:'Boa experiência',review:'Excelente localização e recepção.'}]);
+ });
+}
+test('review handoff keeps validation local and hides internal errors on duplicate reviews',async({page})=>{
+ await prepareReview(page);
+ await page.evaluate(()=>{mailbox.form.querySelector('input').value='   ';mailbox.send()});
+ expect(await page.evaluate(()=>mailbox.reviews.length)).toBe(0);
+ await page.evaluate(()=>{mailbox.form.querySelector('input').value='Bom';mailbox.failure=true;mailbox.send();mailbox.release()});
+ await expect(page.locator('#toast')).toContainText('Você já avaliou');
+ await expect(page.locator('#reviewSubmit')).toBeEnabled();
+});
+for(const kind of ['post','comment']){
+ test('Club identity sends one wall '+kind+' despite a repeated tap and ignores a late response',async({page})=>{
+  await clubIdentity(page,'write');
+  await page.evaluate(async kind=>{
+   clubTest.member=true;
+   clubTest.posts=[{id:'entry',group_id:'A',author_id:'alice',created_at:new Date().toISOString(),content:'Boas viagens'}];
+   await window.openCustomGroupRoom('A');
+   const form=document.querySelector(kind==='post'?'#ssGroupPostForm':'[data-group-comment]');
+   form.querySelector('[name=content]').value='  Olá, pessoal!  ';
+   form.requestSubmit();form.requestSubmit();
+  },kind);
+  expect(await page.evaluate(()=>clubTest.writes)).toEqual([{[kind==='post'?'group_id':'post_id']:kind==='post'?'A':'entry',author_id:'alice',content:'Olá, pessoal!'}]);
+  await page.evaluate(async()=>{
+   window.user={id:'bob'};window.dispatchEvent(new Event('ss-account-change'));
+   clubTest.release();await new Promise(resolve=>setTimeout(resolve,0));
+  });
+  await expect(page.locator('.ss-group-room')).toHaveCount(0);
+  expect(await page.evaluate(()=>clubTest.reads)).toEqual(['A']);
+ });
+}
+test('review handoff shows only host ratings on an offer',async({page})=>{
+ await prepareDecisions(page);
+ await page.evaluate(async()=>{
+  const from=sb.from;
+  sb.from=table=>{
+   const q=from(table);
+   if(table==='user_reviews'){
+    const rows=[{rating:5,review_type:'host',review:'Ótimo anfitrião'},{rating:1,review_type:'traveler',review:'Como viajante'}];
+    let role;
+    q.eq=(key,value)=>{if(key==='review_type')role=value;return q};
+    q.then=done=>done({data:rows.filter(r=>!role||role===r.review_type)});
+   }
+   return q;
+  };
+  window.selectedListing='offer';window.market=[{listing_id:'offer',owner_id:'owner',title:'Exemplo',listing_type:'rental'}];
+  await window.details();
+ });
+ await expect(page.locator('.host-rating-summary b')).toHaveText('★ 5.0');
+ await expect(page.locator('.host-review-row')).toHaveCount(1);
+});
+test('review handoff labels rating and text fields in all three languages on mobile',async({page})=>{
+ await prepareDecisions(page);
+ for(const [lang,rating,title,comment,submit] of [
+  ['pt','Nota de 1 a 5 estrelas','Título','Comentário','Publicar avaliação'],
+  ['en','Rating from 1 to 5 stars','Title','Comment','Post review'],
+  ['es','Puntuación de 1 a 5 estrellas','Título','Comentario','Publicar valoración']
+ ]){
+  await page.evaluate(async lang=>{await window.translateSwapStay(lang);await window.reviewModal('trip','guest','host')},lang);
+  const form=page.locator('#userReviewForm');
+  await expect(form.getByLabel(rating,{exact:true})).toBeVisible();
+  await expect(form.getByLabel(title,{exact:true})).toBeVisible();
+  await expect(form.getByLabel(comment,{exact:true})).toBeVisible();
+  await expect(form.getByRole('button',{name:submit})).toBeVisible();
+  expect(await form.evaluate(f=>f.scrollWidth<=f.clientWidth+1)).toBe(true);
+ }
 });
