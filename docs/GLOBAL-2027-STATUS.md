@@ -2,13 +2,13 @@
 
 Esta tabela acompanha os 100 critérios de docs/GLOBAL-2027.md e o complemento 101. Cada ID aparece uma vez. Agrupar critérios na mesma linha identifica a evidência comum. A classificação descreve apenas o que foi conferido. Não equivale ao aceite de uma frente. CP identifica o checkpoint do SWAPSTAY_PROGRESS.md.
 
-Em 02/01/2027 a produção verificada é [swapstay.com.br](https://swapstay.com.br/), main 313a2be. A integração até 304c83e depende de serviços e migrações ainda não publicados.
+Em 02/01/2027 a produção verificada é [swapstay.com.br](https://swapstay.com.br/), main 27beac7. A integração desde 304c83e depende de serviços e migrações ainda não publicados.
 
 | IDs | Evidência disponível | Próxima verificação ou entrega |
 | --- | --- | --- |
 | 01,02 | CP46, miniaturas e chat. Casos compactos no navegador local. | Teclados, barra inferior, instalação e Luma em iOS e Android físicos. |
 | 03,04 | CP45, tests/global/stays.mjs com 30 opções e 25 tipos legados. | Homologar edição e pesquisa com o esquema de integração. |
-| 05,06,08 | CP48 e CP50, sessão dos três painéis e revogação de consentimento. | Confirmar autorização de cada serviço e métricas com perfis isolados em homologação. |
+| 05,06,08 | CP48, CP50 e CP56, sessão dos três painéis, recuperação com o SDK em tests/global/crm-startup.spec.js e revogação de consentimento. | Confirmar a abertura na sessão real, autorização de cada serviço e métricas com perfis isolados em homologação. |
 | 07 | Interface do laboratório existente no CRM. | Verificar ciclo de proposta, revisão e histórico até a decisão. |
 | 09,10,94 | CP49, guia local com 10 imagens e 33 créditos adicionais. | Conferir catálogo completo, disponibilidade dos links, licenças e fontes por empreendimento. |
 | 11,12 | CP49, tests/global/assurance.spec.js e retomada em tests/public-shell.smoke.spec.js. | Validar recuperação real, abas suspensas, segundo fator e retorno ao PWA instalado. |
