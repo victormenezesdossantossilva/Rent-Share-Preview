@@ -1139,7 +1139,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270101-global-v35');
+const staysModule=()=>import('./stays.js?v=20270101-global-v37');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -3919,9 +3919,34 @@ async function chatroom(){
  await refreshUnreadMessageCount().catch(e=>console.warn('Unread count',e));
  if(!current())return;
  const draft=sameRoom&&oldForm.isConnected?$('messageinput').value:'';
- $('main').innerHTML='<section class="chat-room"><header class="chat-room-header"><button class="btn light sm chat-back" data-page="chat" aria-label="Voltar às mensagens">‹</button><span class="chat-list-avatar">'+avatarMarkup+'</span><div class="chat-room-person"><b>'+esc(title)+'</b><small>'+(person.is_verified?'Perfil verificado · ':'')+'Conversa privada SwapStay</small></div><button class="btn light sm chat-profile-btn" data-publicprofile="'+c.other_user_id+'">Ver perfil</button></header><div id="chatConnectionStatus" class="chat-connection-status" role="status">Conectando mensagens em tempo real…</div><div id="msglist" class="chat-message-list">'+messageRows.map(m=>'<div class="message-row '+(m.sender_id===user.id?'sent':'received')+'" data-message-id="'+esc(m.id)+'"><div class="message '+(m.sender_id===user.id?'mine':'')+'">'+esc(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>').join('')+'</div><form id="sendform" class="chat-compose"><input class="input" id="messageinput" maxlength="4000" required autocomplete="off" placeholder="Escreva uma mensagem…"><button class="btn blue" type="submit"><span>Enviar</span><b aria-hidden="true">↑</b></button></form></section>';
+ $('main').innerHTML='<section class="chat-room"><header class="chat-room-header"><button class="btn light sm chat-back" data-page="chat" aria-label="Voltar às mensagens">‹</button><span class="chat-list-avatar">'+avatarMarkup+'</span><div class="chat-room-person"><b>'+esc(title)+'</b><small>'+(person.is_verified?'Perfil verificado · ':'')+'Conversa privada SwapStay</small></div><button class="btn light sm chat-profile-btn" data-publicprofile="'+c.other_user_id+'">Ver perfil</button></header><div id="chatConnectionStatus" class="chat-connection-status" role="status">Conectando mensagens em tempo real…</div><div id="msglist" class="chat-message-list">'+messageRows.map(m=>'<div class="message-row '+(m.sender_id===user.id?'sent':'received')+'" data-message-id="'+esc(m.id)+'"><div class="message '+(m.sender_id===user.id?'mine':'')+'">'+esc(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>').join('')+'</div><form id="sendform" class="chat-compose"><input class="input" id="messageinput" maxlength="4000" required autocomplete="off" aria-label="Mensagem" placeholder="Digite uma mensagem…"><button class="btn blue" aria-label="Enviar mensagem" type="submit"><span>Enviar</span><b aria-hidden="true">↑</b></button></form></section>';
  const form=$('sendform');
  form.dataset.room=roomId;form.dataset.owner=owner;
+ // Follow the visual viewport when the software keyboard opens or the device rotates.
+ const room=form.closest('.chat-room'), viewport=window.visualViewport;
+ const layoutEvents=new AbortController(), options={signal:layoutEvents.signal};
+ const fitRoom=()=>{
+  const bottom=document.getElementById('bottom');
+  const nav=bottom?.getBoundingClientRect();
+  const height=viewport?.height||window.innerHeight;
+  const top=viewport?.offsetTop||0;
+  const compact=window.innerWidth<=760||height<480;
+  const keyboard=height<window.innerHeight-110;
+  const inset=!keyboard&&nav?.height&&nav.top<top+height?Math.max(0,top+height-nav.top):0;
+  room.classList.toggle('chat-compact',compact);
+  room.style.setProperty('--chat-top',top+'px');
+  const available=height-inset-(compact?0:Math.max(0,room.getBoundingClientRect().top-top)+16);
+  room.style.setProperty('--chat-height',Math.max(0,available)+'px');
+  room.classList.toggle('chat-tight',available<350);
+ };
+ const watchRoom=new MutationObserver(()=>{
+  if(!room.isConnected){layoutEvents.abort();watchRoom.disconnect()}
+ });
+ watchRoom.observe(document.body,{childList:true,subtree:true});
+ window.addEventListener('resize',fitRoom,options);
+ viewport?.addEventListener('resize',fitRoom,options);
+ viewport?.addEventListener('scroll',fitRoom,options);
+ fitRoom();
  $('messageinput').value=draft;
  const msglist=$('msglist');if(msglist)msglist.scrollTop=msglist.scrollHeight;
  attachEmojiPicker($('messageinput'));
@@ -3932,7 +3957,7 @@ async function chatroom(){
   const input=$('messageinput'),original=input.value,content=original.trim();
   if(!content)return;
   sending=true;
-  const button=e.submitter||form.querySelector('button[type=submit]');if(button){button.disabled=true;button.textContent='Enviando…'}
+  const button=e.submitter||form.querySelector('button[type=submit]');if(button){button.disabled=true;button.setAttribute('aria-busy','true')}
   try{
    const ins=await sb.rpc('send_message',{p_conversation_id:roomId,p_content:content});
    if(!current()||!form.isConnected)return;
@@ -3940,7 +3965,7 @@ async function chatroom(){
    if(input.value===original)input.value='';
    const list=$('msglist');if(list&&!list.querySelector('[data-message-id="'+ins.data+'"]')){list.insertAdjacentHTML('beforeend','<div class="message-row sent" data-message-id="'+esc(ins.data)+'"><div class="message mine">'+esc(content)+'<small>'+new Date().toLocaleTimeString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR',{hour:'2-digit',minute:'2-digit'})+'</small></div></div>');list.scrollTop=list.scrollHeight}
   }catch(e){if(current()&&form.isConnected)err(e)}
-  finally{sending=false;if(button){button.disabled=false;button.textContent='Enviar ↑'}}
+  finally{sending=false;if(button){button.disabled=false;button.removeAttribute('aria-busy')}}
  });
  if(chatChannel){
   const previous=chatChannel;chatChannel=null;

@@ -934,3 +934,35 @@ body:has(#modalroot .story-viewer){overflow:hidden}
 #travelServices .ss-br-hotel-form :is(label,input,select,button),#travelServices .ss-br-hotel-form{min-width:0;max-width:100%}
 #travelServices button{white-space:normal}
 @media(max-width:480px){#travelServices .ss-br-hotel-dates{grid-template-columns:minmax(0,1fr)}#travelServices .ss-br-hotel-form :is(input,select){font-size:16px}}
+
+/* Constrain the media independently of its intrinsic size and the label below it. */
+#app #main :is(.my-highlight,.public-profile-story,.story-bubble)>span{
+ box-sizing:border-box!important;display:grid!important;grid-template: minmax(0,1fr) / minmax(0,1fr);
+ width:64px!important;height:64px!important;aspect-ratio:1;overflow:hidden!important;border-radius:50%!important;place-items:center
+}
+#app #main :is(.my-highlight,.public-profile-story,.story-bubble)>span>:is(img,video){
+ display:block!important;width:100%!important;height:100%!important;min-height:0!important;min-width:0!important;
+ box-sizing:border-box;object-fit:cover!important;object-position:center;border-radius:50%!important
+}
+#app #main .my-highlight small{max-width:96px;line-height:1.3;overflow-wrap:anywhere;text-align:center}
+#app #main .chat-room{display:flex;flex-direction:column;height:min(820px,var(--chat-height,75dvh));min-height:0;overflow:hidden}
+body:has(.chat-room) #swapAiLauncher{display:none!important}
+body:has(.chat-compact){overflow:hidden}
+#app #main .chat-room.chat-compact{position:fixed;inset:var(--chat-top,0) 0 auto;z-index:24;height:var(--chat-height);border:0;border-radius:0;margin:0}
+#app #main .chat-room-header{background:#0b1935;color:white;min-height:0;padding:10px 12px;flex:none}
+#app #main .chat-room-person b{color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app #main .chat-room-person small{color:#d5deef;font-size:11px}
+#app #main .chat-room-header .btn{background:#ffffff18;color:#fff;border:0;flex:none}
+#app #main .chat-room #msglist{min-height:0;max-height:none;flex:1 1 0;overflow:auto;gap:8px;padding:12px;background:#f5f6fa;overscroll-behavior:contain}
+#app #msglist .message-row{flex:none;display:flex;justify-content:flex-start}
+#app #msglist .message-row.sent{justify-content:flex-end}
+#app #msglist .message{max-width:82%;background:white;color:#172840;border-radius:17px 17px 17px 5px;font-size:14px;padding:9px 13px;line-height:1.45;overflow-wrap:anywhere}
+#app #msglist .message.mine{background:#e2e7ff;border-radius:17px 17px 5px 17px}
+#app #msglist .message small{display:block;text-align:right;color:#53647f;font-size:11px;margin-top:3px}
+#app #sendform.chat-compose{display:flex;flex:none;align-items:center;position:static;gap:8px;padding:9px 10px max(9px,env(safe-area-inset-bottom));background:white}
+#app #sendform #messageinput{flex:1;min-width:0;font-size:16px;height:44px;border-radius:24px}
+#app #sendform button[type=submit]{display:grid;place-items:center;flex:0 0 44px;min-width:44px;padding:0;height:44px;border-radius:50%;background:#505bc1;color:white}
+#app #sendform button[type=submit] span{display:none}
+#app #sendform button[type=submit] b{display:block;font-size:22px}
+#app #main .chat-tight .chat-room-header{padding-block:3px}
+#app #main .chat-tight .chat-connection-status{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}

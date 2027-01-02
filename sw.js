@@ -1,7 +1,7 @@
 /* SwapStay service worker: offline app shell + push.
    Never cache authenticated Supabase/API responses or private user data. */
-const SHELL_CACHE = 'swapstay-shell-v108';
-const SHELL_ASSETS = ['/', '/index.html', '/app.js?v=20270101-global-v35', '/assets/vendor/supabase-2.121.0.js', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon.svg', '/brand-wordmark.svg', '/apple-touch-icon.svg', '/apple-touch-icon.png'];
+const SHELL_CACHE = 'swapstay-shell-v110';
+const SHELL_ASSETS = ['/', '/index.html', '/app.js?v=20270101-global-v37', '/assets/vendor/supabase-2.121.0.js', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg', '/icon-maskable.svg', '/icon.svg', '/brand-wordmark.svg', '/apple-touch-icon.svg', '/apple-touch-icon.png'];
 
 function canStore(response) {
   return response.ok && !response.redirected &&
