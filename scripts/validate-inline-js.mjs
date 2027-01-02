@@ -77,3 +77,14 @@ if (failures.length) {
 }
 
 console.log("SwapStay validation passed: " + checked + " JavaScript sources parsed; app shell, lazy secondary screens, Clubs route and real rental booking contract found.");
+
+// Keep admin pages covered by the same check as the public shell.
+for (const file of ['admin-crm.html','luma-crm.html','luma-intelligence.html']) {
+  const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  if (!source.includes('/crm-session.js?') || !source.includes('SwapStayCrm.protect(')) throw Error(file+' missing session guard');
+  for(const [,attrs,code] of source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+    if(!/\bsrc\s*=/.test(attrs)&&code.trim())new Function(code);
+  }
+}
+new Function(readFileSync(new URL('../crm-session.js',import.meta.url),'utf8'));
+await import('../tests/global/health.mjs');

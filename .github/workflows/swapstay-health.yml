@@ -1,0 +1,26 @@
+name: SwapStay availability
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/swapstay-health.yml'
+      - 'scripts/check-public-health.mjs'
+      - 'public-health.js'
+permissions:
+  contents: read
+concurrency:
+  group: swapstay-public-health
+  cancel-in-progress: false
+jobs:
+  public-shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: node tests/global/health.mjs
+      - run: node scripts/check-public-health.mjs
