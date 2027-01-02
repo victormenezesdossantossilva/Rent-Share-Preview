@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+export async function verifyContact(c,other,read,a,b){
+ const q=(sql,args)=>c.query(sql,args);
+ const as=async(client,id,sid=id)=>{
+  await client.query('reset role');
+  await client.query("select set_config('fixture.user_id',$1,false),set_config('fixture.claims',$2,false)",[id,JSON.stringify({role:'authenticated',session_id:sid,aal:'aal1'})]);
+  await client.query('set role authenticated');
+ };
+ const block=async(member,value=null)=>(await q('select my_contact_preference($1,$2,auth.uid()) as state',[member,value])).rows[0].state;
+ const listed=async()=> (await q('select * from my_blocked_contacts()')).rows;
+ await q(`
+  create table follows(follower_id uuid,following_id uuid);
+  create table conversation_members(conversation_id uuid,user_id uuid);
+  alter table messages add column conversation_id uuid,add column message_type text default 'text';
+  alter table notifications add column user_id uuid,add column type text;
+  insert into conversation_members values('${a}','${a}'),('${a}','${b}');
+  grant insert(sender_id,conversation_id,content) on messages to authenticated;
+  grant insert on follows to authenticated;
+ `);
+ await q(read('supabase/migrations/20270102010800_contact_privacy.sql'));
+ const follow='insert into follows values($1,$2)';
+ const send="insert into messages(sender_id,conversation_id,content) values($1,'"+a+"','hello')";
+ await q('set role anon');await assert.rejects(block(b,true),{code:'42501'});
+ await as(c,a,b);await assert.rejects(block(b,true),{code:'42501'});
+ await as(c,a);
+ await assert.rejects(q('select * from app_private.contact_blocks'),{code:'42501'});
+ await assert.rejects(block(a,true),{code:'22023'});
+ await assert.rejects(q('select my_contact_preference($1,true,$1)',[b]),{code:'42501'});
+ await q(send,[a]);
+ await as(other,b);
+ await q('begin');
+ assert.equal(await block(b,true),true);
+ const delayed=other.query(send,[b]);
+ await q('commit');
+ await assert.rejects(delayed,/contact_unavailable/);
+ assert.equal(await block(b,true),true);
+ assert.deepEqual((await listed()).map(x=>x.member_id),[b]);
+ await assert.rejects(q(follow,[a,b]),/contact_unavailable/);
+ await as(c,b);
+ assert.equal(await block(a),false);
+ assert.deepEqual(await listed(),[]);
+ assert.equal(await block(a,false),false);
+ await assert.rejects(q(follow,[b,a]),/contact_unavailable/);
+ await assert.rejects(q(send,[b]),/contact_unavailable/);
+ await q('reset role');
+ const notify=type=>q('insert into notifications(actor_id,user_id,type) values($1,$2,$3)',[b,a,type]);
+ assert.equal((await notify('follow')).rowCount,0);
+ assert.equal((await notify('booking_cancelled')).rowCount,1);
+ await q("insert into messages(sender_id,conversation_id,message_type) values($1,$2,'system')",[b,a]);
+ assert.equal((await q("select count(*)::int n from messages where content='hello'")).rows[0].n,1);
+ await as(c,a);assert.equal(await block(b,false),false);
+ await q(follow,[a,b]);await q(send,[a]);await other.query(send,[b]);
+ await q('reset role');await other.query('reset role');
+ console.log('Contact privacy: anonymized decision, dual direction, concurrent message, unblocking, history and trip alerts passed');
+}

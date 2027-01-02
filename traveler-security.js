@@ -85,6 +85,13 @@ export function mountSecurity(root,client,owner,lang='pt'){
      text('A cópia não foi concluída. Confira sua sessão e tente novamente.','Copy incomplete. Check your session and retry.','Copia incompleta. Comprueba tu sesión e inténtalo de nuevo.');
    }
   });
+  const contacts=document.createElement('div');
+  button(text('Contatos bloqueados','Blocked contacts','Contactos bloqueados'),async key=>{
+   contacts.replaceChildren();
+   const {showBlocked}=await import('./contact-privacy.js?v=1');
+   if(await active(key))await showBlocked(contacts,client,owner,lang,()=>key===revision&&panel.isConnected&&panel.open);
+  });
+  actions.append(contacts);
   const inventory=document.createElement('div');
   inventory.setAttribute('data-sessions','');
   button(text('Ver sessões','View sessions','Ver sesiones'),async key=>{

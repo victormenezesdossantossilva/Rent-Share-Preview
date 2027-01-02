@@ -79,6 +79,7 @@ try{
  await (await import("./assurance.mjs")).verifyAssurance(c,read,a,b);
  await (await import("./protected-actions.mjs")).verifyProtectedActions(c,read,a,b);
  await (await import("./export.mjs")).verifyExport(c,read,a,b);
+ await (await import("./contact.mjs")).verifyContact(c,other,read,a,b);
 }catch(e){
  if(existsSync(dir+'/server.log'))console.error(read(dir+'/server.log'));throw e;
 }finally{
