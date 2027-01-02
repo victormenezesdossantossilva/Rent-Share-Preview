@@ -10,7 +10,7 @@ async function setup(page,file,admin=true){
   const ok=data=>Promise.resolve({data});
   const db={
    auth:{onAuthStateChange(fn){qa.listeners.push(fn);return {data:{subscription:{unsubscribe(){qa.listeners=qa.listeners.filter(x=>x!==fn)}}}}},
-    getUser:()=>ok({user:qa.user}),getSession:()=>ok({session:{user:qa.user}})},
+    getUser:()=>qa.stall?new Promise(resolve=>qa.finish=()=>resolve({data:{user:qa.user}})):ok({user:qa.user}),getSession:()=>ok({session:{user:qa.user}})},
    channel(){qa.channels++;return {on(){return this},subscribe(){return this}}},
    removeChannel(){qa.channels--},
    from(name){
@@ -92,4 +92,39 @@ test('CRM export preserves quoted text and neutralizes formula prefixes',async({
  await setup(page,'admin-crm');
  const values=await page.evaluate(()=>['=1',' \t+2','@TEST','"casa"','neve'].map(SwapStayCrm.csv));
  expect(values).toEqual(['"\'=1"','"\' \t+2"','"\'@TEST"','"""casa"""','"neve"']);
+});
+test('a hung CRM recheck expires and its late reply cannot restore the private page',async({page})=>{
+ await page.clock.install();
+ const errors=await setup(page,'luma-crm');
+ await expect(page.locator('#leads')).toContainText('Pessoa Teste');
+ await page.evaluate(()=>{
+  qa.stall=true;
+  qa.listeners.forEach(fn=>fn('TOKEN_REFRESHED',{user:qa.user}));
+ });
+ await expect(page.locator('#app')).toBeHidden();
+ await expect.poll(()=>page.evaluate(()=>!!qa.finish)).toBe(true);
+ await page.clock.fastForward(10100);
+ await expect(page.locator('body')).toContainText('Sessão administrativa encerrada');
+ await page.evaluate(()=>qa.finish());
+ await expect(page.locator('#app')).toHaveCount(0);
+ expect(await page.evaluate(()=>[qa.channels,qa.listeners.length])).toEqual([0,0]);
+ expect(errors).toEqual([]);
+});
+test('CRM revalidates a same-account sign-in and a frozen tab before revealing data',async({page})=>{
+ const errors=await setup(page,'admin-crm');
+ await expect(page.locator('body')).toContainText('Pessoa Teste');
+ await page.evaluate(()=>{
+  qa.stall=true;
+  qa.listeners.forEach(fn=>fn('SIGNED_IN',{user:qa.user}));
+ });
+ await expect(page.locator('body')).toBeHidden();
+ await expect.poll(()=>page.evaluate(()=>!!qa.finish)).toBe(true);
+ await page.evaluate(()=>{qa.stall=false;qa.finish()});
+ await expect(page.locator('body')).toBeVisible();
+ await page.evaluate(()=>document.dispatchEvent(new Event('freeze')));
+ await expect(page.locator('body')).toBeHidden();
+ await page.evaluate(()=>{qa.admin=false;document.dispatchEvent(new Event('resume'))});
+ await expect(page.locator('body')).toContainText('Sessão administrativa encerrada');
+ await expect(page.locator('body')).not.toContainText('Pessoa Teste');
+ expect(errors).toEqual([]);
 });

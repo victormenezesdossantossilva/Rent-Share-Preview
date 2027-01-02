@@ -1,7 +1,7 @@
 // Public files only. The additional query skips the offline shell in sw.js.
 (function(global){
  'use strict';
- async function checkHealth(request=fetch,origin='https://swapstay.com.br'){
+ async function checkHealth(request=fetch,origin='https://swapstay.com.br',extended=false){
   async function read(path,mime){
    const url=new URL(path,origin);
    url.searchParams.set('ss_health','1');
@@ -14,6 +14,23 @@
   if(!ver||!html.includes('id="main"')||ver!==html.match(/name="swapstay-release" content="([\w.-]+)"/)?.[1].replaceAll('.',''))throw Error('shell');
   const [app,worker]=await Promise.all(['/app.js?v='+ver,'/sw.js'].map(p=>read(p,/^(?:application|text)\/(?:x-)?javascript\b/i)));
   if(!app.includes('async function go(p)')||!app.includes('/secondary-screens.js?v='+ver+"'")||!worker.includes('/app.js?v='+ver+"'"))throw Error('release');
+  if(extended){
+   // Scheduled checks only. Keep the on-device probe small.
+   const js=/^(?:application|text)\/(?:x-)?javascript\b/i;
+   const [login,secondary,raw]=await Promise.all([
+    read('/auth-screens.20261227.js?v='+ver,js),read('/secondary-screens.js?v='+ver,js),
+    read('/manifest.webmanifest',/^application\/(?:manifest\+json|json)\b/i)
+   ]);
+   if(!app.includes('/auth-screens.20261227.js?v='+ver+"'")||
+      !login.includes('export async function authSubmit(')||!login.includes('export async function savePassword(')||
+      !secondary.includes('export function initSecondaryScreens('))throw Error('release');
+   let manifest;
+   try{manifest=JSON.parse(raw)}catch{throw Error('manifest')}
+   if(manifest?.start_url!=='/'||manifest.scope!=='/'||manifest.display!=='standalone'||
+      !Array.isArray(manifest.icons)||!['192x192','512x512'].every(size=>manifest.icons.some(icon=>
+        icon?.sizes===size&&typeof icon.src==='string'&&icon.src.startsWith('/')&&!icon.src.startsWith('//')&&worker.includes("'"+icon.src+"'")
+      )))throw Error('manifest');
+  }
   return ver;
  }
  function monitor(root,gate){
