@@ -378,7 +378,7 @@ async function callApi(op,body,expectedOwner){
 function authMsg(s,ok=false){const el=$('authmsg');el.textContent=s||'';const success=ok||/conectando|conta criada|senha atualizada|solicitação aceita|link validado|e-mail confirmado|entrando/i.test(s||'');el.className='auth-feedback'+(success?' success':'')}
 function setAuthMode(m){authMode=m;document.querySelectorAll('[data-authmode]').forEach(b=>b.classList.toggle('active',b.dataset.authmode===m));$('namewrap').classList.toggle('hidden',m!=='signup');$('signupHandle').classList.toggle('hidden',m!=='signup');$('signupLocation').classList.toggle('hidden',m!=='signup');$('signupLocation').setAttribute('aria-hidden',String(m!=='signup'));$('signupConsents').classList.toggle('hidden',m!=='signup');$('authsubmit').textContent=m==='signup'?'Criar conta':'Entrar';$('authpass').autocomplete=m==='signup'?'new-password':'current-password';$('authusername').required=m==='signup';$('authmsg').textContent=''}
 let authScreensPromise=null;
-function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20270101-global-v35').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
+function ensureAuthScreens(){if(!authScreensPromise)authScreensPromise=import('/auth-screens.20261227.js?v=20270101-global-v36').catch(error=>{authScreensPromise=null;throw error});return authScreensPromise}
 async function authSubmit(e){e.preventDefault();const module=await ensureAuthScreens();return module.authSubmit(e)}
 function resetText(pt,en,es){return ({pt,en,es})[appLanguage]||pt}
 function showPasswordForm(){
@@ -535,20 +535,20 @@ function boot(){
    }).catch(error=>{console.warn('Catálogo público ainda não disponível; a página inicial permanece acessível:',error)})}return;
   }
   try{const adminCheck=await sb.from('luma_crm_admins').select('user_id').eq('user_id',user.id).maybeSingle();isLumaAdmin=!adminCheck.error&&!!adminCheck.data}catch(adminError){isLumaAdmin=false;console.warn('Admin panel check unavailable:',adminError)}
-  const fallbackProfile={id:user.id,full_name:user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split('@')[0]||'Usuário',username:'',avatar_url:null,bio:'',city:'',state:'',country:'BR',is_verified:false};
+  const fallbackProfile={id:user.id,full_name:user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split('@')[0]||'Usuário',username:'',avatar_url:null,bio:'',city:'',state:'',country:'BR',has_verified_badge:false};
   try{
-   const p=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').eq('id',user.id).maybeSingle();
+   const p=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at,updated_at').eq('id',user.id).maybeSingle();
    if(p.error){console.warn('profile load',p.error);profile=fallbackProfile}
    else profile=p.data||null;
    if(!profile){
-    const up=await sb.from('profiles').insert({id:user.id,full_name:fallbackProfile.full_name}).select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').maybeSingle();
+    const up=await sb.from('profiles').insert({id:user.id,full_name:fallbackProfile.full_name}).select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at,updated_at').maybeSingle();
     if(up.error){console.warn('profile create',up.error);profile=fallbackProfile}else profile=up.data||fallbackProfile;
    }
   }catch(profileError){console.warn('profile fallback',profileError);profile=fallbackProfile}
   try{const flags=await sb.rpc('get_my_profile_flags');if(flags.error)throw flags.error;if(flags.data)profile={...profile,...flags.data};}catch(flagsError){console.warn('Private profile flags unavailable; continuing with safe defaults:',flagsError);profile={...profile,account_roles:profile.account_roles||['traveler'],onboarding_completed:profile.onboarding_completed===true};}
   $('auth').classList.add('hidden');revealApp();$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
   try{await loadBase({deferCatalog:true,resumeExplore:!!resume||exploreLink})}catch(dataError){console.error('loadBase',dataError);toast('Você entrou. Alguns dados ainda não carregaram; tente atualizar a página.')}
-  if(profile?.onboarding_completed!==true){try{const quickStart=await sb.rpc('complete_my_onboarding',{p_roles:['traveler']});if(!quickStart.error&&quickStart.data===true){profile={...profile,account_roles:['traveler'],onboarding_completed:true};const refreshed=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').eq('id',user.id).maybeSingle();if(!refreshed.error&&refreshed.data)profile={...profile,...refreshed.data}}else console.warn('Onboarding não bloqueia o acesso inicial:',quickStart.error||quickStart.data)}catch(onboardingError){console.warn('Onboarding adiado; app permanece acessível:',onboardingError)}}
+  if(profile?.onboarding_completed!==true){try{const quickStart=await sb.rpc('complete_my_onboarding',{p_roles:['traveler']});if(!quickStart.error&&quickStart.data===true){profile={...profile,account_roles:['traveler'],onboarding_completed:true};const refreshed=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at,updated_at').eq('id',user.id).maybeSingle();if(!refreshed.error&&refreshed.data)profile={...profile,...refreshed.data}}else console.warn('Onboarding não bloqueia o acesso inicial:',quickStart.error||quickStart.data)}catch(onboardingError){console.warn('Onboarding adiado; app permanece acessível:',onboardingError)}}
   try{await initNotificationRealtime()}catch(notificationError){console.warn('Notificações em tempo real indisponíveis; a navegação continuará:',notificationError)}
   let restorePage='home',restoreProfile=null;const pushChat=new URLSearchParams(location.search).get('openChat'),pushNotifications=new URLSearchParams(location.search).get('openNotifications'),pushListing=new URLSearchParams(location.search).get('openListing');const publicResort=new URLSearchParams(location.search).get('openResort');try{restorePage=sessionStorage.getItem('swapstay-current-page')||'home';restoreProfile=sessionStorage.getItem('swapstay-public-profile');selectedListing=sessionStorage.getItem('swapstay-selected-listing');selectedResortId=sessionStorage.getItem('swapstay-selected-resort');activeChat=sessionStorage.getItem('swapstay-active-chat')}catch(e){}
   if(exploreLink){
@@ -560,7 +560,7 @@ function boot(){
  })().catch(e=>{
   console.error('boot',e);
   if(user){
-   profile=profile||{id:user.id,full_name:user.email||'Usuário',username:'',bio:'',city:'',state:'',country:'BR',is_verified:false};
+   profile=profile||{id:user.id,full_name:user.email||'Usuário',username:'',bio:'',city:'',state:'',country:'BR',has_verified_badge:false};
    $('auth').classList.add('hidden');revealApp();$('accountbtn').classList.add('hidden');$('signout').classList.remove('hidden');
    $('main').innerHTML='<section class="card"><h2>Sua conta está autenticada</h2><p>Ocorreu uma falha ao carregar parte do SwapStay: '+esc(e.message||'erro inesperado')+'</p><button class="primary" onclick="location.reload()">Tentar novamente</button></section>';
   }else if(sessionLookupFailed){revealApp();$('auth').classList.add('hidden');$('main').innerHTML='<section class="card" role="alert"><h2>Não foi possível validar sua sessão agora</h2><p class="muted">Isso pode ser uma instabilidade de conexão. Seus dados não foram apagados e você não precisa criar outra conta. Tente novamente quando a conexão estabilizar.</p><button class="btn blue" onclick="location.reload()">Tentar novamente</button></section>'}else{revealApp();$('main').innerHTML='<section class="card" role="alert"><h2>Não foi possível carregar o SwapStay</h2><p class="muted">'+esc(e.message||'Ocorreu uma falha na conexão. Verifique sua internet e tente novamente.')+'</p><button class="btn blue" onclick="location.reload()">Tentar novamente</button></section>';err(e);$('auth').classList.remove('hidden')}
@@ -1637,7 +1637,7 @@ async function editProfile(){await ensureSecondaryStyles();
     setPhotoStatus('Upload concluído. Salvando a foto no seu perfil…','uploading');
    }
    const values={full_name:String(data.get('full_name')||'').trim(),username,avatar_url:avatarUrl,city:String(data.get('city')||'').trim(),state:String(data.get('state')||'').trim(),country:String(data.get('country')||'').trim(),bio:String(data.get('bio')||'').trim(),updated_at:new Date().toISOString()};
-   const saved=await sb.from('profiles').update(values).eq('id',ownerId).select('id,full_name,username,avatar_url,bio,city,state,country,is_verified,created_at,updated_at').single();
+   const saved=await sb.from('profiles').update(values).eq('id',ownerId).select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at,updated_at').single();
    if(saved.error){if(saved.error.code==='23505')throw new Error('Esse @ já está sendo usado. Escolha outro nome de usuário.');if(saved.error.code==='23514')throw new Error('Use de 3 a 30 caracteres: letras, números, ponto ou underline.');throw saved.error}
    uploadedPath=null;
    if(user?.id!==ownerId||!form.isConnected)return;
@@ -1772,13 +1772,13 @@ for(const key of Object.keys(lazyScreenBridge)){
 let secondaryScreensPromise=null,secondaryStylesPromise=null,secondaryRetries=0;
 function ensureSecondaryStyles(){
  if(!secondaryStylesPromise)secondaryStylesPromise=new Promise((resolve,reject)=>{
-  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20270101-global-v35';link.dataset.swapstaySecondaryStyles='true';
+  const link=document.createElement('link');link.rel='stylesheet';link.href='/secondary.20261227-v5.css?v=20270101-global-v36';link.dataset.swapstaySecondaryStyles='true';
   const deadline=setTimeout(resolve,3500);link.onload=()=>{clearTimeout(deadline);resolve()};link.onerror=()=>{clearTimeout(deadline);secondaryStylesPromise=null;link.remove();console.warn('Estilos adicionais indisponíveis; mantendo a navegação.');resolve()};
   document.head.appendChild(link);
  });
  return secondaryStylesPromise;
 }
-async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20270101-global-v35&retry='+secondaryRetries):import('/secondary-screens.js?v=20270101-global-v35')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
+async function ensureSecondaryScreens(){await ensureSecondaryStyles();if(!secondaryScreensPromise)secondaryScreensPromise=(secondaryRetries?import('/secondary-screens.js?v=20270101-global-v36&retry='+secondaryRetries):import('/secondary-screens.js?v=20270101-global-v36')).then(m=>m.initSecondaryScreens()).catch(e=>{secondaryRetries++;secondaryScreensPromise=null;throw e});return secondaryScreensPromise}
 window.__swapstayEnsureSecondaryScreens=ensureSecondaryScreens;
 const secondaryFunctionNames=["travelerCenterPage","staysPage","helpCenterPage","executivePage","customerDashboard","socialSearch","loadCustomGroupSearch","createCustomGroupModal","joinCustomGroup","openCustomGroupRoom","hostPropertyDetails","interpretTravelIntent","matchesTravelIntent","explore","resortDetails","publicProfileModal","openPostDetail","savePost","reportPostModal","editExchangePreferences","findExchangeMatches","details","sendListingInterest","rentListing","exchangeModal","sendExchange","renderWeeks","resortModal","ownershipModal","weekModal","publishModal","renderPostPreview","postMediaMarkup","movePostMedia","ensureClubsLeaflet","renderClubsWorldMap","closeClubRoom","openClubRoom","joinClubFromButton","clubsDirectoryPage","community","closeStoryViewer","storyAdvance","renderStoryViewer","openStory","newStoryModal","openPostComposerModal","createStory","publishPost","likePost","commentModal","postOptionsModal","editPostModal","deletePostModal","storyOptionsModal","editStoryModal","confirmDeleteStory","deleteOwnPostModal","deleteOwnStory","sharePost","followUser","confirmExchangeCompletion","confirmRentalCompletion","reviewModal","trips","respondRental","cancelRental","respondExchange","cancelExchange","chats","openChat","chatroom","pushKeyBytes","withPushTimeout","requestNotificationPermissionSafely","pushDeviceId","enablePushNotifications","disablePushNotifications","refreshUnreadMessageCount","notificationTypeLabel","notificationTypeIcon","renderNotifications","markRead","profilePage","verification","openSwapstayNoticePopover"];
 for(const name of secondaryFunctionNames){if(name==='closeStoryViewer'||name==='closeClubRoom'){Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>window.__swapstayScreens?.[name]?.(...args)})}else{Object.defineProperty(window,name,{configurable:true,enumerable:false,writable:true,value:(...args)=>{
@@ -2247,7 +2247,7 @@ function ensureLumaStyles(){
 async function ensureLuma(){
  if(!lumaModulePromise)lumaModulePromise=(async()=>{
   await ensureLumaStyles();
-  const module=await import('/luma.js?v=20270101-global-v35');
+  const module=await import('/luma.js?v=20270101-global-v36');
   return module.initLuma({sb,toast,getUser:()=>user,getLanguage:()=>appLanguage});
  })().catch(error=>{lumaModulePromise=null;throw error});
  return lumaModulePromise;

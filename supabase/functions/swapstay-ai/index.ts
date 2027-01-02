@@ -1,3 +1,4 @@
+import {catalogCards,wantsMedia} from "./catalog-cards.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -187,17 +188,17 @@ async function getCommunityContext(userId: string) {
 async function getPublicContext(userId: string) {
   const now = Date.now();
   if (!resortCatalogCache || resortCatalogCache.expiresAt <= now) {
-    const catalog = await adminRequest("resorts?select=id,name,city,state,country,description,model,operational_status,website_url,address,amenities,differentiators,rating,review_count,details_verified_at&is_catalog=eq.true&order=name.asc&limit=300").catch(() => ({ data: [] }));
+    const catalog = await adminRequest("resorts?select=id,name,city,state,country,cover_url,gallery_urls,description,model,operational_status,website_url,address,amenities,differentiators,rating,review_count,details_verified_at&is_catalog=eq.true&order=name.asc&limit=300").catch(() => ({ data: [] }));
     resortCatalogCache = { value: catalog.data ?? [], expiresAt: now + 60_000 };
   }
   const [listings, ownListings, ownOwnerships, ownBookings, ownExchanges, publicProperties, ownProperties, ownSupportCases] = await Promise.all([
     adminRequest("listings?select=id,title,description,listing_type,location,category,price,currency,price_period,available_from,available_to,max_guests,resort_id,week_id,image_urls,weeks(start_date,end_date,status),created_at&status=eq.active&order=created_at.desc&limit=300").catch(() => ({ data: [] })),
     adminRequest("listings?select=id,title,listing_type,status,price,currency,available_from,available_to,resort_id&owner_id=eq." + encodeURIComponent(userId) + "&order=created_at.desc&limit=100").catch(() => ({ data: [] })),
     adminRequest("ownerships?select=id,unit_identifier,ownership_type,verified,resort_id,weeks(start_date,end_date,status),resorts(name,city,state,country)&owner_id=eq." + encodeURIComponent(userId) + "&limit=100").catch(() => ({ data: [] })),
-    adminRequest("rental_bookings?select=id,status,amount,start_date,end_date,listing_id,created_at& renter_id=eq." + encodeURIComponent(userId) + "&order=created_at.desc&limit=100".replace("& renter_id", "&renter_id")).catch(() => ({ data: [] })),
+    adminRequest("rental_bookings?select=id,status,amount,start_date,end_date,listing_id,created_at&renter_id=eq." + encodeURIComponent(userId) + "&order=created_at.desc&limit=100").catch(() => ({ data: [] })),
     adminRequest("exchange_requests?select=id,status,message,created_at,listing_id,offered_week_id&requester_id=eq." + encodeURIComponent(userId) + "&order=created_at.desc&limit=100").catch(() => ({ data: [] })),
-    adminRequest("host_properties?select=id,title,description,property_type,address,city,state,country,latitude,longitude,photo_urls,resort_id&publication_status=eq.published&order=created_at.desc&limit=200").catch(() => ({ data: [] })),
-    adminRequest("host_properties?select=id,title,description,property_type,address,city,state,country,latitude,longitude,photo_urls,resort_id,publication_status&owner_id=eq." + encodeURIComponent(userId) + "&order=created_at.desc&limit=100").catch(() => ({ data: [] })),
+    adminRequest("host_properties?select=id,title,description,property_type,city,state,country,photo_urls,resort_id&publication_status=eq.published&order=created_at.desc&limit=200").catch(() => ({ data: [] })),
+    adminRequest("host_properties?select=id,title,description,property_type,city,state,country,photo_urls,resort_id,publication_status&owner_id=eq." + encodeURIComponent(userId) + "&order=created_at.desc&limit=100").catch(() => ({ data: [] })),
     adminRequest("luma_support_cases?select=id,case_type,subject,status,priority,created_at,updated_at&user_id=eq." + encodeURIComponent(userId) + "&order=created_at.desc&limit=20").catch(() => ({ data: [] })),
   ]);
   const resortById = new Map((resortCatalogCache.value ?? []).map((r: any) => [r.id, r]));
@@ -587,7 +588,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Skip marketplace REST fan-out for casual chat and general destination inspiration.
-    const needsLiveData = /\b(anúncio|anuncios|anúncios|oferta|ofertas|disponível|disponíveis|disponibilidade|hospedagem|hospedagens|reserva|reservas|minha conta|minhas reservas|meus dados|meus anúncios|meus anuncios|semanas?|propriedade|propriedades|trocas?|intercâmbio|intercambio|aluguel|alugar|listing|booking|exchange|my account|my listing|my booking|available week|hotel|hotéis|hoteis|pousada|pousadas|resort|resorts|catálogo|catalogo|suporte|atendimento|chamado|protocolo|problema|erro|bug|reclamação|reclamacao|pós-venda|pos-venda|pagamento|reembolso|troca concluída|troca concluida)\b/i.test(message);
+    const needsLiveData = wantsMedia(message) || /\b(anúncio|anuncios|anúncios|oferta|ofertas|disponível|disponíveis|disponibilidade|hospedagem|hospedagens|reserva|reservas|minha conta|minhas reservas|meus dados|meus anúncios|meus anuncios|semanas?|propriedade|propriedades|trocas?|intercâmbio|intercambio|aluguel|alugar|listing|booking|exchange|my account|my listing|my booking|available week|hotel|hotéis|hoteis|pousada|pousadas|resort|resorts|catálogo|catalogo|suporte|atendimento|chamado|protocolo|problema|erro|bug|reclamação|reclamacao|pós-venda|pos-venda|pagamento|reembolso|troca concluída|troca concluida)\b/i.test(message);
     const needsCommunityContext = /\b(club|clubs|comunidade|comunidades|feed|desafio|missão|missao|viajantes|conhecer pessoas|conversar com outros|praia|mar|litoral|frio|montanha|serra|aventura|natureza|trilha|cachoeira|cultura|cidade|museu|família|familia|criança|crianca|casal|romantica|romântica|sozinho|sozinha|solo|amigos|turma|terceira idade|pet|pets|animal|luxo|all inclusive|all-inclusive|economia|econômica|economico|barato|barata|trabalho remoto|nomade|nômade|vinho|gastronomia|carro|road trip|roadtrip|esporte|bem estar|bem-estar|feriado|curta temporada|multipropriedade|cota|troca|ajuda)\b/i.test(message);
     const [previous, context, consentResult, knowledgeBase, directives, communityContext] = await Promise.all([
       adminRequest("swapstay_ai_messages?conversation_id=eq." + encodeURIComponent(conversationId) + "&user_id=eq." + encodeURIComponent(user.id) + "&select=role,content&order=created_at.desc&limit=40"),
@@ -604,7 +605,8 @@ Deno.serve(async (req: Request) => {
       : { data: [] };
     const savedPreferences = preferenceResult.data?.[0]?.preferences ?? {};
     const relationshipIntent = classifyRelationshipIntent(message);
-    const enrichedContext = { ...sanitizeModelValue(context ?? {}), community: sanitizeModelValue(communityContext ?? {}), saved_travel_preferences: sanitizeModelValue(savedPreferences), personalization_consent: personalizationConsent, current_mood: detectTravelMood(message), relationship_intent: relationshipIntent, creator_mode: creatorMode, knowledge_base: knowledgeBase, admin_directives: directives.data || [] };
+    const cards = catalogCards(context?.catalog_resorts,message,previous.data ?? []);
+    const enrichedContext = { ...sanitizeModelValue({...context,catalog_resorts:cards.map(({name,city,state,country}:any)=>({name,city,state,country}))}), community: sanitizeModelValue(communityContext ?? {}), saved_travel_preferences: sanitizeModelValue(savedPreferences), personalization_consent: personalizationConsent, current_mood: detectTravelMood(message), relationship_intent: relationshipIntent, creator_mode: creatorMode, knowledge_base: knowledgeBase, admin_directives: directives.data || [] };
     const history = (previous.data ?? []).slice(0, 40).reverse().map((item: any) => ({
       role: item.role === "assistant" ? "model" : "user",
       parts: [{ text: redactSensitiveText(item.content) }],
@@ -622,11 +624,12 @@ Deno.serve(async (req: Request) => {
       generationConfig: { maxOutputTokens: 1800, temperature: 0.62 },
     });
 
-    let answer = "";
+    const showCards=wantsMedia(message)&&cards.length>0;
+    let answer = showCards ? (language==="en"?"Here are the catalog links. Availability depends on the dates.":language==="es"?"Aquí tienes los enlaces del catálogo. La disponibilidad depende de las fechas.":"Aqui estão os links do catálogo. A disponibilidade depende das datas da viagem.") : "";
     let webSources: any[] = [];
     let searchEntryPoint: string | null = null;
     let continuityMode = false;
-    if (GEMINI_KEY) {
+    if (showCards) { continuityMode=false; } else if (GEMINI_KEY) {
       const callGemini = (model: string, timeoutMs = 7_500) => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(GEMINI_KEY), {
         method: "POST", headers: { "Content-Type": "application/json" }, body: generationBody(model), signal: AbortSignal.timeout(timeoutMs),
       });
@@ -647,10 +650,10 @@ Deno.serve(async (req: Request) => {
         searchEntryPoint=typeof grounding.searchEntryPoint?.renderedContent==="string"?grounding.searchEntryPoint.renderedContent.slice(0,12000):null;
       } else { continuityMode=true; console.warn("Luma fallback activated",gemini?.status??"provider_unavailable"); }
     } else { continuityMode=true; }
-    let providerUsed = "gemini";
+    let providerUsed = showCards?"catalog":"gemini";
     if(!answer){ const alternate = await callOpenAIFallback(systemPrompt(language, modelContext), modelHistory, 1800); if(alternate){ answer=alternate; continuityMode=false; providerUsed = OPENAI_KEY ? "openai" : "openrouter"; } else { continuityMode=true; answer=fallbackLumaAnswer(message,language,knowledgeBase,history); } }
     const nextPreferences = mergeTravelPreferences(savedPreferences, message, previous.data ?? []);
-    const revokeMemory = /\b(nao quero mais que (voce )?guarde|nao guarde mais|pare de guardar|apague minhas preferencias|apague meus dados de viagem|revogar (meu )?consentimento)\\b/i.test(normalizeSearch(message));
+    const revokeMemory = /\b(nao quero mais que (voce )?guarde|nao guarde mais|pare de guardar|apague minhas preferencias|apague meus dados de viagem|revogar (meu )?consentimento)\b/i.test(normalizeSearch(message));
     if (revokeMemory) {
       answer = "Tudo bem. Interrompi a memória personalizada e removi as preferências de viagem salvas no seu perfil Luma. Você continua podendo conversar comigo normalmente, sem esse armazenamento.";
       await adminRequest("luma_personalization_consents?user_id=eq." + encodeURIComponent(user.id), { method: "PATCH", body: JSON.stringify({ consented: false, revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() }) }).catch(() => {});
@@ -660,8 +663,8 @@ Deno.serve(async (req: Request) => {
       ]);
     }
     let supportCase: any = null;
-    if (shouldCreateSupportCase(message, history)) {
-      const previousUserMessage = history.filter((item: any) => item.role === "user").slice(-2)[0]?.content || "";
+    if (shouldCreateSupportCase(message, history.map((x:any)=>({role:x.role==="model"?"assistant":"user",content:x.parts[0].text})))) {
+      const previousUserMessage = history.filter((item: any) => item.role === "user").slice(-2)[0]?.parts?.[0]?.text || "";
       const supportRequestText = normalizeSearch(message).length <= 30 && !/chamado|protocolo|ticket|registrar|registre|abrir|suporte/.test(normalizeSearch(message)) ? previousUserMessage : message;
       const caseType = supportCaseType(supportRequestText);
       const urgent = ["safety","payment"].includes(caseType);
@@ -736,8 +739,8 @@ Deno.serve(async (req: Request) => {
     }
     await Promise.all(writes);
     return json({
-      answer, conversation_id: conversationId,
-      marketplace: { active_listings: rankListings(message, context?.marketplace?.active_listings ?? []) },
+      answer, conversation_id: conversationId, catalog_resorts: cards,
+      marketplace: { active_listings: showCards ? [] : rankListings(message, context?.marketplace?.active_listings ?? []) },
       web_research: webSources.length ? { used: true, sources: webSources, search_entry_point: searchEntryPoint } : { used: false, sources: [] },
       availability: { mode: continuityMode ? "continuity" : "full", provider: continuityMode ? "local_fallback" : providerUsed },
       relationship: { role: relationshipIntent.role, category: relationshipIntent.category },

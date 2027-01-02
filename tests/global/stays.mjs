@@ -1,7 +1,7 @@
 import {PGlite} from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {fits,rateLabel} from '../../stays.js';
+import {fits,rateLabel,typeOptions} from '../../stays.js';
 const dir='supabase/migrations/',db=new PGlite();
 const rows={property_type:'cabin',offer_mode:'both',space_kind:'entire',guests:3,min_nights:2,available_from:'2027-01-01',available_to:'2027-01-10',rate_currency:'EUR',nightly_rate:80};
 assert(fits(rows,{mode:'rental',people:3,start:'2027-01-04',end:'2027-01-06'}));
@@ -25,8 +25,16 @@ try{
  await assert.rejects(add('multiproperty','both',1,250));
  await assert.rejects(add('hotel','rental',1,null));await assert.rejects(add('wrong','exchange',1,null));
  await db.exec("reset role;set role anon;set qa.viewer=''");
- assert.equal((await db.query("select code from stay_categories")).rows.length,51);
+ await db.exec("reset role");
+ await db.exec(fs.readFileSync(dir+'20270102010200_property_picker.sql','utf8'));
+ await db.exec("set role anon");
+ const types=(await db.query('select * from stay_categories order by sort_order')).rows;
+ for(const language of ['pt','en','es']){
+  const display=mode=>Array.from(typeOptions(types,language,String,mode).matchAll(/value="(\w+)"/g),m=>m[1]);
+  assert.equal(display().length,30);assert.equal(display()[0],'multiproperty');assert.equal(display().at(-1),'other');
+  assert.equal(display(true).length,55);assert(display('castle').includes('castle'));
+ }
  assert.equal((await db.query('select city from host_properties')).rows.length,4);
  for(const field of ['address','latitude','longitude'])await assert.rejects(db.query('select '+field+' from host_properties'));
- console.log('51 types, rental, exchange, both, minimum dates, currency, filters, guest projection passed');
+ console.log('30 primary and 25 legacy types, rental, exchange, both, minimum dates, currency, filters, guest projection passed');
 }finally{await db.close()}

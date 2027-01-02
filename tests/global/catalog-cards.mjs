@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {catalogCards,wantsMedia} from '../../supabase/functions/swapstay-ai/catalog-cards.mjs';
+const db=[{id:1,name:'Wyndham Gramado Termas Resort',city:'Gramado',website_url:'javascript:test',address:'private',gallery_urls:['https://example.org/p.jpg']},{id:2,name:'Bella Gramado',city:'Gramado'},{id:3,name:'Hotel Mar',city:'Jericoacoara'}];
+const result=catalogCards(db,'me manda foto',[{content:'Wyndham Gramado Termas Resort'}]);
+assert.equal(result.length,1);assert.equal(result[0].id,1);assert.equal(result[0].website_url,null);
+assert.equal(result[0].cover_url,'https://example.org/p.jpg');assert(!('address' in result[0]));
+assert.equal(catalogCards(db,'Gramado',[]).length,2);
+assert.equal(catalogCards(db,'links de Jeri',[{content:'Gramado'}])[0].id,3);
+assert.deepEqual(catalogCards(db,'oi',[{content:'Gramado'}]),[]);
+assert.deepEqual(catalogCards(db,'me manda foto',[]),[]);
+for(const str of ['fotos','manda o link','imágenes','pictures'])assert(wantsMedia(str));
+console.log('Catalog follow-ups, media, disambiguation, privacy and links passed');

@@ -7,7 +7,13 @@ export async function getTypes(db){
  },()=>{categories=null;return []});
  return categories;
 }
-export function typeOptions(rows,lang,esc){
+const primaryTypes='multiproperty apartment house beach flat studio loft kitnet private_room shared_room chalet cabin country bungalow villa mansion resort hotel aparthotel inn hostel ranch small_farm farm glamping camping treehouse rv floating other'.split(' ');
+export function typeOptions(rows,lang,esc,includeLegacy=false){
+ const byCode=new Map(rows.map(row=>[row.code,row]));
+ const legacy=rows.filter(row=>!primaryTypes.includes(row.code)&&(includeLegacy===true||row.code===includeLegacy));
+ const codes=[...primaryTypes.slice(0,-1),...legacy.map(x=>x.code),'other'];
+ rows=codes.map(code=>byCode.get(code)).filter(Boolean);
+
  return rows.map(row=>'<option data-no-translate data-stay-pt="'+esc(row.pt)+'" data-stay-es="'+esc(row.es||row.pt)+'" data-stay-en="'+esc(row.en||row.pt)+'" value="'+esc(row.code)+'">'+esc(row[lang]||row.pt)+'</option>').join('');
 }
 const modeNames={rental:'Aluguel',exchange:'Troca',both:'Aluguel e troca'};
@@ -41,7 +47,7 @@ const field=(label,html)=>'<label class="label">'+label+html+'</label>';
 const select=(name,items)=>'<select class="input" name="'+name+'">'+items+'</select>';
 const any='<option value="">Todas</option>';
 export function bindFilters(root,rows,values,lang,esc,apply){
- const fields=field('Hospedagem',select('kind',any+typeOptions(rows,lang,esc)))+
+ const fields=field('Hospedagem',select('kind',any+typeOptions(rows,lang,esc,true)))+
  field('Espaço',select('space',any+options(spaceNames)))+
  field('Hóspedes','<input class="input" type="number" min="1" max="100" name="people">')+
  field('Comodidade',select('amenity',any+amenities.map(v=>'<option value="'+v+'">'+v+'</option>').join('')))+
@@ -61,7 +67,7 @@ export async function hostEditor(rows,original=null){
  const input=(name,type='text',attr='')=>'<input class="input" name="'+name+'" type="'+type+'" '+attr+'>';
  const pair=(a,b)=>'<div class="formgrid">'+a+b+'</div>';
  const body=field('Título',input('title','text','required minlength="3" maxlength="120"'))+
- pair(field('Hospedagem',select('property_type',typeOptions(rows,appLanguage,esc))),field('Espaço',select('space_kind',options(spaceNames))))+
+ pair(field('Hospedagem',select('property_type',typeOptions(rows,appLanguage,esc,original?.property_type))),field('Espaço',select('space_kind',options(spaceNames))))+
  pair(field('Modalidade',select('offer_mode',options(modeNames))),field('Hóspedes',input('guests','number','min="1" max="100" value="2" required')))+
  pair(field('Cidade',input('city','text','required maxlength="90"')),field('Estado / Região',input('state','text','maxlength="90"')))+
  field('País',input('country','text','required maxlength="90"'))+
@@ -81,6 +87,9 @@ export async function hostEditor(rows,original=null){
  if(original)for(const [key,v] of Object.entries(original))if(v!=null&&controls[key]&&key!=='amenities')controls[key].value=v;
  for(const c of form.querySelectorAll('[name=amenities]'))c.checked=!!original?.amenities?.includes(c.value);
  const sync=()=>{
+  const room={private_room:'private',shared_room:'shared'}[controls.property_type.value];
+  if(room)controls.space_kind.value=room;
+  controls.space_kind.disabled=!!room;
   const min=rows.find(x=>x.code===controls.property_type.value)?.minimum_nights||1;
   controls.min_nights.min=min;
   if(+controls.min_nights.value<min)controls.min_nights.value=min;
@@ -91,7 +100,7 @@ export async function hostEditor(rows,original=null){
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(form.dataset.inflight||!active())return;
   form.dataset.inflight='1';submit.disabled=true;form.setAttribute('aria-busy','true');alert.textContent='';
-  const data=new FormData(form),get=k=>String(data.get(k)||'').trim(),photo=data.get('photo');
+  const data=new FormData(form);data.set('space_kind',controls.space_kind.value);const get=k=>String(data.get(k)||'').trim(),photo=data.get('photo');
   let path;
   try{
    if(user?.id!==owner||!get('rights'))throw Error('Confira sua conta e a autorização.');

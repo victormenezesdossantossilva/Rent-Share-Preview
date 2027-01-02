@@ -1162,6 +1162,11 @@ async function prepareSingleNight(page){
  });
  await page.locator('#community-stays button').filter({hasText:'Anunciar hospedagem'}).click();
  const form=page.locator('#stay-editor');
+ const category=form.locator('[name=property_type]');
+ await expect(category).toHaveValue('multiproperty');
+ await expect(form.locator('[name=min_nights]')).toHaveValue('7');
+ await category.selectOption('apartment');
+ await form.locator('[name=min_nights]').fill('1');
  for(const [code,label] of [['en','Apartment'],['es','Departamento'],['pt','Apartamento']]){
   await page.evaluate(code=>translateSwapStay(code,false,document.getElementById('stay-editor')),code);
   await expect(form.locator('[name=property_type] option:checked')).toHaveText(label);
@@ -1911,6 +1916,8 @@ test('current service contract hides unavailable settings and avoids absent cata
   window.user={id:'a'};window.profile={id:'a',username:'tester',full_name:'QA'};
   window.sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
   window.sb.auth.getUser=async()=>({data:{user:{id:'a',email:'qa@example.test'}}});
+  // Reproduce a deployment whose schema predates the new category directory.
+  document.head.querySelector('meta[name="swapstay-services"]').content='rent_listing';
   const reads=[];
   window.sb.from=table=>{reads.push(table);const q=new Proxy({},{get:(_,key)=>key==='then'?done=>done({data:[],count:0}):()=>q});return q};
   await window.go('settings');
@@ -5418,3 +5425,52 @@ for(const kind of ['resort','offer']){
   await page.waitForFunction(url=>mailbox.revoked.includes(url),url,{timeout:2500});
  });
 }
+
+test('mailbox keeps composer and send button inside a compact viewport',async({page})=>{
+ await prepareMailbox(page);
+ await page.evaluate(()=>mailbox.visit('A'));
+ for(const [width,height] of [[360,760],[320,490],[390,350],[660,320]]){
+  await page.setViewportSize({width,height});
+  await expect.poll(()=>page.evaluate(()=>{
+   const nav=document.querySelector('#bottom')?.getBoundingClientRect();
+   const end=nav?.height?nav.top:innerHeight;
+   return ['#messageinput','#sendform button[type=submit]'].every(selector=>{
+    const el=document.querySelector(selector),r=el.getBoundingClientRect();
+    return r.width>=44&&r.height>=40&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=end+1&&
+      el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+   });
+  })).toBe(true);
+ }
+});
+test('profile story circles constrain portrait and landscape thumbnails',async({page})=>{
+ test.skip(!offlineQA,'Local layout fixture');
+ await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+ await enterPublicApp(page);
+ await page.evaluate(async()=>{
+  await window.__swapstayEnsureSecondaryScreens();
+  document.querySelector('#main').innerHTML='<div class="my-profile-highlights"><button class="my-highlight add"><span>+</span><small>Novo story</small></button>'+
+   ['40 100','200 60'].map(size=>'<button class="my-highlight"><span class="my-highlight-ring"><img src="data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+size+'"/>')+'"></span><small>Meu story (1)</small></button>').join('')+'</div>';
+ });
+ await expect.poll(()=>page.evaluate(()=>[...document.querySelectorAll('.my-highlight img')].every(el=>{
+  const r=el.getBoundingClientRect(),ring=el.parentNode.getBoundingClientRect();
+  return r.width>0&&Math.abs(r.width-r.height)<1&&ring.width===ring.height&&ring.width===document.querySelector('.my-highlight.add span').getBoundingClientRect().width&&
+   r.top>=ring.top&&r.bottom<=ring.bottom&&r.bottom<=el.parentNode.nextElementSibling.getBoundingClientRect().top&&getComputedStyle(el).objectFit==='cover';
+ }))).toBe(true);
+});
+
+test('Luma renders catalog links for members without exposing unsafe sources',async({page})=>{
+ await lumaIdentity(page,'catalog');
+ await page.evaluate(()=>{
+  sb.functions.invoke=async()=>({data:{conversation_id:'alice-thread',answer:'Opções de catálogo',catalog_resorts:[
+   {id:'example',name:'Chalé da Serra',website_url:'javascript:void(0)',cover_url:'data:text/html,blocked'},
+   {id:'example2',name:'Pousada da Serra',website_url:'https://example.org/'}
+  ]}});
+ });
+ await page.locator('#swapAiInput').fill('Me manda fotos e links');
+ await page.locator('#swapAiComposer').evaluate(f=>f.requestSubmit());
+ const cards=page.locator('.swap-ai-resort-card');
+ await expect(cards).toHaveCount(2);
+ await expect(cards.first().locator('a')).toHaveAttribute('href','https://swapstay.com.br/?openResort=example');
+ await expect(cards.first().locator('img')).toHaveCount(0);
+ await expect(cards.last().locator('a').last()).toHaveAttribute('href','https://example.org/');
+});
