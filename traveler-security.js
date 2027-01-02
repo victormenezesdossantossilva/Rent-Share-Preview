@@ -62,6 +62,30 @@ export function mountSecurity(root,client,owner,lang='pt'){
    if(!ticket.id||!ticket.totp?.qr_code?.startsWith('data:image/'))throw Error('qr');
    challenge(ticket.id,ticket.totp.qr_code);
   });
+  const inventory=document.createElement('div');
+  inventory.setAttribute('data-sessions','');
+  button(text('Ver sessões','View sessions','Ver sesiones'),async key=>{
+   inventory.replaceChildren();
+   status.textContent=text('Consultando sessões…','Checking sessions…','Consultando sesiones…');
+   const rows=await read(client.rpc('my_device_sessions'));
+   if(!await active(key))return;
+   if(!Array.isArray(rows)||rows.length>20||rows.filter(r=>r.current_session===true).length!==1)throw Error('sessions');
+   const list=document.createElement('ul');
+   const date=new Intl.DateTimeFormat(({pt:'pt-BR',en:'en',es:'es'})[lang]||'pt-BR',{dateStyle:'medium',timeStyle:'short'});
+   for(const row of rows){
+    const li=document.createElement('li');
+    const platform=['Android','iOS','macOS','Windows','Linux'].includes(row.platform)?row.platform:
+      text('Dispositivo não identificado','Unknown device','Dispositivo desconocido');
+    const label=row.current_session===true?text('Esta sessão','This session','Esta sesión'):text('Outra sessão','Other session','Otra sesión');
+    const parts=[label,platform];
+    if(row.started_at&&Number.isFinite(Date.parse(row.started_at)))parts.push(text('Início','Started','Inicio')+' '+date.format(new Date(row.started_at)));
+    if(row.expires_at&&Number.isFinite(Date.parse(row.expires_at)))parts.push(text('Expira','Expires','Vence')+' '+date.format(new Date(row.expires_at)));
+    li.textContent=parts.join(' · ');li.style.marginBlock='10px';list.append(li);
+   }
+   status.textContent=text('Até 20 sessões registradas. A lista não indica quem está online.','Up to 20 recorded sessions. This list does not show online status.','Hasta 20 sesiones registradas. La lista no indica quién está en línea.');
+   inventory.replaceChildren(list);
+  });
+  actions.append(inventory);
   button(text('Encerrar outras sessões','Sign out other sessions','Cerrar otras sesiones'),async key=>{
    if(!confirm(text('Encerrar as outras sessões desta conta?','Sign out other sessions of this account?','¿Cerrar las demás sesiones de esta cuenta?'))||!(await active(key)))return;
    const enrolled=factors.all?.length?factors.all:(factors.totp||[]);
@@ -72,6 +96,7 @@ export function mountSecurity(root,client,owner,lang='pt'){
     if(!verified||!(await active(key)))return;
    }
    await read(auth.signOut({scope:'others'}));
+   inventory.replaceChildren();
    if(await active(key))status.textContent=text('Renovação das demais sessões cancelada. O acesso atual delas expira com o token.','Other sessions will expire when their tokens expire.','Las demás sesiones caducarán al vencer sus tokens.');
   });
  }

@@ -73,3 +73,42 @@ test('administrative timeout discards a late operations request and releases its
  await expect(page.locator('[data-switches] button')).toHaveCount(0);
  expect(await page.evaluate(()=>[window.calls,window.released])).toEqual([1,1]);
 });
+for(const lang of ['pt','en','es'])test('device inventory is private, localized and drops old replies in '+lang,async({page})=>{
+ await page.setViewportSize({width:320,height:560});
+ await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8177/')?r.continue():r.abort());
+ await page.goto('http://127.0.0.1:8177/robots.txt');
+ await page.evaluate(async lang=>{
+  const {mountSecurity}=await import('/traveler-security.js');
+  const qa=window.qa={owner:'a',args:[]};
+  const ok=data=>Promise.resolve({data});
+  const auth={getSession:()=>ok({session:{user:{id:qa.owner}}}),mfa:{listFactors:()=>ok({all:[],totp:[]})},
+    signOut:async({scope})=>{qa.scope=scope;return {error:null}}};
+  const db={auth,rpc:async(...args)=>{
+   qa.args.push(args);
+   if(qa.stall)await new Promise(done=>qa.finish=done);
+   return ok([{current_session:true,platform:'Android',started_at:'2027-01-02T01:00:00Z'},
+    {current_session:false,platform:'DO-NOT-RENDER',raw:'DO-NOT-RENDER',expires_at:'2030-01-03T12:30:00Z'}]);
+  }};
+  mountSecurity(document.body,db,'a',lang);
+ },lang);
+ await page.locator('summary').click();
+ await page.locator('button').click();
+ const view=page.getByRole('button',{name:/Ver sess|View sessions|Ver sesiones/});
+ await view.click();
+ const items=page.locator('[data-sessions] li');
+ await expect(items).toHaveCount(2);
+ await expect(items.first()).toContainText(({pt:'Esta sessão',en:'This session',es:'Esta sesión'})[lang]);
+ await expect(items.first()).toContainText('Android');
+ await expect(page.locator('body')).not.toContainText('DO-NOT-RENDER');
+ expect(await page.evaluate(()=>qa.args)).toEqual([['my_device_sessions']]);
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:/Encerrar outras|Sign out other|Cerrar otras/}).click();
+ await expect(items).toHaveCount(0);
+ expect(await page.evaluate(()=>qa.scope)).toBe('others');
+ await page.evaluate(()=>qa.stall=true);
+ await view.click();
+ await page.waitForFunction(()=>!!qa.finish);
+ await page.evaluate(()=>{qa.owner='b';window.dispatchEvent(new Event('ss-account-change'));qa.finish()});
+ await expect(page.locator('details')).toHaveCount(0);
+ expect(await page.evaluate(()=>localStorage.length)).toBe(0);
+});

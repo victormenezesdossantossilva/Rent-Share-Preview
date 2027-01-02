@@ -1139,7 +1139,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270101-global-v39');
+const staysModule=()=>import('./stays.js?v=20270102-global-v40');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -4528,14 +4528,14 @@ if(page==='settings'&&authenticatedUser?.id){
  box.onchange=()=>{box.checked=!!window.ssSetMetrics?.(authenticatedUser.id,box.checked)};
  $('main').append(label);
  const securityOwner=authenticatedUser.id;
- import('./traveler-security.js?v=2').then(m=>{
+ import('./traveler-security.js?v=3').then(m=>{
   if(currentPage()&&label.isConnected&&user?.id===securityOwner)m.mountSecurity($('main'),sb,securityOwner,appLanguage);
  }).catch(()=>{if(currentPage())toast('Não foi possível iniciar a central de segurança.')});
  if(supportsService('erase-account')){
  const remove=document.createElement('button');
  remove.id='eraseAccount';remove.type='button';remove.className='btn light';
  remove.textContent=({pt:'Excluir conta',en:'Delete account',es:'Eliminar cuenta'})[appLanguage]||'Excluir conta';
- remove.onclick=()=>import('./account-erasure.js?v=4').then(m=>m.showErasure(authenticatedUser.id,appLanguage)).catch(()=>toast('SwapStay • '+({pt:'Tente novamente',en:'Try again',es:'Vuelve a intentarlo'})[appLanguage]));
+ remove.onclick=()=>import('./account-erasure.js?v=5').then(m=>m.showErasure(authenticatedUser.id,appLanguage)).catch(()=>toast('SwapStay • '+({pt:'Tente novamente',en:'Try again',es:'Vuelve a intentarlo'})[appLanguage]));
  $('main').append(remove);
  }
 }

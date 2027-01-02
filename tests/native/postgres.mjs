@@ -77,6 +77,7 @@ try{
  await (await import("./release.mjs")).verifyRelease(c,read,a,b);
  await (await import("./console.mjs")).verifyConsole(c,read,a,b);
  await (await import("./assurance.mjs")).verifyAssurance(c,read,a,b);
+ await (await import("./protected-actions.mjs")).verifyProtectedActions(c,read,a,b);
 }catch(e){
  if(existsSync(dir+'/server.log'))console.error(read(dir+'/server.log'));throw e;
 }finally{
