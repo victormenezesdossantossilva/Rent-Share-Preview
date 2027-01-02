@@ -62,6 +62,29 @@ export function mountSecurity(root,client,owner,lang='pt'){
    if(!ticket.id||!ticket.totp?.qr_code?.startsWith('data:image/'))throw Error('qr');
    challenge(ticket.id,ticket.totp.qr_code);
   });
+  button(text('Baixar meus dados','Download my data','Descargar mis datos'),async key=>{
+   if(!confirm(text(
+    'Gerar um JSON com perfil, preferências, consentimento da Luma, buscas, textos de posts e comentários, mensagens enviadas, anúncios, reservas e solicitações de troca? Sem anexos ou documentos. Salve apenas em um dispositivo privado.',
+    'Create a JSON file with your profile, preferences, Luma consent, searches, post and comment text, sent messages, listings, bookings and exchange requests? No attachments or documents. Save only on a private device.',
+    '¿Crear un JSON con perfil, preferencias, consentimiento de Luma, búsquedas, textos de publicaciones y comentarios, mensajes enviados, anuncios, reservas y solicitudes de intercambio? Sin adjuntos ni documentos. Guárdalo solo en un dispositivo privado.')))return;
+   const valid=()=>key===revision&&panel.isConnected&&panel.open;
+   if(!await active(key))return;
+   const principal=(await read(auth.getUser())).user;
+   if(principal?.id!==owner||!await active(key))return;
+   const session=(await read(auth.getSession())).session;
+   if(session?.user?.id!==owner)return;
+   if(principal.factors?.some(f=>f.status==='verified')&&
+      !await requireAuthenticator(auth,{...session,user:principal},lang,valid))return;
+   if(!await active(key))return;
+   try{
+    const {downloadMemberData}=await import('./member-export.js?v=1');
+    await downloadMemberData(client,owner,()=>active(key),status,text);
+   }catch(error){
+    if(!valid())return;
+    status.textContent=error.message==='size'?text('O arquivo é grande demais para este download. Solicite a cópia ao suporte.','This file is too large to download here. Request a copy from support.','El archivo es demasiado grande. Solicita una copia a soporte.'):
+     text('A cópia não foi concluída. Confira sua sessão e tente novamente.','Copy incomplete. Check your session and retry.','Copia incompleta. Comprueba tu sesión e inténtalo de nuevo.');
+   }
+  });
   const inventory=document.createElement('div');
   inventory.setAttribute('data-sessions','');
   button(text('Ver sessões','View sessions','Ver sesiones'),async key=>{

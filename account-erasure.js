@@ -31,7 +31,7 @@ export function showErasure(account,lang){
    pwd.value='';
    if(!session?.access_token||session.user?.id!==account||window.user?.id!==account||!form.isConnected){msg.textContent=t[6];return}
    if(session.user.factors?.some(f=>f.status==='verified')){
-    const {requireAuthenticator}=await import('./traveler-security.js?v=3');
+    const {requireAuthenticator}=await import('./traveler-security.js?v=4');
     session=await requireAuthenticator(client.auth,session,lang,()=>form.isConnected&&window.user?.id===account);
     if(!session?.access_token||session.user?.id!==account||!form.isConnected||window.user?.id!==account){msg.textContent=t[6];return}
    }
