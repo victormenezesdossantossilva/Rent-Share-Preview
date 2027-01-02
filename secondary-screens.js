@@ -1139,7 +1139,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270101-global-v36');
+const staysModule=()=>import('./stays.js?v=20270101-global-v38');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -4527,6 +4527,10 @@ if(page==='settings'&&authenticatedUser?.id){
  label.append(box,({pt:'Compartilhar métricas de uso desta conta neste navegador',en:'Share usage metrics for this account on this browser',es:'Compartir métricas de esta cuenta en este navegador'})[appLanguage]);
  box.onchange=()=>{box.checked=!!window.ssSetMetrics?.(authenticatedUser.id,box.checked)};
  $('main').append(label);
+ const securityOwner=authenticatedUser.id;
+ import('./traveler-security.js?v=1').then(m=>{
+  if(currentPage()&&label.isConnected&&user?.id===securityOwner)m.mountSecurity($('main'),sb,securityOwner,appLanguage);
+ }).catch(()=>{if(currentPage())toast('Não foi possível iniciar a central de segurança.')});
  if(supportsService('erase-account')){
  const remove=document.createElement('button');
  remove.id='eraseAccount';remove.type='button';remove.className='btn light';
