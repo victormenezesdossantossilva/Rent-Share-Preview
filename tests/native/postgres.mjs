@@ -74,6 +74,7 @@ try{
  assert.equal(await value(c,'select count(*)::int from app_private.erasure_outbox'),0);
  console.log('Service-only review, concurrent duplicate prevention and preserved session, accounts and files passed');
  await verifyRentals(c,other,read,a,b);
+ await (await import("./release.mjs")).verifyRelease(c,read,a,b);
 }catch(e){
  if(existsSync(dir+'/server.log'))console.error(read(dir+'/server.log'));throw e;
 }finally{

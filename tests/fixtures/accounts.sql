@@ -18,7 +18,7 @@ create schema app_private;create schema auth;create schema storage;
  create table listings(id uuid,owner_id uuid);
  create table rental_bookings(listing_id uuid,renter_id uuid,status text);
  create table exchange_requests(listing_id uuid,requester_id uuid,status text,offered_week_id uuid);
- create table weeks(id uuid,ownership_id uuid); create table ownerships(id uuid,owner_id uuid);
+ create table weeks(id uuid primary key,ownership_id uuid); create table ownerships(id uuid,owner_id uuid);
  create table posts(id uuid,author_id uuid);create table post_reports(post_id uuid,reporter_id uuid,status text);
  create table storage.objects(bucket_id text,name text,owner_id text,owner uuid);
  grant select(id) on profiles to authenticated;
