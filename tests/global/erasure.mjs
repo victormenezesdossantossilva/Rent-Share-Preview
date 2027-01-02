@@ -66,7 +66,7 @@ try{
  // Reproduce a provider refusing Auth deletion while a file remains owned.
  await db.exec('alter table storage.objects add constraint fixture_owner_fk foreign key(owner) references auth.users(id) on delete restrict');
  await db.exec(`update storage.objects set owner='${a}' where owner_id='${a}'`);
- await assert.rejects(db.exec(`delete from auth.users where id='${a}'`),e=>e.code==='23503');
+ await assert.rejects(db.exec(`delete from auth.users where id='${a}'`),e=>['23503','23001'].includes(e.code)&&e.constraint==='fixture_owner_fk');
  assert.equal(await q('select count(*)::int from app_private.erasure_outbox'),0);
  assert.equal(await q('select count(*)::int from profiles'),2);
  assert.equal(await q('select count(*)::int from storage.objects'),2);
@@ -127,8 +127,8 @@ try{
 }finally{await db.close()}
 
 const origin='https://example.test',now=Math.floor(Date.now()/1000);
-let calls=[],gate='ready',file=null,revoked=false,refused=false;
-const admin={auth:{getUser:async()=>({data:{user:{id:a}}}),admin:{
+let factors=[],calls=[],gate='ready',file=null,revoked=false,refused=false;
+const admin={auth:{getUser:async()=>({data:{user:{id:a,factors}}}),admin:{
  signOut:async()=>{calls.push('signOut');return {error:revoked}},
  deleteUser:async(id,soft)=>{calls.push([id,soft]);return {error:refused}}}},
  rpc:async(proc,args)=>{if(proc==='erasure_prepare'){assert.equal(args.subject,a);return {data:gate}}return {data:file?[file]:[]}},
@@ -143,6 +143,10 @@ assert.equal((await request({from:'https://wrong.test'})).status,403);
 assert.equal((await request({body:{confirm:'EXCLUIR',id:b}})).status,400);
 for(const claims of [{sub:b},{exp:now-1},{amr:[]},{amr:[{method:'password',timestamp:now-170}]}])
  assert.equal((await request({claims})).status,401);
+factors=[{status:'verified'}];
+assert.equal((await request({claims:{aal:'aal1'}})).status,401);assert.deepEqual(calls,[]);
+gate='files_review';assert.equal((await request({claims:{aal:'aal2'}})).status,202);assert.deepEqual(calls,[]);
+factors=[];
 gate='groups';assert.equal((await request()).status,409);assert.deepEqual(calls,[]);
 gate='files_review';assert.equal((await request()).status,202);assert.deepEqual(calls,[]);
 gate='ready';revoked=true;assert.equal((await request()).status,503);assert.deepEqual(calls,['signOut']);

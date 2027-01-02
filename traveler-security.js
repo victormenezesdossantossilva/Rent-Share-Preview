@@ -64,6 +64,13 @@ export function mountSecurity(root,client,owner,lang='pt'){
   });
   button(text('Encerrar outras sessões','Sign out other sessions','Cerrar otras sesiones'),async key=>{
    if(!confirm(text('Encerrar as outras sessões desta conta?','Sign out other sessions of this account?','¿Cerrar las demás sesiones de esta cuenta?'))||!(await active(key)))return;
+   const enrolled=factors.all?.length?factors.all:(factors.totp||[]);
+   if(enrolled.some(f=>f.status==='verified')){
+    const session=(await read(auth.getSession())).session;
+    if(session?.user?.id!==owner)return;
+    const verified=await requireAuthenticator(auth,{...session,user:{...session.user,factors:enrolled}},lang,()=>key===revision&&panel.isConnected&&panel.open);
+    if(!verified||!(await active(key)))return;
+   }
    await read(auth.signOut({scope:'others'}));
    if(await active(key))status.textContent=text('Renovação das demais sessões cancelada. O acesso atual delas expira com o token.','Other sessions will expire when their tokens expire.','Las demás sesiones caducarán al vencer sus tokens.');
   });
@@ -73,4 +80,88 @@ export function mountSecurity(root,client,owner,lang='pt'){
   if(panel.open)button(text('Consultar segurança','Check security','Consultar seguridad'),load);
  };
  return panel;
+}
+
+// Used by regular login and by the separate, in-memory password session for erasure.
+export async function requireAuthenticator(auth,session,lang='pt',valid=()=>true){
+ const t=(pt,en,es)=>({pt,en,es}[lang]||pt),owner=session?.user?.id;
+ if(!owner||!valid())return null;
+ const factors=session.user.factors?.filter(f=>f.status==='verified')||[];
+ if(!factors.length)return session;
+ const read=async request=>{const result=await request;if(result?.error||!result?.data)throw Error('session');return result.data};
+ const current=async()=>{
+  const active=(await read(auth.getSession())).session;
+  return valid()&&active?.user?.id===owner?active:null;
+ };
+ const confirmed=async()=>{
+  // A different tab can replace a token for the same account during the SDK call.
+  const before=await current();
+  if(!before?.access_token)return null;
+  const level=await read(auth.mfa.getAuthenticatorAssuranceLevel());
+  if(level.currentLevel!=='aal2')return null;
+  const after=await current();
+  return after?.access_token===before.access_token?after:null;
+ };
+ const strong=await confirmed();
+ if(strong)return strong;
+ const choices=factors.filter(f=>f.factor_type==='totp'&&f.id);
+ if(!(await current()))return null;
+ return new Promise(resolve=>{
+  const el=name=>document.createElement(name),dialog=el('dialog'),form=el('form'),title=el('h2'),status=el('p');
+  const code=el('input'),ok=el('button'),cancel=el('button'),choice=el('select'),label=el('label');
+  const guarded=()=>valid()&&dialog.isConnected&&!done;
+  let done=false;
+  const end=result=>{
+   if(done)return;
+   done=true;code.value='';window.removeEventListener('ss-account-change',abort);
+   subscription?.unsubscribe();dialog.close();dialog.remove();resolve(result);
+  };
+  const abort=()=>end(null);
+  let subscription;
+  dialog.setAttribute('data-no-translate','');dialog.setAttribute('aria-labelledby','ss-authenticator-title');
+  dialog.style.cssText='width:min(390px,92vw);box-sizing:border-box;max-height:90dvh;overflow:auto;border:1px solid #dce4ef;border-radius:22px;padding:24px;background:white;color:#142451;box-shadow:0 22px 90px #14245144';
+  title.id='ss-authenticator-title';title.textContent=t('Confirme seu acesso','Verify your sign-in','Confirma tu acceso');
+  title.style.cssText='font-size:21px;margin:0';
+  status.setAttribute('role','alert');status.style.margin='0';
+  code.type='text';code.inputMode='numeric';code.autocomplete='one-time-code';code.maxLength=6;code.required=true;
+  code.pattern='[0-9]{6}';code.className='input';code.autofocus=true;
+  code.style.cssText='width:100%;box-sizing:border-box;font-size:20px;letter-spacing:.25em;margin-top:8px';
+  label.textContent=t('Código de seis dígitos do autenticador','Six-digit authenticator code','Código de seis dígitos del autenticador');
+  label.append(code);
+  ok.type='submit';ok.className='btn blue';ok.textContent=t('Confirmar','Confirm','Confirmar');
+  cancel.type='button';cancel.className='btn light';cancel.textContent=t('Cancelar','Cancel','Cancelar');
+  form.style.cssText='display:grid;gap:14px;text-align:left';
+  form.append(title);
+  if(choices.length){
+   choice.setAttribute('aria-label',t('Autenticador','Authenticator','Autenticador'));
+   for(const [i,f] of choices.entries())choice.add(new Option(f.friendly_name||'TOTP '+(i+1),f.id));
+   if(choices.length>1)form.append(choice);
+   form.append(label,ok);
+  }else status.textContent=t('Método indisponível. Entre em contato com o suporte.','Method unavailable. Contact support.','Método no disponible. Contacta con soporte.');
+  form.append(status,cancel);dialog.append(form);document.body.append(dialog);
+  dialog.oncancel=e=>{e.preventDefault();abort()};cancel.onclick=abort;
+  dialog.onclose=abort;
+  dialog.onkeydown=e=>{if(e.key==='Escape')e.stopPropagation()};
+  window.addEventListener('ss-account-change',abort);
+  subscription=auth.onAuthStateChange((event,next)=>{
+   if(event==='SIGNED_OUT'||next?.user?.id!==owner)abort();
+  }).data.subscription;
+  form.onsubmit=async e=>{
+   e.preventDefault();if(!guarded()||ok.disabled||!choices.length||!/^\d{6}$/.test(code.value))return;
+   const digits=code.value;code.value='';ok.disabled=true;choice.disabled=true;status.textContent='';
+   try{
+    if(!await current()||!guarded())return abort();
+    const result=await read(auth.mfa.challengeAndVerify({factorId:choice.value,code:digits}));
+    if(result.user?.id!==owner||!guarded())return abort();
+    const verified=await confirmed();
+    if(!verified||!guarded())return abort();
+    end(verified);
+   }catch{
+    if(!guarded())return abort();
+    status.textContent=t('Não foi possível confirmar. Confira o código e a conexão.','Check your code and connection and try again.','Revisa el código y la conexión e inténtalo de nuevo.');
+    ok.disabled=false;choice.disabled=false;code.focus();
+   }
+  };
+  if(!done)dialog.showModal();
+ });
 }

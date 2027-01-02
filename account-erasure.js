@@ -27,9 +27,14 @@ export function showErasure(account,lang){
    if(!current?.email||current.id!==account||!form.isConnected){msg.textContent=t[6];return}
    client=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{storageKey:'ss-erasure',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
    const auth=await client.auth.signInWithPassword({email:current.email,password:pwd.value});
-   const session=auth?.data?.session;
+   let session=auth?.data?.session;
    pwd.value='';
    if(!session?.access_token||session.user?.id!==account||window.user?.id!==account||!form.isConnected){msg.textContent=t[6];return}
+   if(session.user.factors?.some(f=>f.status==='verified')){
+    const {requireAuthenticator}=await import('./traveler-security.js?v=2');
+    session=await requireAuthenticator(client.auth,session,lang,()=>form.isConnected&&window.user?.id===account);
+    if(!session?.access_token||session.user?.id!==account||!form.isConnected||window.user?.id!==account){msg.textContent=t[6];return}
+   }
    const response=await fetch(SUPA_URL+'/functions/v1/erase-account',{
     method:'POST',cache:'no-store',redirect:'error',credentials:'omit',
     headers:{Authorization:'Bearer '+session.access_token,apikey:SUPA_KEY,'Content-Type':'application/json'},

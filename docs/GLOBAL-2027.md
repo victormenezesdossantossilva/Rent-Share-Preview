@@ -116,6 +116,12 @@ Testar e registrar o resultado no fim de cada fase. Uma frente pode ter trabalho
 99. Teste de ponta a ponta da jornada do viajante.
 100. Homologação somente com evidências e dependências resolvidas.
 
+## Complemento aprovado por Victor
+
+101. Minha Central SwapStay e SwapStay Executive. Reorganizar os dois painéis com protótipos visuais premium, sem duplicar configurações de perfil. Integrar o Executive ao CRM com acesso exclusivo de Victor e autorização no servidor. Exibir consumo real de banco, mídia, tráfego, processamento e Luma. Permitir ajustar alertas preventivos. Projetar consumo somente com medições suficientes. Dados indisponíveis devem aparecer como indisponíveis.
+
+O complemento mantém a ordem das fases e os 100 critérios originais. Nas frentes 18 e 84, prever compressão de mídias, limites de vídeo, paginação, cache, tratamento assíncrono e expiração de Stories observando a retenção. Nenhuma compra automática. A economia continua nas frentes 55 e 56, com teto social de 50 SC por dia e preservação dos limites por atividade. Qualquer mudança do nível de raciocínio depende de autorização prévia de Victor.
+
 ## Regras de produto
 
 Verificado exige identidade aprovada e vigência paga, exceto Global com identidade aprovada. Fundador não recebe Verificado automático. Remover o selo vencido sem apagar a identidade. Pagamento mensal integral de R$ 29,90, com 50% de desconto em reais totalizando R$ 14,95 ou valor integral em moedas de 2.990 SC. Renovação autorizada, cancelamento e proteção contra cobrança duplicada. Sem resgate com custos externos descobertos.
