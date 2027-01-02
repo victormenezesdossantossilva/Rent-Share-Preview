@@ -16,7 +16,7 @@ export async function quotedRental(req,user,supabase,json){
   p_listing_id:b.listing_id,p_expected_price:b.price,p_start_date:b.start_date,p_end_date:b.end_date
  });
  if(error){
-  const conflicts=['rental_quote_changed','listing_changed_retry','listing_unavailable','listing_not_found','week_already_booked'];
+  const conflicts=['week_rights_required','market_paused','market_terms_required','session_required','rental_quote_changed','listing_changed_retry','listing_unavailable','listing_not_found','week_already_booked'];
   if(conflicts.includes(error.message))return json({error:error.message},409);
   if(['cannot_rent_own_listing','invalid_rental_quote'].includes(error.message))return json({error:error.message},400);
   return json({error:'booking_unavailable'},503);

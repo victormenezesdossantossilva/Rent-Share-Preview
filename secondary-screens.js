@@ -1139,7 +1139,7 @@ async function openCustomGroupRoom(groupId){
 
 }
 
-const staysModule=()=>import('./stays.js?v=20270102-global-v42');
+const staysModule=()=>import('./stays.js?v=20270102-global-v43');
 let stayFilters={};
 async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
@@ -2033,6 +2033,12 @@ async function renderWeeks(){
  '<section class="account-list-section"><div class="account-section-heading"><div><h2>Períodos cadastrados</h2><p>Altere a disponibilidade ou publique uma oferta.</p></div><span class="account-count">'+weeks.length+'</span></div>'+
  (weeks.map(w=>'<article class="week-period-card"><div class="week-period-icon">▦</div><div class="week-period-info"><h3>'+esc(w.ownerships?.resorts?.name||'Resort')+'</h3><p>'+date(w.start_date)+' – '+date(w.end_date)+'</p><small>'+esc([w.ownerships?.resorts?.city,w.ownerships?.resorts?.state].filter(Boolean).join(', '))+'</small></div><span class="request-status '+(w.status==='available'?'positive':'waiting')+'">'+esc(w.status==='available'?'Disponível':w.status)+'</span><div class="week-period-actions"><button class="btn light sm" data-weekstatus="'+w.id+'" data-status="'+w.status+'" '+(['available','reserved'].includes(w.status)?'':'disabled')+'>Alterar status</button><button class="btn blue sm" data-publishweek="'+w.id+'">Publicar oferta</button>'+(listingByWeek.get(w.id)?.listing_type==='exchange'&&listingByWeek.get(w.id)?.status==='active'?(((listingByWeek.get(w.id)?.desired_regions||[]).length||(listingByWeek.get(w.id)?.desired_resort_ids||[]).length)?'<button class="btn light sm" data-findmatches="'+listingByWeek.get(w.id).id+'">✦ Ver matches</button>':'<button class="btn light sm" data-editmatchprefs="'+listingByWeek.get(w.id).id+'">Definir destinos</button>'):'')+'</div></article>').join('')||'<div class="account-empty">Nenhuma semana cadastrada. Adicione um período para começar.</div>')+'</section></div>'
  const root=$('main').querySelector('.account-page-hero');
+ const area=root?.closest('[data-week-page]'),member=user.id;
+ void import('./market-terms.js?v=1').then(m=>{
+  if(!current()||!area?.isConnected)return;
+  m.mountMarketTerms(area,sb,member,appLanguage,current);
+  m.attachWeekChecks(area,sb,member,appLanguage,current);
+ }).catch(()=>{if(current())toast('Não foi possível carregar os termos.')});
  void staysModule().then(m=>current()&&root?.isConnected?m.myOffers(root):undefined).catch(()=>{if(root?.isConnected)toast('Não foi possível listar suas hospedagens.')});
  }catch(error){if(current())throw error}
 }
@@ -4534,6 +4540,9 @@ if(page==='settings'&&authenticatedUser?.id){
  box.onchange=()=>{box.checked=!!window.ssSetMetrics?.(authenticatedUser.id,box.checked)};
  $('main').append(label);
  const securityOwner=authenticatedUser.id;
+ import('./market-terms.js?v=1').then(m=>{
+  if(currentPage()&&label.isConnected)m.mountMarketTerms($('main'),sb,securityOwner,appLanguage,currentPage);
+ }).catch(()=>{if(currentPage())toast('Não foi possível carregar os termos.')});
  import('./traveler-security.js?v=5').then(m=>{
   if(currentPage()&&label.isConnected&&user?.id===securityOwner)m.mountSecurity($('main'),sb,securityOwner,appLanguage);
  }).catch(()=>{if(currentPage())toast('Não foi possível iniciar a central de segurança.')});
