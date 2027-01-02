@@ -1,7 +1,7 @@
 import {pathToFileURL} from 'node:url';
 import '../public-health.js';
 export const {checkHealth}=globalThis.SwapStayHealth;
-export async function runHealth(check=checkHealth,alert=console.error,sleep=ms=>new Promise(done=>setTimeout(done,ms))){
+export async function runHealth(check=()=>checkHealth(fetch,undefined,true),alert=console.error,sleep=ms=>new Promise(done=>setTimeout(done,ms))){
  for(let attempt=1;attempt<=3;attempt++){
   try{return await check()}
   catch{if(attempt<3)await sleep(15000)}

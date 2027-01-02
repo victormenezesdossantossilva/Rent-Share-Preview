@@ -52,3 +52,24 @@ test('security center only verifies the owner and clears enrollment on account c
  await page.evaluate(()=>window.dispatchEvent(new Event('ss-account-change')));
  await expect(page.locator('details')).toHaveCount(0);
 });
+test('administrative timeout discards a late operations request and releases its subscription',async({page})=>{
+ await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8177/')?r.continue():r.abort());
+ await page.goto('http://127.0.0.1:8177/robots.txt');
+ await page.evaluate(async()=>{
+  const doc=new DOMParser().parseFromString(await (await fetch('/luma-crm.html')).text(),'text/html');
+  document.body.replaceChildren(doc.querySelector('#releaseControls'));
+  window.calls=0;window.released=0;window.allowed=false;
+  const db={auth:{onAuthStateChange(){return {data:{subscription:{unsubscribe(){window.released++}}}}}},
+   rpc:()=>{window.calls++;return new Promise(done=>window.finish=()=>done({data:{flags:{rentals:true}}}))}};
+  const m=await import('/operations-console.js');
+  window.dispose=m.bindOperations(document.querySelector('details'),db,'owner',()=>window.allowed);
+ });
+ await page.locator('summary').click();
+ await page.locator('[data-refresh]').click();
+ expect(await page.evaluate(()=>window.calls)).toBe(0);
+ await page.evaluate(()=>window.allowed=true);
+ await page.locator('[data-refresh]').click();
+ await page.evaluate(()=>{window.dispose();window.dispose();window.finish()});
+ await expect(page.locator('[data-switches] button')).toHaveCount(0);
+ expect(await page.evaluate(()=>[window.calls,window.released])).toEqual([1,1]);
+});

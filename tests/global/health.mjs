@@ -25,3 +25,17 @@ await checkHealth(async(url,opts)=>{
 });
 assert.deepEqual(paths,['/','/app.js','/sw.js']);
 console.log('Persistent failure emitted one redacted alert. Transient failure recovered without alert.');
+const full=async(url,opts)=>{
+ assert.equal(url.origin,'https://swapstay.com.br');
+ assert.equal(opts.credentials,'omit');
+ assert.equal(url.searchParams.get('ss_health'),'1');
+ if(url.pathname==='/manifest.webmanifest')return new Response(readFileSync('manifest.webmanifest'),{headers:{'Content-Type':'application/manifest+json; charset=utf-8'}});
+ return request(url);
+};
+assert.match(await checkHealth(full,undefined,true),/global-v/);
+for(const path of ['/auth-screens.20261227.js','/secondary-screens.js','/manifest.webmanifest']){
+ const damaged=(url,opts)=>url.pathname===path?
+  new Response('{}',{headers:{'Content-Type':path.endsWith('.js')?'text/javascript':'application/json'}}):full(url,opts);
+ await assert.rejects(checkHealth(damaged,undefined,true),/release|manifest/);
+}
+console.log('Scheduled probe checks login, recovery, secondary screens and install manifest');
