@@ -142,7 +142,7 @@ export async function onboardingPage(){
    if(done.data!==true)throw new Error('O banco não confirmou a conclusão do cadastro.');
    profile={...(profile||{}),id:user.id,account_roles:roles,onboarding_completed:true};
    try{
-    const fresh=await run(sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at,updated_at').eq('id',user.id).single(),'Abrindo sua página inicial…');
+    const fresh=await run(sb.from('profile_directory').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at,updated_at').eq('id',user.id).single(),'Abrindo sua página inicial…');
     if(!fresh.error&&fresh.data)profile={...profile,...fresh.data};
    }catch(profileReadError){console.warn('Perfil concluído; leitura complementar pendente:',profileReadError);}
    try{await loadBase();}catch(dataError){console.warn('Cadastro concluído; dados complementares serão carregados depois:',dataError);}

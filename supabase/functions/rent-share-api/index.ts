@@ -13,7 +13,7 @@ Deno.serve(async(req)=>{
  if(re||allowed!==true) return json({error:"rate_limited"},429);
  try{
   if(op==="health") return json({ok:true,service:"rent-share-api",user_id:user.id});
-  if(op==="me"){const {data,error}=await supabase.from("profiles").select("id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at").eq("id",user.id).single();if(error)return json({error:"profile_error"},500);return json({profile:data});}
+  if(op==="me"){const {data,error}=await supabase.from("profile_directory").select("id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at").eq("id",user.id).single();if(error)return json({error:"profile_error"},500);return json({profile:data});}
   if(op==="recommendations"){const {data,error}=await supabase.rpc("recommendation_scores",{p_user_id:user.id});if(error)return json({error:"recommendation_error"},500);return json({recommendations:data??[]});}
   if(op==="send_exchange_request"){if(req.method!=="POST")return json({error:"method_not_allowed"},405);const b=await req.json();const {data,error}=await supabase.rpc("send_exchange_request",{p_listing_id:b.listing_id,p_offered_week_id:b.offered_week_id??null,p_message:b.message??null});if(error)return json({error:error.message},400);return json({request:data});}
   if(op==="respond_exchange_request"){if(req.method!=="POST")return json({error:"method_not_allowed"},405);const b=await req.json();if(!["accepted","rejected"].includes(b.decision))return json({error:"invalid_decision"},400);const {data,error}=await supabase.rpc("respond_exchange_request",{p_request_id:b.request_id,p_decision:b.decision});if(error)return json({error:error.message},400);return json({request:data});}

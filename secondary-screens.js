@@ -888,8 +888,8 @@ async function socialSearch(byPlace=false){
  const pattern='%'+term.replace(/[%_*,()"\\]/g,' ').trim()+'%';
  try{
   const [pr,po,st,re]=await Promise.all([
-   sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge').or('full_name.ilike.'+pattern+',username.ilike.'+pattern+',city.ilike.'+pattern+',state.ilike.'+pattern+',country.ilike.'+pattern).limit(20),
-   sb.from('posts').select('id,author_id,content,media_url,location,hashtags,created_at,profiles!posts_author_id_fkey(full_name,username,avatar_url,has_verified_badge)').or('content.ilike.'+pattern+',location.ilike.'+pattern).order('created_at',{ascending:false}).limit(30),
+   sb.from('profile_directory').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge').or('full_name.ilike.'+pattern+',username.ilike.'+pattern+',city.ilike.'+pattern+',state.ilike.'+pattern+',country.ilike.'+pattern).limit(20),
+   sb.from('posts').select('id,author_id,content,media_url,location,hashtags,created_at,profiles!posts_author_id_fkey(full_name,username,avatar_url)').or('content.ilike.'+pattern+',location.ilike.'+pattern).order('created_at',{ascending:false}).limit(30),
    sb.from('stories').select('id,author_id,caption,media_url,media_type,created_at,profiles!stories_author_id_fkey(full_name,username,avatar_url)').gt('expires_at',new Date().toISOString()).ilike('caption',pattern).order('created_at',{ascending:false}).limit(12),
    sb.from('resorts').select('id,name,city,state,cover_url,model').eq('is_catalog',true).or('name.ilike.'+pattern+',city.ilike.'+pattern+',state.ilike.'+pattern).limit(15)
   ]);
@@ -1094,7 +1094,7 @@ async function openCustomGroupRoom(groupId){
  if(commentsResult.error)throw commentsResult.error;if(reactionsResult.error)throw reactionsResult.error;
  const comments=commentsResult.data||[],reactions=reactionsResult.data||[];
  const profileIds=[...new Set([...postRows.map(row=>row.author_id),...comments.map(row=>row.author_id),...memberRows.map(row=>row.user_id),group.creator_id].filter(Boolean))];
- const profilesResult=profileIds.length?await sb.from('profiles').select('id,full_name,username,avatar_url,has_verified_badge').in('id',profileIds):{data:[],error:null};
+ const profilesResult=profileIds.length?await sb.from('profile_directory').select('id,full_name,username,avatar_url,has_verified_badge').in('id',profileIds):{data:[],error:null};
  if(!ready())return;
  if(profilesResult.error)throw profilesResult.error;
  const profileById=new Map((profilesResult.data||[]).map(row=>[row.id,row]));
@@ -1145,7 +1145,7 @@ async function hostPropertyDetails(id){
  const stays=await staysModule(),types=await stays.getTypes(sb);
  const result=await sb.from('host_properties').select(types.length?stays.fields:stays.baseFields).eq('id',id).eq('publication_status','published').maybeSingle();
  if(result.error)throw result.error;if(!result.data){toast('Esta propriedade não está disponível.');return;}
- const p=result.data,owner=await sb.from('profiles').select('id,full_name,username,avatar_url,has_verified_badge').eq('id',p.owner_id).maybeSingle();
+ const p=result.data,owner=await sb.from('profile_directory').select('id,full_name,username,avatar_url,has_verified_badge').eq('id',p.owner_id).maybeSingle();
  if(owner.error)throw owner.error;
  const host=owner.data||{},photos=p.photo_urls||[],place=[p.city,p.state,p.country].filter(Boolean).join(', ');
  const mapUrl='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(place);
@@ -1738,7 +1738,7 @@ async function publicProfileModal(id){
  const seq=++publicProfileSequence,route=navigationVersion,account=viewer();
  const current=()=>seq===publicProfileSequence&&route===navigationVersion&&account===viewer()&&!window.__ssSignedOut;
  try{
-  const [pr,rr,fc,fg,followState,postsResult,storiesResult]=await Promise.all([sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at').eq('id',id).maybeSingle(),sb.from('user_reviews').select('id,reviewer_id,rating,title,review,review_type,created_at').eq('reviewed_user_id',id).eq('visibility','published').order('created_at',{ascending:false}).limit(12),sb.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',id),sb.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',id),user&&user.id!==id?sb.from('follows').select('follower_id').eq('follower_id',user.id).eq('following_id',id).maybeSingle():Promise.resolve({data:null,error:null}),sb.from('posts').select('id,content,media_url,created_at,location').eq('author_id',id).order('created_at',{ascending:false}).limit(30),sb.from('stories').select('id,media_url,media_type,caption,created_at,expires_at').eq('author_id',id).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(10)]);
+  const [pr,rr,fc,fg,followState,postsResult,storiesResult]=await Promise.all([sb.from('profile_directory').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at').eq('id',id).maybeSingle(),sb.from('user_reviews').select('id,reviewer_id,rating,title,review,review_type,created_at').eq('reviewed_user_id',id).eq('visibility','published').order('created_at',{ascending:false}).limit(12),sb.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',id),sb.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',id),user&&user.id!==id?sb.from('follows').select('follower_id').eq('follower_id',user.id).eq('following_id',id).maybeSingle():Promise.resolve({data:null,error:null}),sb.from('posts').select('id,content,media_url,created_at,location').eq('author_id',id).order('created_at',{ascending:false}).limit(30),sb.from('stories').select('id,media_url,media_type,caption,created_at,expires_at').eq('author_id',id).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(10)]);
   if(!current())return;
   if(pr.error)throw pr.error;if(rr.error)throw rr.error;if(fc.error)throw fc.error;if(fg.error)throw fg.error;if(followState.error)throw followState.error;if(postsResult.error)throw postsResult.error;if(storiesResult.error)throw storiesResult.error;
   if(!pr.data){toast('Este perfil não está disponível.');return}
@@ -1746,7 +1746,7 @@ async function publicProfileModal(id){
   let profileMedia=[];
   if(postIds.length){const mediaResult=await sb.from('post_media').select('post_id,media_url,media_type,position').in('post_id',postIds).order('position');if(!current())return;if(mediaResult.error)console.warn('[SwapStay] post_media indisponível; usando mídia principal da publicação:',mediaResult.error);else profileMedia=mediaResult.data||[]}
   let authors={};
-  if(ids.length){const ar=await sb.from('profiles').select('id,full_name,username,avatar_url,has_verified_badge').in('id',ids);if(!current())return;if(ar.error)throw ar.error;authors=Object.fromEntries((ar.data||[]).map(x=>[x.id,x]))}
+  if(ids.length){const ar=await sb.from('profile_directory').select('id,full_name,username,avatar_url,has_verified_badge').in('id',ids);if(!current())return;if(ar.error)throw ar.error;authors=Object.fromEntries((ar.data||[]).map(x=>[x.id,x]))}
   const hostReviews=reviews.filter(x=>x.review_type==='host'),travelerReviews=reviews.filter(x=>x.review_type==='traveler');
   const averageOf=list=>list.length?(list.reduce((sum,x)=>sum+Number(x.rating||0),0)/list.length).toFixed(1):'—';
   const avgHost=averageOf(hostReviews),avgTraveler=averageOf(travelerReviews),avg=averageOf(reviews);
@@ -1843,7 +1843,7 @@ async function details(){
  const isRent=l.listing_type==='rental';let exchangePending=false;
  if(user&&!mine&&!isRent){const pending=await sb.from('exchange_requests').select('id').eq('listing_id',l.listing_id).eq('requester_id',user.id).eq('status','pending').limit(1);if(pending.error)throw pending.error;exchangePending=!!(pending.data||[]).length;}
  const reviewQuery=await sb.from('user_reviews').select('id,reviewer_id,rating,title,review,created_at').eq('reviewed_user_id',l.owner_id).eq('review_type','host').eq('visibility','published').order('created_at',{ascending:false}).limit(12);if(reviewQuery.error)throw new Error('Não foi possível carregar avaliações do anfitrião: '+reviewQuery.error.message);
- const reviewRows=reviewQuery.data||[],reviewerIds=[...new Set(reviewRows.map(x=>x.reviewer_id))];let reviewerMap={};if(reviewerIds.length){const rp=await sb.from('profiles').select('id,full_name,username,avatar_url,has_verified_badge').in('id',reviewerIds);if(rp.error)throw rp.error;reviewerMap=Object.fromEntries((rp.data||[]).map(x=>[x.id,x]))}
+ const reviewRows=reviewQuery.data||[],reviewerIds=[...new Set(reviewRows.map(x=>x.reviewer_id))];let reviewerMap={};if(reviewerIds.length){const rp=await sb.from('profile_directory').select('id,full_name,username,avatar_url,has_verified_badge').in('id',reviewerIds);if(rp.error)throw rp.error;reviewerMap=Object.fromEntries((rp.data||[]).map(x=>[x.id,x]))}
  if(route!==navigationVersion||owner!==viewer())return;
  const hostAverage=reviewRows.length?(reviewRows.reduce((sum,x)=>sum+Number(x.rating||0),0)/reviewRows.length).toFixed(1):null;
  const hostReviewsHtml='<section class="host-reviews-panel"><div class="host-reviews-heading"><div><span class="home-overline">REPUTAÇÃO NA COMUNIDADE</span><h2>Avaliações do anfitrião</h2><p>Opiniões de viajantes que concluíram uma experiência elegível.</p></div><div class="host-rating-summary">'+(hostAverage?'<b>★ '+hostAverage+'</b><small>'+reviewRows.length+' avaliação(ões)</small>':'<b>—</b><small>Sem avaliações ainda</small>')+'</div></div>'+(reviewRows.map(rv=>{const author=reviewerMap[rv.reviewer_id]||{};return '<article class="host-review-row"><div class="host-review-author">'+(author.avatar_url?'<img src="'+esc(author.avatar_url)+'" alt="">':'<span>'+esc((author.full_name||'V')[0])+'</span>')+'<div><b>'+esc(author.full_name||'Viajante SwapStay')+(author.has_verified_badge?' ✓':'')+'</b><small>@'+esc(author.username||'viajante')+' · '+new Date(rv.created_at).toLocaleDateString(appLanguage==='en'?'en-US':appLanguage==='es'?'es-ES':'pt-BR')+'</small></div><strong>★ '+Number(rv.rating||0)+'/5</strong></div><h3>'+esc(rv.title||'Avaliação')+'</h3><p>'+esc(rv.review||'')+'</p></article>'}).join('')||'<div class="host-reviews-empty">Este anfitrião ainda não recebeu avaliações publicadas. As avaliações aparecem após experiências elegíveis concluídas.</div>')+'</section>';
@@ -2566,7 +2566,7 @@ async function community(){
   sb.from('comments').select('id,post_id,author_id,content,created_at,profiles!comments_author_id_fkey(full_name,username,avatar_url)').in('post_id',relatedPostIds).order('created_at'),
   user?sb.from('follows').select('following_id').eq('follower_id',user.id):Promise.resolve({data:[],error:null}),
   sb.from('stories').select('id,author_id,media_url,media_type,caption,created_at,expires_at,profiles!stories_author_id_fkey(full_name,username,avatar_url)').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(30),
-  sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,has_verified_badge').neq('id',user?.id||'00000000-0000-0000-0000-000000000000').order('created_at',{ascending:false}).limit(8),
+  sb.from('profile_directory').select('id,full_name,username,avatar_url,bio,city,state,has_verified_badge').neq('id',user?.id||'00000000-0000-0000-0000-000000000000').order('created_at',{ascending:false}).limit(8),
   user?sb.from('notifications').select('id,read_at').is('read_at',null).limit(20):Promise.resolve({data:[],error:null}),
   sb.from('post_media').select('id,post_id,media_url,media_type,position').in('post_id',relatedPostIds).order('position'),
   user?sb.from('user_preferences').select('preferences').eq('user_id',user.id).maybeSingle():Promise.resolve({data:null,error:null}),
@@ -3361,7 +3361,7 @@ async function openPostDetail(id){
  try{
   if(modalRoot)modalRoot.innerHTML='<div class="modal-backdrop" data-backdrop><section class="modal post-detail-modal" role="dialog" aria-modal="true" aria-label="Publicação"><div class="modal-body"><p class="muted">Carregando publicação…</p></div></section></div>';
   loading=modalRoot?.firstElementChild;
-  const postResult=await sb.from('posts').select('id,author_id,resort_id,club_id,hashtags,content,media_url,created_at,location,tagged_user_ids,profiles!posts_author_id_fkey(full_name,username,avatar_url,has_verified_badge)').eq('id',id).maybeSingle();
+  const postResult=await sb.from('posts').select('id,author_id,resort_id,club_id,hashtags,content,media_url,created_at,location,tagged_user_ids,profiles!posts_author_id_fkey(full_name,username,avatar_url)').eq('id',id).maybeSingle();
   if(!current())return;
   if(postResult.error)throw postResult.error;
   if(!postResult.data){closeModal();toast('Esta publicação não está disponível.');return}
@@ -3836,7 +3836,7 @@ async function chats(){
  let listingMap={},profileMap={};
  if(listingIds.length){const x=await sb.from('listings').select('id,title,owner_id,week_id,listing_type,description,location,price,currency,image_urls,resort_id').in('id',listingIds);if(!current())return;if(x.error){requestLoadError=x.error;console.warn('Exchange request listings',x.error)}else listingMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
  const participantIds=[...new Set([...rows.map(x=>x.requester_id),...Object.values(listingMap).map(x=>x.owner_id)].filter(Boolean))];
- if(participantIds.length){const x=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge').in('id',participantIds);if(!current())return;if(x.error){requestLoadError=requestLoadError||x.error;console.warn('Exchange request profiles',x.error)}else profileMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
+ if(participantIds.length){const x=await sb.from('profile_directory').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge').in('id',participantIds);if(!current())return;if(x.error){requestLoadError=requestLoadError||x.error;console.warn('Exchange request profiles',x.error)}else profileMap=Object.fromEntries((x.data||[]).map(v=>[v.id,v]))}
  const weekIds=[...new Set([...Object.values(listingMap).map(x=>x.week_id),...rows.map(x=>x.offered_week_id).filter(Boolean)])];
  let weekMap={};
  if(weekIds.length){const wr=await sb.from('weeks').select('id,start_date,end_date,status,ownerships:ownerships(unit_identifier,ownership_type,resorts:resorts(name,city,state,country))').in('id',weekIds);if(!current())return;if(wr.error){requestLoadError=requestLoadError||wr.error;console.warn('Exchange week details',wr.error)}else weekMap=Object.fromEntries((wr.data||[]).map(w=>[w.id,w]));}
@@ -3902,7 +3902,7 @@ async function chatroom(){
  const c=conversations.find(x=>x.conversation_id===roomId);
  if(!c)throw new Error('Esta conversa não está vinculada à sua conta. Volte às Mensagens e abra uma conversa disponível.');
  const title=(c.other_user_name||'Viajante').trim()||'Viajante';
- const personResult=await sb.from('profiles').select('full_name,avatar_url,has_verified_badge').eq('id',c.other_user_id).maybeSingle();
+ const personResult=await sb.from('profile_directory').select('full_name,avatar_url,has_verified_badge').eq('id',c.other_user_id).maybeSingle();
  if(!current())return;
  const person=personResult.error?{}:(personResult.data||{});
  const avatarMarkup=person.avatar_url?'<img src="'+esc(person.avatar_url)+'" alt="">':esc((title||'V')[0].toUpperCase());
@@ -4499,7 +4499,7 @@ async function profilePage(){
  const previous=profile?.id===authenticatedUser.id?profile:{};
  const fallbackProfile={id:authenticatedUser.id,full_name:authenticatedUser.user_metadata?.full_name||authenticatedUser.user_metadata?.name||authenticatedUser.email?.split('@')[0]||'Viajante',username:'',avatar_url:null,bio:'',city:'',state:'',country:'BR',has_verified_badge:false,account_roles:['traveler']};
  try{
-  const profileResult=await sb.from('profiles').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at,updated_at').eq('id',authenticatedUser.id).maybeSingle();
+  const profileResult=await sb.from('profile_directory').select('id,full_name,username,avatar_url,bio,city,state,country,has_verified_badge,created_at,updated_at').eq('id',authenticatedUser.id).maybeSingle();
   if(!currentPage())return;
   if(profileResult.error)console.warn('[SwapStay] Perfil não pôde ser atualizado; usando os dados disponíveis:',profileResult.error);
   profile={...fallbackProfile,...previous,...(profileResult.data||{})};

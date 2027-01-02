@@ -4,9 +4,15 @@ export async function verifyRelease(c,read,a,b){
  const one=async sql=>Object.values((await query(sql))[0])[0];
  await query("select set_config('fixture.user_id',$1,false)",[a]);
  await query(read('supabase/migrations/20270102010000_release_controls.sql'));
- const badge=()=>one("select public.has_verified_badge(p) from profiles p where id='"+a+"'");
+ await query('alter table profiles add column full_name text,add column username text,add column avatar_url text,add column bio text,add column city text,add column state text,add column country text,add column created_at timestamptz,add column updated_at timestamptz,add column phone text');
+ await query('grant select(id,full_name,username,avatar_url,bio,city,state,country,created_at,updated_at) on profiles to authenticated,anon');
+ await query(read('supabase/migrations/20270102010300_badge_directory.sql'));
+ const badge=()=>one("select has_verified_badge from profile_directory where id='"+a+"'");
+
  for(const role of ['anon','authenticated']){
   await query('set role '+role);
+  assert.equal(await badge(),false);
+  await assert.rejects(query('select phone from profiles'),{code:'42501'});
   for(const name of ['release_controls','release_history','badge_grants'])
    await assert.rejects(query('select * from app_private.'+name),{code:'42501'});
   await query('reset role');

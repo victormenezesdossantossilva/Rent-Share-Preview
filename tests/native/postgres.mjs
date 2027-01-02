@@ -75,6 +75,7 @@ try{
  console.log('Service-only review, concurrent duplicate prevention and preserved session, accounts and files passed');
  await verifyRentals(c,other,read,a,b);
  await (await import("./release.mjs")).verifyRelease(c,read,a,b);
+ await (await import("./console.mjs")).verifyConsole(c,read,a,b);
 }catch(e){
  if(existsSync(dir+'/server.log'))console.error(read(dir+'/server.log'));throw e;
 }finally{

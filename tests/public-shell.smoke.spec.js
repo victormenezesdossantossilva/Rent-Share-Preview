@@ -814,7 +814,7 @@ test('authenticated traveler can create a post directly from their own profile',
     if (url.pathname.endsWith('/rest/v1/post_media') && method === 'GET') {
       return route.fulfill({ status: 200, headers, body: JSON.stringify(savedMedia) });
     }
-    if (url.pathname.endsWith('/rest/v1/profiles') && method === 'GET') {
+    if (['/rest/v1/profiles','/rest/v1/profile_directory'].includes(url.pathname) && method === 'GET') {
       return route.fulfill({ status: 200, headers, body: JSON.stringify([{
         id: userId, full_name: 'Viajante de Teste', username: 'viajante_teste',
         avatar_url: null, bio: 'Perfil de teste', city: 'Fortaleza', state: 'CE', country: 'BR',
@@ -1013,7 +1013,7 @@ test('new traveler without CPF can follow back from Notifications', async ({page
     window.writes=[];
     window.sb.from=table=>{
       const data=table==='notifications'?[{id:'test',type:'follow',actor_id:actor,user_id:me,created_at:new Date().toISOString()}]:
-        table==='profiles'?[{id:actor,username:'ana',full_name:'Ana'}]:[];
+        ['profiles','profile_directory'].includes(table)?[{id:actor,username:'ana',full_name:'Ana'}]:[];
       const query={select:()=>query,eq:()=>query,order:()=>query,limit:()=>query,in:()=>query,
         insert:async row=>{if(table==='follows')window.writes.push(row);return {error:null}},
         then:done=>done({data,error:null})};
@@ -1040,7 +1040,7 @@ test('CPF duplicate protection, group owner access and public Places results',as
   await page.evaluate(async()=>{
     await window.__swapstayEnsureSecondaryScreens();window.user={id:'a'};window.profile={id:'a',username:'tester',full_name:'QA'};const users=[window.profile];
     const sb=window.sb;sb.auth.getSession=async()=>({data:{session:{user:window.user,access_token:'mock'}}});
-    window.tables={profiles:users,swapstay_custom_groups:[],swapstay_custom_group_members:[],posts:[{id:'p',content:'Vista',location:'Praia do Futuro',visibility:'public'},{id:'q',location:'Praia do Futuro',visibility:'private'}],story_interactions:[]};
+    window.tables={profile_directory:users,profiles:users,swapstay_custom_groups:[],swapstay_custom_group_members:[],posts:[{id:'p',content:'Vista',location:'Praia do Futuro',visibility:'public'},{id:'q',location:'Praia do Futuro',visibility:'private'}],story_interactions:[]};
     window.saves=0;const tables=window.tables;
     sb.rpc=async(name,args)=>{
      if(name==='register_my_cpf_with_consent'){saves++;await new Promise(r=>setTimeout(r,250));return saves===1?{error:{message:'Failed to fetch'},status:0}:{data:true}}
@@ -2241,7 +2241,7 @@ test('a delayed settings profile cannot replace the next account or start loadin
   window.pendingReads=[];
   window.sb.from=table=>{
    if(table==='saved_searches')window.pendingReads.push(table);
-   if(table!=='profiles')return from(table);
+   if(!['profiles','profile_directory'].includes(table))return from(table);
    const q={select:()=>q,eq:()=>q,maybeSingle:()=>new Promise(resolve=>window.returnPriorProfile=resolve)};
    return q;
   };
@@ -3262,15 +3262,15 @@ async function prepareProfileHandoff(page,waitFor){
         eq:(k,v)=>{filter[k]=v;return q},in:(k,v)=>{ids=v;return q},
         gt:()=>q,order:()=>q,limit:()=>q,range:()=>q,
         maybeSingle:async()=>{
-          if(table==='profiles'&&filter.id===ana)await wait('profile');
-          return {error:null,data:table==='profiles'?person(filter.id):null};
+          if(['profiles','profile_directory'].includes(table)&&filter.id===ana)await wait('profile');
+          return {error:null,data:['profiles','profile_directory'].includes(table)?person(filter.id):null};
         },
         insert:async row=>{if(table==='follows'){f.writes.push(row);await wait('follow')}return {error:null}},
         then:async done=>{
           let data=[];
           if(table==='follows'&&!head&&filter.following_id===ana)data=[{follower_id:clara}];
           if(table==='follows'&&!head&&filter.follower_id===ana)data=[{following_id:bia}];
-          if(table==='profiles'&&ids.length){if(ids.includes(clara))await wait('people');data=ids.map(person)}
+          if(['profiles','profile_directory'].includes(table)&&ids.length){if(ids.includes(clara))await wait('people');data=ids.map(person)}
           if(table==='posts'&&filter.author_id===ana&&waitFor==='media')data=[{id:'post1',content:'Memórias'}];
           if(table==='post_media')await wait('media');
           done({data,error:null,count:1});
@@ -3891,7 +3891,7 @@ async function prepareReview(page,type='host'){
   const m=mailbox,from=sb.from;
   m.reviews=[];m.profiles=0;m.delay('review');
   sb.from=table=>{
-   if(table==='profiles')m.profiles++;
+   if(['profiles','profile_directory'].includes(table))m.profiles++;
    const q=from(table);
    if(table==='user_reviews')q.insert=async row=>{
     m.reviews.push(row);await m.gate;
